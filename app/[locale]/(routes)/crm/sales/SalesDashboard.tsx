@@ -5,6 +5,8 @@ import { requireAuthenticated } from "@/lib/authz";
 import { sellerFilterParam, type AmountStat, type CountStat } from "@/lib/sales/dashboard-view";
 import { euro } from "@/lib/sales/labels";
 import { listRecentOpens } from "@/lib/sales/recent-opens";
+import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
+import { listMyFollowUpTasks } from "@/lib/sales/follow-up-tasks";
 import { getSalesDashboardView, listSalesTasks, type SalesTaskLists } from "@/lib/sales/service";
 import { DashboardFilters } from "./DashboardFilters";
 import { NewCustomerButton } from "./NewCustomerButton";
@@ -113,10 +115,11 @@ export async function SalesDashboard({
   const van = one(query.van);
   const tot = one(query.tot);
   const verkoper = one(query.verkoper);
-  const [model, recent, tasks] = await Promise.all([
+  const [model, recent, tasks, mine] = await Promise.all([
     getSalesDashboardView(user, { periode, van, tot, verkoper }),
     listRecentOpens(user),
     listSalesTasks(user),
+    listMyFollowUpTasks(user),
   ]);
   const selectedSeller = sellerFilterParam(user, verkoper);
   const taskColumns: { kind: keyof SalesTaskLists; title: string }[] = [
@@ -347,6 +350,8 @@ export async function SalesDashboard({
           </ul>
         )}
       </section>
+
+      <FollowUpTasks tasks={mine} assignees={[]} quotes={[]} currentUserId={user.id} canWrite={false} mine />
 
       <div className="grid gap-4 lg:grid-cols-3" data-testid="sales-tasks">
         {taskColumns.map((column) => (

@@ -4,6 +4,8 @@ import { Link } from "@/i18n/navigation";
 import { OpenStoredFile } from "@/components/files/OpenStoredFile";
 import { euro } from "@/lib/sales/labels";
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
+import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
+import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-tasks";
 import type { ProjectFollowUpLine, ProjectScreenAddress, ProjectScreenData } from "@/lib/sales/projects";
 import { PlanningWorkDays } from "./PlanningWorkDays";
 
@@ -232,7 +234,17 @@ function ProjectSections({
   );
 }
 
-export async function ProjectScreen({ project }: { project: ProjectScreenData }) {
+export async function ProjectScreen({
+  project,
+  tasks,
+  assignees,
+  currentUserId,
+}: {
+  project: ProjectScreenData;
+  tasks: FollowUpTaskRow[];
+  assignees: FollowUpAssignee[];
+  currentUserId: string;
+}) {
   const t = await getTranslations("Sales");
   const p = await getTranslations("Sales.projectScreen");
   const status = t.has(`steps.${project.status}`) ? t(`steps.${project.status}`) : project.status;
@@ -458,7 +470,16 @@ export async function ProjectScreen({ project }: { project: ProjectScreenData })
           {
             id: "taken",
             label: p("tabs.tasks"),
-            content: <EmptyBlock title={p("tabs.tasks")} testId="project-tasks" />,
+            content: (
+              <FollowUpTasks
+                dossierId={project.id}
+                tasks={tasks}
+                assignees={assignees}
+                quotes={project.quotes.map((quote) => ({ id: quote.id, name: quote.name }))}
+                currentUserId={currentUserId}
+                canWrite={project.status !== "VERLOREN"}
+              />
+            ),
           },
           {
             id: "inhoud",

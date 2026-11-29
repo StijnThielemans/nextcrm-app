@@ -7,6 +7,7 @@ import { suggestAddresses } from "@/lib/sales/aanvraag-fields";
 import type { DossierProjectInput } from "@/lib/sales/dossier-project";
 import { SalesError } from "@/lib/sales/errors";
 import { SALES_ERROR_TEXT, type DossierDocumentCategory, type DossierStatus, type RequestChannel } from "@/lib/sales/labels";
+import { createFollowUpTask, updateFollowUpTaskStatus } from "@/lib/sales/follow-up-tasks";
 import { addOfferteboxRequest, assignOfferteboxSeller, linkOfferteboxDossier } from "@/lib/sales/offertebox";
 import { fileOfferteboxAttachments, listPendingOfferteboxAttachments, type FilingAssignment } from "@/lib/sales/offertebox-filing";
 import { assignProjectLeader, saveProjectbox, setProjectleidingAction } from "@/lib/sales/projectbox-data";
@@ -469,6 +470,36 @@ export async function loadOffertesAction(filter: { supplier?: string; status?: s
   } catch (error) {
     const failed = await fail(error);
     return { ...failed, rows: [] };
+  }
+}
+
+export async function createFollowUpTaskAction(input: {
+  dossierId: string;
+  title: string;
+  assigneeId: string;
+  status?: string;
+  quoteId?: string | null;
+}) {
+  const auth = await userOrError();
+  if ("error" in auth) return { error: auth.error };
+  try {
+    const created = await createFollowUpTask(auth.user, input);
+    refresh();
+    return { ok: true as const, id: created.id };
+  } catch (error) {
+    return await fail(error);
+  }
+}
+
+export async function updateFollowUpTaskStatusAction(taskId: string, status: string) {
+  const auth = await userOrError();
+  if ("error" in auth) return { error: auth.error };
+  try {
+    await updateFollowUpTaskStatus(auth.user, taskId, status);
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return await fail(error);
   }
 }
 
