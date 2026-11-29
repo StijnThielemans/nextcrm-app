@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Check, ChevronRight, FileText, Folder, Pencil, Plus } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
@@ -25,6 +25,8 @@ import {
   type RequestChannel,
 } from "@/lib/sales/labels";
 import { OpenStoredFile } from "@/components/files/OpenStoredFile";
+import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
+import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-tasks";
 import { groupDocumentsIntoFolders, type DocumentFolder } from "@/lib/sales/document-folders";
 import { DOSSIER_FOLLOW_UP_AFTER_DAYS, stepperForDossier } from "@/lib/sales/dossier-step";
 import { MISSING_QUOTE_PRICE, quoteCanWin, quotePriceLabel, wonQuotesTotal } from "@/lib/sales/quote-choice";
@@ -407,6 +409,9 @@ export function DossierPanel({
   promptAttachments = false,
   surface = "sales",
   lockSeller = false,
+  tasks = [],
+  assignees = [],
+  currentUserId,
 }: {
   dossier: DossierDetail;
   pendingAttachments?: PendingOfferteboxAttachment[];
@@ -415,6 +420,9 @@ export function DossierPanel({
   surface?: "sales" | "project";
   /** A seller cannot assign the dossier to someone else. */
   lockSeller?: boolean;
+  tasks?: FollowUpTaskRow[];
+  assignees?: FollowUpAssignee[];
+  currentUserId?: string;
 }) {
   const t = useTranslations("Sales");
   const router = useRouter();
@@ -432,9 +440,12 @@ export function DossierPanel({
   const [filingOpen, setFilingOpen] = useState(promptAttachments && pendingAttachments.length > 0);
   const [editingProject, setEditingProject] = useState(false);
   const [actionOn, setActionOn] = useState(dossier.projectleidingAction);
-  useEffect(() => {
+  const [seenAction, setSeenAction] = useState(dossier.projectleidingAction);
+  const [taskQuoteId, setTaskQuoteId] = useState<string | null>(null);
+  if (seenAction !== dossier.projectleidingAction) {
+    setSeenAction(dossier.projectleidingAction);
     setActionOn(dossier.projectleidingAction);
-  }, [dossier.projectleidingAction]);
+  }
   const versions = dossier.families.flatMap((family) => family.quotes);
   const canChooseWinner = versions.some((quote) => quoteCanWin(quote.gross));
 
@@ -889,6 +900,18 @@ export function DossierPanel({
                               size="sm"
                               variant="outline"
                               disabled={busy}
+                              data-task-quote={quote.id}
+                              onClick={() => setTaskQuoteId(quote.id)}
+                            >
+                              {t("followUpTaskOnQuote")}
+                            </Button>
+                          )}
+                          {!dossier.terminal && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
                               data-delete-quote={quote.id}
                               onClick={() => setQuoteToDelete({ id: quote.id, name: quote.pdfName })}
                             >
@@ -986,6 +1009,21 @@ export function DossierPanel({
             </DialogContent>
           </Dialog>
         </div>
+
+        {currentUserId && (
+          <div className="xl:col-span-2">
+            <FollowUpTasks
+              key={taskQuoteId ?? "dossier"}
+              dossierId={dossier.id}
+              tasks={tasks}
+              assignees={assignees}
+              quotes={versions.map((quote) => ({ id: quote.id, name: quote.pdfName }))}
+              currentUserId={currentUserId}
+              canWrite={!dossier.terminal}
+              presetQuoteId={taskQuoteId}
+            />
+          </div>
+        )}
 
         <div className="tilo-frame space-y-4 p-5 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">

@@ -3,6 +3,7 @@ import Container from "@/app/[locale]/(routes)/components/ui/Container";
 import { requireAuthenticated } from "@/lib/authz";
 import { sellerNameForUser } from "@/lib/sales/aanvraag-fields";
 import { getDossier } from "@/lib/sales/service";
+import { listFollowUpAssignees, listFollowUpTasks } from "@/lib/sales/follow-up-tasks";
 import { listPendingOfferteboxAttachments } from "@/lib/sales/offertebox-filing";
 import { recordRecentOpen } from "@/lib/sales/recent-opens";
 import { DossierPanel } from "./DossierPanel";
@@ -17,7 +18,11 @@ export default async function DossierPage(props: {
   const dossier = await getDossier(user, dossierId);
   if (!dossier) notFound();
   await recordRecentOpen(user.id, "DOSSIER", dossier.id);
-  const pendingAttachments = await listPendingOfferteboxAttachments(user, dossier.id);
+  const [pendingAttachments, tasks, assignees] = await Promise.all([
+    listPendingOfferteboxAttachments(user, dossier.id),
+    listFollowUpTasks(user, dossier.id),
+    listFollowUpAssignees(user),
+  ]);
   return (
     <Container bare>
       <DossierPanel
@@ -25,6 +30,9 @@ export default async function DossierPage(props: {
         pendingAttachments={pendingAttachments}
         promptAttachments={bijlagen === "1"}
         lockSeller={Boolean(sellerNameForUser(user))}
+        tasks={tasks}
+        assignees={assignees}
+        currentUserId={user.id}
       />
     </Container>
   );
