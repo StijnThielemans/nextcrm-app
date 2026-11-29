@@ -7,7 +7,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
@@ -32,13 +31,11 @@ export function NewCustomerButton({
       </SheetTrigger>
       <SheetContent
         data-testid="new-customer-screen"
-        className="!inset-0 !h-dvh !w-screen !max-w-none overflow-y-auto border-0 p-8 sm:!max-w-none"
+        className="!inset-0 !h-dvh !w-screen !max-w-none overflow-y-auto border-0 bg-[hsl(210_16%_97%)] p-0 dark:bg-[hsl(210_12%_7%)] sm:!max-w-none"
       >
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-          <SheetDescription>{description}</SheetDescription>
-        </SheetHeader>
-        <div className="mt-8">
+        <div className="px-3 py-4 pr-12 md:px-6 md:py-8 lg:px-10 lg:py-10">
+          <SheetTitle className="sr-only">{title}</SheetTitle>
+          <SheetDescription className="sr-only">{description}</SheetDescription>
           <NewAccountForm
             onFinish={() => {
               setOpen(false);

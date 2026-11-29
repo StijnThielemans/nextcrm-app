@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,11 +67,73 @@ export function CustomerFields({
 
   const overview = layout === "overview";
   const field = "space-y-1 block";
+  const factControl = "h-9 text-base md:h-8 md:text-[0.95rem]";
+
+  if (overview) {
+    return (
+      <form onSubmit={submit} className="max-w-3xl space-y-4" data-testid="new-customer-form">
+        <section className="tilo-frame p-3 text-sm">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-medium">
+              <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+              {t("newCustomer")}
+            </h2>
+          </div>
+          <p className="mb-3 text-sm text-muted-foreground">{t("customerFieldsDescription")}</p>
+          <div className="space-y-3">
+            <FactField label={t("customer")}>
+              <Input className={factControl} value={name} onChange={(event) => setName(event.target.value)} required />
+            </FactField>
+            <FactField label={t("contactType")}>
+              <select
+                className={`flex w-full rounded-lg border border-input bg-transparent px-3 ${factControl}`}
+                value={role}
+                required
+                onChange={(event) => setRole(event.target.value as AccountRole)}
+              >
+                <option value="">{t("choose")}</option>
+                {ACCOUNT_ROLES.map((item) => (
+                  <option key={item} value={item}>{t(`roles.${item}`)}</option>
+                ))}
+              </select>
+            </FactField>
+            <FactField label={t("email")}>
+              <Input className={factControl} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            </FactField>
+            <FactField label={t("phone")}>
+              <Input className={factControl} value={phone} onChange={(event) => setPhone(event.target.value)} />
+            </FactField>
+            <FactField label={t("gsm")}>
+              <Input className={factControl} value={mobile} onChange={(event) => setMobile(event.target.value)} />
+            </FactField>
+            <FactField label={t("vatNumber")}>
+              <Input className={factControl} value={vat} onChange={(event) => setVat(event.target.value)} />
+            </FactField>
+            <FactField label={t("vat")}>
+              <select
+                className={`flex w-full rounded-lg border border-input bg-transparent px-3 ${factControl}`}
+                value={vatChoice}
+                required
+                onChange={(event) => setVatChoice(event.target.value as VatChoice)}
+              >
+                {VAT_CHOICES.map((item) => (
+                  <option key={item} value={item}>{t(`vatChoice.${item}`)}</option>
+                ))}
+              </select>
+            </FactField>
+            <AddressBox label={t("address")} value={address} onChange={setAddress} required />
+          </div>
+        </section>
+        {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+        <Button type="submit" className="rounded-full px-5" disabled={pending}>
+          {pending ? t("saving") : submitLabel}
+        </Button>
+      </form>
+    );
+  }
+
   return (
-    <form
-      onSubmit={submit}
-      className={overview ? "grid gap-x-10 gap-y-5 md:grid-cols-2" : "space-y-3 px-4 md:px-10 pb-8"}
-    >
+    <form onSubmit={submit} className="space-y-3 px-4 pb-8 md:px-10">
       <label className={field}>
         <span className="text-sm">{t("name")}</span>
         <Input value={name} onChange={(event) => setName(event.target.value)} required />
@@ -90,9 +152,7 @@ export function CustomerFields({
           ))}
         </select>
       </label>
-      <div className={overview ? "md:col-span-2" : undefined}>
-        <AddressBox label={t("address")} value={address} onChange={setAddress} required />
-      </div>
+      <AddressBox label={t("address")} value={address} onChange={setAddress} required />
       <label className={field}>
         <span className="text-sm">{t("phoneNumber")}</span>
         <Input value={phone} onChange={(event) => setPhone(event.target.value)} />
@@ -101,7 +161,7 @@ export function CustomerFields({
         <span className="text-sm">{t("mobileNumber")}</span>
         <Input value={mobile} onChange={(event) => setMobile(event.target.value)} />
       </label>
-      <label className={overview ? `${field} md:col-span-2` : field}>
+      <label className={field}>
         <span className="text-sm">{t("emailAddress")}</span>
         <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
       </label>
@@ -122,10 +182,17 @@ export function CustomerFields({
         <span className="text-sm">{t("vatNumber")}</span>
         <Input value={vat} onChange={(event) => setVat(event.target.value)} />
       </label>
-      {error && <p className={`text-sm text-destructive${overview ? " md:col-span-2" : ""}`}>{error}</p>}
-      <div className={overview ? "md:col-span-2" : undefined}>
-        <Button type="submit" disabled={pending}>{pending ? t("saving") : submitLabel}</Button>
-      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <Button type="submit" disabled={pending}>{pending ? t("saving") : submitLabel}</Button>
     </form>
+  );
+}
+
+function FactField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-px leading-tight">
+      <span className="text-sm leading-snug text-muted-foreground md:text-[0.72rem] md:leading-tight">{label}</span>
+      {children}
+    </label>
   );
 }
