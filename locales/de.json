@@ -1039,7 +1039,7 @@
     "addQuote": "Add quote",
     "date": "Date",
     "sentOn": "Sent {date}",
-    "send": "Send",
+    "send": "Als gesendet markieren",
     "deleteQuote": "Entfernen",
     "deleteQuoteTitle": "Angebot entfernen",
     "deleteQuotePrompt": "{name} verschwindet aus diesem Dossier und aus der Angebotsliste.",

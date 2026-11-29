@@ -57,7 +57,7 @@ import {
 } from "./architects";
 import { projectLeaderNameForUser } from "./projectbox";
 import { parseDossierProjectDraft, type DossierProjectInput } from "./dossier-project";
-import { applyQuoteWin, statusAfterWins, type QuoteWinState } from "./won-quotes";
+import { applyQuoteWin, statusAfterWins, winsAfterQuoteRemoved, type QuoteWinState } from "./won-quotes";
 
 function denyPartner(user: AuthzUser) {
   if (user.role === "partner") throw new SalesError("forbidden");
@@ -1221,6 +1221,7 @@ export async function deleteOfferte(user: AuthzUser, dossierId: string, quoteId:
       select: {
         id: true,
         quote_number: true,
+        won_at: true,
         pdf: {
           select: {
             id: true,
@@ -1239,8 +1240,45 @@ export async function deleteOfferte(user: AuthzUser, dossierId: string, quoteId:
     if (!quote) throw new SalesError("notFound");
     await tx.crm_ExternalQuotes.update({
       where: { id: quote.id },
-      data: { deletedAt: new Date() },
+      data: { deletedAt: new Date(), won_at: null },
     });
+    if (dossier.dossier_status === "GEWONNEN" || dossier.accepted_quote_id === quote.id) {
+      const remaining = await tx.crm_ExternalQuotes.findMany({
+        where: { deletedAt: null, family: { dossier_id: dossierId } },
+        select: { id: true, won_at: true, total_bruto: true },
+        orderBy: { createdAt: "asc" },
+      });
+      const next = winsAfterQuoteRemoved(
+        dossier.dossier_status,
+        dossier.accepted_quote_id,
+        quote.id,
+        remaining.map((row) => ({
+          id: row.id,
+          won: row.won_at != null,
+          priced: row.total_bruto != null,
+        })),
+      );
+      if (next.clearWonQuoteIds.length > 0) {
+        await tx.crm_ExternalQuotes.updateMany({
+          where: { id: { in: next.clearWonQuoteIds } },
+          data: { won_at: null },
+        });
+      }
+      const data: Prisma.crm_OpportunitiesUpdateInput = {};
+      if (next.status && next.status !== dossier.dossier_status) {
+        data.dossier_status = next.status as DossierStatus;
+      }
+      if (next.acceptedQuoteId !== dossier.accepted_quote_id) {
+        data.accepted_quote = next.acceptedQuoteId
+          ? { connect: { id: next.acceptedQuoteId } }
+          : { disconnect: true };
+      }
+      if (next.status !== "GEWONNEN" && dossier.dossier_status === "GEWONNEN") data.won_at = null;
+      if (Object.keys(data).length > 0) {
+        data.updatedBy = user.id;
+        await tx.crm_Opportunities.update({ where: { id: dossierId }, data });
+      }
+    }
     await retireQuoteDocument(tx, dossierId, quote.id, quote.pdf, user.id);
     return { id: quote.id, number: quote.quote_number };
   });

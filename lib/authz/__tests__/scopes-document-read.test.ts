@@ -93,6 +93,17 @@ describe("documentReadScopeWhere", () => {
     );
     expect(w.OR).toHaveLength(8);
   });
+
+  it("seller opens a dossier file by seller name as well as assigned_to", () => {
+    const w = documentReadScopeWhere({ id: "u1", role: "user", name: "Haegeman Robbe" }) as any;
+    const opportunity = w.OR.find((branch: { opportunities?: unknown }) => branch.opportunities);
+    expect(opportunity.opportunities.some.opportunity.OR).toEqual([
+      { assigned_to: "u1" },
+      { createdBy: "u1" },
+      { seller_name: "Haegeman Robbe" },
+    ]);
+    expect(w.OR).toHaveLength(8);
+  });
 });
 
 describe("assertCanReadDocument", () => {

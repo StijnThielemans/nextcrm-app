@@ -662,6 +662,12 @@ export function documentReadScopeWhere(user: AuthzUser): Prisma.DocumentsWhereIn
     };
   }
   if (isUnhandledRole(user)) return { deletedAt: null, ...NO_ROWS };
+  const seller = sellerNameForUser(user);
+  const dossierRead: Prisma.crm_OpportunitiesWhereInput[] = [
+    { assigned_to: user.id },
+    { createdBy: user.id },
+  ];
+  if (seller) dossierRead.push({ seller_name: seller });
   return {
     deletedAt: null,
     OR: [
@@ -693,12 +699,7 @@ export function documentReadScopeWhere(user: AuthzUser): Prisma.DocumentsWhereIn
       {
         opportunities: {
           some: {
-            opportunity: {
-              OR: [
-                { assigned_to: user.id },
-                { createdBy: user.id },
-              ],
-            },
+            opportunity: { OR: dossierRead },
           },
         },
       },

@@ -1,4 +1,4 @@
-import { applyQuoteWin, quoteIsWon, statusAfterWins, type QuoteWinState } from "../won-quotes";
+import { applyQuoteWin, quoteIsWon, statusAfterWins, winsAfterQuoteRemoved, type QuoteWinState } from "../won-quotes";
 
 function quote(id: string, extra: Partial<QuoteWinState> = {}): QuoteWinState {
   return { id, sent: true, priced: true, accepted: false, markedWon: false, ...extra };
@@ -31,6 +31,33 @@ describe("several quotes can be won together", () => {
     const next = applyQuoteWin([only], "a", false, { requireSent: true });
     expect(next.quotes.some(quoteIsWon)).toBe(false);
     expect(statusAfterWins("GEWONNEN", next.quotes)).toBe("OFFERTE_VERSTUURD");
+  });
+
+  it("drops a won dossier back when the last priced quote is removed", () => {
+    const next = winsAfterQuoteRemoved("GEWONNEN", "a", "a", [
+      { id: "b", won: true, priced: false },
+    ]);
+    expect(next.status).toBe("OFFERTE_VERSTUURD");
+    expect(next.acceptedQuoteId).toBeNull();
+    expect(next.clearWonQuoteIds).toEqual(["b"]);
+  });
+
+  it("keeps the dossier won on another priced quote", () => {
+    const next = winsAfterQuoteRemoved("GEWONNEN", "a", "a", [
+      { id: "b", won: true, priced: true },
+    ]);
+    expect(next.status).toBe("GEWONNEN");
+    expect(next.acceptedQuoteId).toBe("b");
+    expect(next.clearWonQuoteIds).toEqual([]);
+  });
+
+  it("does not mark a lost dossier won again when a quote is removed", () => {
+    const next = winsAfterQuoteRemoved("VERLOREN", "a", "c", [
+      { id: "a", won: true, priced: true },
+    ]);
+    expect(next.status).toBe("VERLOREN");
+    expect(next.acceptedQuoteId).toBe("a");
+    expect(next.clearWonQuoteIds).toEqual([]);
   });
 
   it("refuses an unsent quote and a quote without a gross total", () => {

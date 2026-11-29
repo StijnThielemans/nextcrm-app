@@ -3,6 +3,7 @@ jest.mock("@/lib/prisma", () => ({
   prismadb: {
     users: { findUnique: jest.fn() },
     crm_OfferteboxAttachments: { findUnique: jest.fn() },
+    crm_Opportunities: { findFirst: jest.fn() },
   },
 }));
 jest.mock("@/lib/minio", () => ({
@@ -89,16 +90,34 @@ describe("GET /api/crm/offertebox/attachments/[attachmentId]", () => {
 
   it("a signed-in download of a word file stays an attachment", async () => {
     gs.mockResolvedValue({ user: { id: "u" } } as any);
-    fu.mockResolvedValue({ id: "u", role: "user" } as any);
+    fu.mockResolvedValue({ id: "u", role: "admin", name: "Admin" } as any);
     fa.mockResolvedValue({
       file_name: "plan.docx",
       content_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       storage_key: "documents/offertebox/a1",
       is_image: false,
+      item: { dossier: null },
     } as any);
     stored("docx");
     const url = new URL("http://localhost/api/crm/offertebox/attachments/a1?download=1");
     const res = await GET(new NextRequest(url), { params: Promise.resolve({ attachmentId: "a1" }) });
+    expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")?.startsWith("attachment")).toBe(true);
+  });
+
+  it("a signed-in user who cannot see the mail does not get the file", async () => {
+    gs.mockResolvedValue({ user: { id: "u" } } as any);
+    fu.mockResolvedValue({ id: "u", role: "user", name: "Van Holder Jens" } as any);
+    fa.mockResolvedValue({
+      file_name: "plan.docx",
+      content_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      storage_key: "documents/offertebox/a1",
+      is_image: false,
+      item: { dossier: { id: "d1", deletedAt: null } },
+    } as any);
+    const url = new URL("http://localhost/api/crm/offertebox/attachments/a1?download=1");
+    const res = await GET(new NextRequest(url), { params: Promise.resolve({ attachmentId: "a1" }) });
+    expect(res.status).toBe(404);
+    expect(minioClient.send).not.toHaveBeenCalled();
   });
 });

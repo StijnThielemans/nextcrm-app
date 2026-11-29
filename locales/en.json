@@ -1039,7 +1039,7 @@
     "addQuote": "Add quote",
     "date": "Date",
     "sentOn": "Sent {date}",
-    "send": "Send",
+    "send": "Mark as sent",
     "deleteQuote": "Delete",
     "deleteQuoteTitle": "Delete quote",
     "deleteQuotePrompt": "{name} will be removed from this dossier and from the quotes list.",
