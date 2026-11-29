@@ -7,6 +7,7 @@ import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
 import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-tasks";
 import type { ProjectFollowUpLine, ProjectScreenAddress, ProjectScreenData } from "@/lib/sales/projects";
+import { CheckInField, ProjectSpecFields } from "./ProjectOverviewFields";
 import { PlanningWorkDays } from "./PlanningWorkDays";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
@@ -164,43 +165,32 @@ function SpecGrid({ project, group, customerName, t, p }: { project: ProjectScre
         <TextCell label={t("name")} field="name" value={project.name} />
         <TextCell label={t("priceRequestDate")} field="price-request-date" value={project.priceRequestDate} />
         <TextCell label={p("projectLeader")} field="project-leader" value={project.projectLeader} testId="project-leader" />
-        {[1, 2, 3, 4].map((n) => (
-          <TextCell key={`series-${n}`} label={p("series", { n })} field={`series-${n}`} value={null} />
-        ))}
+        <ProjectSpecFields
+          projectId={project.id}
+          series={project.series}
+          glass={project.glassType}
+          measurementDate={project.measurementDate}
+        />
         <TextCell label={p("colorOutside")} field="color-outside" value={null} />
         <TextCell label={p("colorInside")} field="color-inside" value={null} />
         <TextCell label={p("preAno")} field="pre-ano" value={null} />
-        {[1, 2, 3, 4].map((n) => (
-          <TextCell key={`glass-${n}`} label={p("glass", { n })} field={`glass-${n}`} value={null} />
-        ))}
       </dl>
     </section>
   );
 }
 
-function Flags({ p }: { p: SalesText }) {
+function Flags({ project, p }: { project: ProjectScreenData; p: SalesText }) {
   return (
     <section className="tilo-frame px-3 py-2">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <label className="flex items-center gap-2 text-base md:text-[13px]" data-field="on-hold" data-empty="true">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+        <label className="flex items-center gap-2 pb-1 text-base md:text-[13px]" data-field="on-hold" data-empty="true">
           <input type="checkbox" disabled defaultChecked={false} className="size-5 md:size-3.5" />
           {p("onHold")}
         </label>
-        <div className="flex flex-wrap items-center gap-1.5" data-field="file-location" data-empty="true">
-          <span className="text-sm text-muted-foreground md:text-[11px]">{p("fileLocation")}</span>
-          <span aria-pressed="false" className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{p("inCabinet")}</span>
-          <span aria-pressed="false" className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{p("withMe")}</span>
-        </div>
-        <label className="flex items-center gap-2 text-base md:text-[13px]" data-field="check-in" data-empty="true">
-          <input type="checkbox" disabled defaultChecked={false} className="size-5 md:size-3.5" />
-          {p("checkIn")}
-        </label>
+        <CheckInField projectId={project.id} value={project.checkIn} />
       </div>
       <dl className="tilo-cells -mx-3 mt-2 grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-        <TextCell label={p("reference")} field="reference" value={null} />
-        <TextCell label={p("delivery")} field="delivery" value={null} />
         <TextCell label={p("key")} field="key" value={null} />
-        <TextCell label={p("processor")} field="processor" value={null} />
       </dl>
     </section>
   );
@@ -305,7 +295,7 @@ export async function ProjectScreen({
             content: (
               <div className="space-y-3">
                 <SpecGrid project={project} group={group} customerName={customerName} t={t} p={p} />
-                <Flags p={p} />
+                <Flags project={project} p={p} />
                 <div className="grid items-start gap-3 lg:grid-cols-2">
                   <AddressLines
                     title={p("customerAddress")}
@@ -333,9 +323,8 @@ export async function ProjectScreen({
                     ]}
                   />
                 </div>
-                <div className="grid items-start gap-3 lg:grid-cols-3">
+                <div className="grid items-start gap-3 lg:grid-cols-2">
                   <Remark title={p("remarkProject")} field="remark-project" value={project.projectNotes} />
-                  <Remark title={p("remarkInstallers")} field="remark-installers" />
                   <Remark title={p("remarkGlass")} field="remark-glass" />
                 </div>
               </div>
@@ -394,10 +383,12 @@ export async function ProjectScreen({
                     <dt className="text-sm text-muted-foreground md:text-[11px]">{p("contractor")}</dt>
                     <dd className="text-base text-muted-foreground md:text-[13px]">—</dd>
                   </div>
-                  <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:gap-2" data-field="architect" data-empty={architect ? "false" : "true"}>
-                    <dt className="text-sm text-muted-foreground md:text-[11px]">{t("architect")}</dt>
-                    <dd className="text-base md:text-[13px]">{architect || "—"}</dd>
-                  </div>
+                  {architect ? (
+                    <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:gap-2" data-field="architect" data-empty="false">
+                      <dt className="text-sm text-muted-foreground md:text-[11px]">{t("architect")}</dt>
+                      <dd className="text-base md:text-[13px]">{architect}</dd>
+                    </div>
+                  ) : null}
                 </dl>
               </section>
             ),
@@ -432,11 +423,6 @@ export async function ProjectScreen({
                 )}
               </section>
             ),
-          },
-          {
-            id: "dnv",
-            label: p("tabs.dnv"),
-            content: <Remark title={p("remarkDnv")} field="remark-dnv" />,
           },
           {
             id: "afwijkingen",

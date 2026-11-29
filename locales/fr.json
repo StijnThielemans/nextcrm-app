@@ -1291,7 +1291,10 @@
       "projectNotWon": "Seul un dossier gagné peut devenir un projet.",
       "projectLeaderInvalid": "Choisissez un chef de projet dans la liste.",
       "projectLeaderNeedsBox": "Assignez un chef de projet depuis Projectbox.",
-      "workDaysInvalid": "Indiquez un nombre entier, ou laissez le champ vide."
+      "workDaysInvalid": "Indiquez un nombre entier, ou laissez le champ vide.",
+      "seriesInvalid": "Choisissez une série dans la liste.",
+      "glassTypeInvalid": "Choisissez double, triple, les deux ou autre.",
+      "checkInInvalid": "Check-in at work compte 200 caractères au maximum."
     },
     "executionProjectNumber": "Numéro de projet",
     "makeProject": "Créer le projet",
@@ -1317,11 +1320,18 @@
       "title": "Projet",
       "type": "Type",
       "projectLeader": "Chef de projet",
-      "series": "Série {n}",
+      "series": "Série",
       "colorOutside": "Couleur extérieure",
       "colorInside": "Couleur intérieure",
       "preAno": "Pré-ano",
-      "glass": "Type de verre {n}",
+      "glass": "Vitrage",
+      "glassTypes": {
+        "DUBBEL": "Double",
+        "TRIEPEL": "Triple",
+        "BEIDE": "Les deux",
+        "ANDERE": "Autre"
+      },
+      "measurementDate": "Date de métré",
       "onHold": "En attente",
       "fileLocation": "Emplacement du dossier physique",
       "inCabinet": "Dans l'armoire",

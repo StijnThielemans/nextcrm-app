@@ -100,7 +100,7 @@ function ProjectCard({ project, t }: { project: ProjectBoardRow; t: SalesText })
         </Field>
         <Field label={t("projectDescription")}>{show(project.name)}</Field>
         <Field label={t("projectGroup")}>{show(group)}</Field>
-        <Field label={t("architect")}>{show(architect)}</Field>
+        {architect ? <Field label={t("architect")}>{architect}</Field> : null}
         <Field label={t("email")}>{show(project.email)}</Field>
         <Field label={t("phone")}>{show(project.phone)}</Field>
         <Field label={t("gsm")}>{show(project.mobile)}</Field>
