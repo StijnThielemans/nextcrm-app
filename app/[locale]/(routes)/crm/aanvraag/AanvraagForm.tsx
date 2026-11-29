@@ -13,7 +13,6 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogPortal,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -390,24 +389,22 @@ function CustomerDialog({
   children: ReactNode;
 }) {
   const body = (
-    <>
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
+    <div className="space-y-3">
+      <DialogTitle className="sr-only">{title}</DialogTitle>
+      <DialogDescription className="sr-only">{description}</DialogDescription>
       {children}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+        <Button type="button" variant="outline" className="rounded-full" onClick={() => onOpenChange(false)}>
           {cancel}
         </Button>
       </DialogFooter>
-    </>
+    </div>
   );
 
   if (!besideMail) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl" data-testid="new-customer-dialog">
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-[hsl(215_16%_76%)] bg-[hsl(210_16%_97%)] sm:max-w-3xl dark:border-[hsl(210_8%_26%)] dark:bg-[hsl(210_12%_7%)]" data-testid="new-customer-dialog">
           {body}
         </DialogContent>
       </Dialog>
@@ -419,7 +416,7 @@ function CustomerDialog({
       <DialogPortal>
         <DialogPrimitive.Content
           data-testid="new-customer-dialog"
-          className="fixed top-4 left-4 z-50 grid max-h-[min(90vh,48rem)] w-[min(42rem,calc(100vw-2rem))] gap-4 overflow-y-auto border bg-background p-6 shadow-lg sm:rounded-lg lg:left-64 lg:w-[min(40rem,calc(100vw-46rem))]"
+          className="fixed top-4 left-4 z-50 grid max-h-[min(90vh,48rem)] w-[min(42rem,calc(100vw-2rem))] gap-4 overflow-y-auto border border-[hsl(215_16%_76%)] bg-[hsl(210_16%_97%)] p-6 shadow-lg sm:rounded-[0.9rem] lg:left-64 lg:w-[min(40rem,calc(100vw-46rem))] dark:border-[hsl(210_8%_26%)] dark:bg-[hsl(210_12%_7%)]"
           onPointerDownOutside={(event) => event.preventDefault()}
           onInteractOutside={(event) => event.preventDefault()}
           onFocusOutside={(event) => event.preventDefault()}
