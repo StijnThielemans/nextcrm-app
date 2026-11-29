@@ -3,7 +3,7 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sd
 import { prismadb } from "@/lib/prisma";
 import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
-import { assertCanWriteOpportunity } from "@/lib/authz/scopes/crm";
+import { assertCanReadOpportunity, assertCanWriteOpportunity } from "@/lib/authz/scopes/crm";
 import { writeAuditLog } from "@/lib/audit-log";
 import { newDocumentFile } from "@/lib/documents/new-document-file";
 import { inngest } from "@/inngest/client";
@@ -132,6 +132,12 @@ export async function loadFiledAttachmentKeys(dossierIds: string[]): Promise<Set
 
 export async function listPendingOfferteboxAttachments(user: AuthzUser, dossierId: string): Promise<PendingOfferteboxAttachment[]> {
   denyPartner(user);
+  try {
+    await assertCanReadOpportunity(user, dossierId);
+  } catch (error) {
+    if (error instanceof AuthorizationError) return [];
+    throw error;
+  }
   const items = await prismadb.crm_OfferteboxItems.findMany({
     where: { dossier_id: dossierId },
     select: {

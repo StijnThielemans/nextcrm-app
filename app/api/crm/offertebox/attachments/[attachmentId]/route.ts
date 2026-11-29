@@ -11,6 +11,8 @@ import { MINIO_BUCKET, minioClient } from "@/lib/minio";
 import { desktopOpenHeaders } from "@/lib/documents/open-file";
 import { verifyOpenToken } from "@/lib/documents/open-token";
 import { inlineAttachmentType } from "@/lib/sales/aanvraag-mail";
+import { SalesError } from "@/lib/sales/errors";
+import { assertCanReadOfferteboxAttachment } from "@/lib/sales/offertebox-access";
 import { attachmentDisposition, imageContentType, isOfferteboxStorageKey } from "@/lib/sales/offertebox-mail";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ attachmentId: string }> }) {
@@ -28,8 +30,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     try {
       const user = await requireAuthenticated();
       if (user.role === "partner") return notFoundOrForbiddenResponse();
+      await assertCanReadOfferteboxAttachment(user, attachmentId);
     } catch (error) {
       if (error instanceof AuthenticationError) return unauthorizedResponse();
+      if (error instanceof SalesError) return notFoundOrForbiddenResponse();
       throw error;
     }
   }

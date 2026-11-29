@@ -3,7 +3,7 @@ import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { prismadb } from "@/lib/prisma";
 import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
-import { assertCanWriteOpportunity } from "@/lib/authz/scopes/crm";
+import { assertCanWriteOpportunity, opportunityReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { MINIO_BUCKET, minioClient } from "@/lib/minio";
 import { SalesError } from "./errors";
 import { isSellerName, matchSellerUser } from "./aanvraag-fields";
@@ -11,6 +11,7 @@ import { currentDossierStep, type DashboardStep } from "./dossier-step";
 import { OFFERTE_MAILBOX, staysUntilQuoteSent } from "./offertebox-weeks";
 import { loadFiledAttachmentKeys, filedAttachmentKey } from "./offertebox-filing";
 import { displayMailHtml, offerteboxStorageKey, parseOfferteboxMail, readableMailBody, sanitizeMailHtml } from "./offertebox-mail";
+import { offerteboxRowVisible } from "./offertebox-access";
 
 export type OfferteboxAttachment = {
   id: string;
@@ -240,7 +241,16 @@ export async function listOffertebox(user: AuthzUser, now = new Date()): Promise
         : null,
     });
   }
-  return { mailboxLinked, rows };
+  const linkedIds = [...new Set(rows.flatMap((row) => (row.dossierId ? [row.dossierId] : [])))];
+  const readable = new Set<string>();
+  if (linkedIds.length > 0) {
+    const allowed = await prismadb.crm_Opportunities.findMany({
+      where: { id: { in: linkedIds }, ...opportunityReadScopeWhere(user) },
+      select: { id: true },
+    });
+    for (const row of allowed) readable.add(row.id);
+  }
+  return { mailboxLinked, rows: rows.filter((row) => offerteboxRowVisible(user, row, readable)) };
 }
 
 /** A dropped .eml or Outlook .msg becomes a new row with no seller, so it lands on Verdelen. */
@@ -332,23 +342,27 @@ export async function assignOfferteboxSeller(user: AuthzUser, id: string, seller
     select: { id: true, dossier_id: true },
   });
   if (!item) throw new SalesError("notFound");
+  if (item.dossier_id) {
+    try {
+      await assertCanWriteOpportunity(user, item.dossier_id);
+    } catch (error) {
+      if (error instanceof AuthorizationError) throw new SalesError("forbidden");
+      throw error;
+    }
+  }
   const sellers = await prismadb.users.findMany({ select: { id: true, name: true } });
   const matched = matchSellerUser(sellers, sellerName);
-  await prismadb.crm_OfferteboxItems.update({ where: { id }, data: { seller_name: sellerName } });
-  if (!item.dossier_id) return;
-  try {
-    await assertCanWriteOpportunity(user, item.dossier_id);
-  } catch (error) {
-    if (error instanceof AuthorizationError) throw new SalesError("forbidden");
-    throw error;
-  }
-  await prismadb.crm_Opportunities.update({
-    where: { id: item.dossier_id },
-    data: {
-      seller_name: sellerName,
-      ...(matched ? { assigned_to: matched.id } : {}),
-      updatedBy: user.id,
-    },
+  await prismadb.$transaction(async (tx) => {
+    await tx.crm_OfferteboxItems.update({ where: { id }, data: { seller_name: sellerName } });
+    if (!item.dossier_id) return;
+    await tx.crm_Opportunities.update({
+      where: { id: item.dossier_id },
+      data: {
+        seller_name: sellerName,
+        ...(matched ? { assigned_to: matched.id } : {}),
+        updatedBy: user.id,
+      },
+    });
   });
 }
 
@@ -365,6 +379,12 @@ export async function linkOfferteboxDossier(user: AuthzUser, itemId: string, dos
     select: { id: true, seller_name: true },
   });
   if (!dossier) throw new SalesError("notFound");
+  try {
+    await assertCanWriteOpportunity(user, dossierId);
+  } catch (error) {
+    if (error instanceof AuthorizationError) throw new SalesError("forbidden");
+    throw error;
+  }
   await prismadb.crm_OfferteboxItems.update({
     where: { id: itemId },
     data: { dossier_id: dossierId, seller_name: dossier.seller_name },

@@ -56,3 +56,50 @@ export function statusAfterWins(status: string | null, quotes: QuoteWinState[]):
   if (status === "GEWONNEN") return "OFFERTE_VERSTUURD";
   return status;
 }
+
+export type RemainingQuoteWin = {
+  id: string;
+  won: boolean;
+  priced: boolean;
+};
+
+/**
+ * After a quote is removed. A won dossier stays won only while another quote
+ * still has a stored gross total. Otherwise won_at and the accepted quote go.
+ * A dossier that is not won does not become won because a quote disappeared.
+ */
+export function winsAfterQuoteRemoved(
+  status: string | null,
+  acceptedQuoteId: string | null,
+  removedQuoteId: string,
+  remaining: RemainingQuoteWin[],
+): { status: string | null; acceptedQuoteId: string | null; clearWonQuoteIds: string[] } {
+  const kept = remaining.filter((quote) => quote.id !== removedQuoteId);
+  if (status !== "GEWONNEN") {
+    return {
+      status,
+      acceptedQuoteId: acceptedQuoteId === removedQuoteId ? null : acceptedQuoteId,
+      clearWonQuoteIds: [],
+    };
+  }
+  const acceptedStillPriced =
+    acceptedQuoteId != null &&
+    acceptedQuoteId !== removedQuoteId &&
+    kept.some((quote) => quote.id === acceptedQuoteId && quote.priced);
+  const pricedWon = kept.filter((quote) => quote.priced && (quote.won || quote.id === acceptedQuoteId));
+  const nextAccepted = acceptedStillPriced ? acceptedQuoteId : (pricedWon[0]?.id ?? null);
+  const states: QuoteWinState[] = kept.map((quote) => ({
+    id: quote.id,
+    sent: true,
+    priced: quote.priced,
+    accepted: quote.id === nextAccepted,
+    markedWon: Boolean(quote.priced && quote.won && quote.id !== nextAccepted),
+  }));
+  const nextStatus = statusAfterWins(status, states);
+  const stillWon = nextStatus === "GEWONNEN";
+  return {
+    status: nextStatus,
+    acceptedQuoteId: stillWon ? nextAccepted : null,
+    clearWonQuoteIds: kept.filter((quote) => quote.won && (!stillWon || !quote.priced)).map((quote) => quote.id),
+  };
+}

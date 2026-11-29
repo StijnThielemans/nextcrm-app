@@ -7,7 +7,7 @@ import { assertCanWriteOpportunity, opportunityReadScopeWhere } from "@/lib/auth
 import { projectLeaderNameForUser } from "./projectbox";
 import { currentDossierStep } from "./dossier-step";
 import { SalesError } from "./errors";
-import { formatProjectNumber, projectCreationAllowed } from "./project-number";
+import { formatProjectNumber, projectCreationAllowed, projectNumberYear } from "./project-number";
 import { asDate, dateKey, workDaySpanUpdate } from "./planning";
 import { applyWorkDaySpanCrew } from "./planning-data";
 import { parseWorkDays } from "./work-days";
@@ -16,7 +16,7 @@ type RawClient = { $queryRaw: <T = unknown>(query: Prisma.Sql) => Promise<T> };
 
 /** Atomic yearly counter. The first project of a year gets sequence 1. */
 export async function allocateProjectNumber(tx: RawClient, now: Date = new Date()): Promise<string> {
-  const year = now.getUTCFullYear();
+  const year = projectNumberYear(now);
   const rows = await tx.$queryRaw<{ counter: number }[]>(Prisma.sql`
     UPDATE "NumberSeries"
     SET "counter" = CASE WHEN "resetPolicy" = 'YEARLY' AND "currentYear" IS DISTINCT FROM ${year} THEN 1 ELSE "counter" + 1 END,
@@ -656,6 +656,12 @@ export async function createProjectFromWonDossier(
   dossierId: string,
 ): Promise<{ id: string; number: string; created: boolean }> {
   denyPartner(user);
+  try {
+    await assertCanWriteOpportunity(user, dossierId);
+  } catch (error) {
+    if (error instanceof AuthorizationError) throw new SalesError("forbidden");
+    throw error;
+  }
   const result = await prismadb.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<LockedDossier[]>(Prisma.sql`
       SELECT "id", "dossier_status", "execution_project_number"

@@ -1157,7 +1157,7 @@
     "addQuote": "Offerte toevoegen",
     "date": "Datum",
     "sentOn": "Verstuurd {date}",
-    "send": "Versturen",
+    "send": "Als verstuurd markeren",
     "deleteQuote": "Verwijderen",
     "deleteQuoteTitle": "Offerte verwijderen",
     "deleteQuotePrompt": "{name} verdwijnt uit dit dossier en uit de lijst met offertes.",

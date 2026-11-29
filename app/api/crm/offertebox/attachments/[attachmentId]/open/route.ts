@@ -7,6 +7,8 @@ import {
 } from "@/lib/authz";
 import { mintOpenUrl } from "@/lib/documents/open-token";
 import { prismadb } from "@/lib/prisma";
+import { SalesError } from "@/lib/sales/errors";
+import { assertCanReadOfferteboxAttachment } from "@/lib/sales/offertebox-access";
 import { isOfferteboxStorageKey } from "@/lib/sales/offertebox-mail";
 import { MINIO_BUCKET } from "@/lib/minio";
 
@@ -17,8 +19,11 @@ export async function POST(
   try {
     const user = await requireAuthenticated();
     if (user.role === "partner") return notFoundOrForbiddenResponse();
+    const { attachmentId } = await params;
+    await assertCanReadOfferteboxAttachment(user, attachmentId);
   } catch (error) {
     if (error instanceof AuthenticationError) return unauthorizedResponse();
+    if (error instanceof SalesError) return notFoundOrForbiddenResponse();
     throw error;
   }
 

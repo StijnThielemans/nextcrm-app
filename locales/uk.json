@@ -1053,7 +1053,7 @@
     "addQuote": "Add quote",
     "date": "Date",
     "sentOn": "Sent {date}",
-    "send": "Send",
+    "send": "Позначити як надіслане",
     "deleteQuote": "Видалити",
     "deleteQuoteTitle": "Видалити пропозицію",
     "deleteQuotePrompt": "{name} зникне з цієї справи та зі списку пропозицій.",

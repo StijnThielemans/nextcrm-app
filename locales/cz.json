@@ -1056,7 +1056,7 @@
     "addQuote": "Add quote",
     "date": "Date",
     "sentOn": "Sent {date}",
-    "send": "Send",
+    "send": "Označit jako odeslané",
     "deleteQuote": "Odstranit",
     "deleteQuoteTitle": "Odstranit nabídku",
     "deleteQuotePrompt": "{name} zmizí z této složky a ze seznamu nabídek.",

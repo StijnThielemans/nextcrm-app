@@ -17,3 +17,16 @@ export function formatProjectNumber(sequence: number, year: number): string {
 export function projectCreationAllowed(status: string | null | undefined): boolean {
   return status === "GEWONNEN";
 }
+
+/** Year of the project counter. Europe/Brussels, so 1 January is not still last year. */
+export function projectNumberYear(now: Date): number {
+  const year = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Brussels",
+    year: "numeric",
+  })
+    .formatToParts(now)
+    .find((part) => part.type === "year")?.value;
+  const parsed = Number(year);
+  if (!Number.isInteger(parsed)) throw new Error("project year missing");
+  return parsed;
+}
