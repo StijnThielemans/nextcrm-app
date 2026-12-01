@@ -1425,6 +1425,11 @@
     "projectboxSave": "Opslaan",
     "projectScreen": {
       "title": "Project",
+      "groupProject": "Project",
+      "groupJoinery": "Ramen",
+      "groupPlacement": "Plaatsing",
+      "groupHardware": "Beslag",
+      "groupShading": "Screens en rolluiken",
       "type": "Type",
       "projectLeader": "Projectleider",
       "series": "Reeks",

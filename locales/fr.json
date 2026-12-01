@@ -1321,6 +1321,11 @@
     "projectboxSave": "Enregistrer",
     "projectScreen": {
       "title": "Projet",
+      "groupProject": "Projet",
+      "groupJoinery": "Châssis",
+      "groupPlacement": "Pose",
+      "groupHardware": "Quincaillerie",
+      "groupShading": "Screens et volets",
       "type": "Type",
       "projectLeader": "Chef de projet",
       "series": "Série",

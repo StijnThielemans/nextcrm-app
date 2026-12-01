@@ -331,6 +331,10 @@ model crm_Opportunities {
   /// Afwerkingen. Meerdere tegelijk.
   finishes             String[]  @default([])
   traffic_signs        Boolean   @default(false)
+  /// Screens op dit project. Uit verbergt doek, motor en merk; die waarden blijven staan.
+  has_screens          Boolean   @default(false)
+  /// Rolluiken op dit project. Uit verbergt lamel, motor en merk; die waarden blijven staan.
+  has_shutters         Boolean   @default(false)
   frame_color          String?
   screen_fabric        String?
   screen_motor         crm_Motor_Drive?

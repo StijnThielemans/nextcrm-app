@@ -450,6 +450,8 @@ export type ProjectScreenData = {
   movingLift: string | null;
   finishes: FinishId[];
   trafficSigns: boolean;
+  hasScreens: boolean;
+  hasShutters: boolean;
   frameColor: string | null;
   screenFabric: string | null;
   screenMotor: MotorDriveId | null;
@@ -526,6 +528,8 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       moving_lift: true,
       finishes: true,
       traffic_signs: true,
+      has_screens: true,
+      has_shutters: true,
       frame_color: true,
       screen_fabric: true,
       screen_motor: true,
@@ -674,6 +678,8 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
     movingLift: note(row.moving_lift),
     finishes: knownFinishes(row.finishes),
     trafficSigns: row.traffic_signs,
+    hasScreens: row.has_screens,
+    hasShutters: row.has_shutters,
     frameColor: note(row.frame_color),
     screenFabric: note(row.screen_fabric),
     screenMotor: parseChoice(row.screen_motor, MOTOR_DRIVES),
@@ -819,6 +825,8 @@ export async function setProjectOverview(
     movingLift?: unknown;
     finishes?: unknown;
     trafficSigns?: unknown;
+    hasScreens?: unknown;
+    hasShutters?: unknown;
     frameColor?: unknown;
     screenFabric?: unknown;
     screenMotor?: unknown;
@@ -854,6 +862,8 @@ export async function setProjectOverview(
   const movingLift = has("movingLift") ? parseNote(input.movingLift) : undefined;
   const finishes = has("finishes") ? parseFinishes(input.finishes) : undefined;
   const trafficSigns = has("trafficSigns") ? parseFlag(input.trafficSigns) : undefined;
+  const hasScreens = has("hasScreens") ? parseFlag(input.hasScreens) : undefined;
+  const hasShutters = has("hasShutters") ? parseFlag(input.hasShutters) : undefined;
   const frameColor = has("frameColor") ? parseNote(input.frameColor) : undefined;
   const screenFabric = has("screenFabric") ? parseNote(input.screenFabric) : undefined;
   const screenMotor = has("screenMotor") ? parseChoice(input.screenMotor, MOTOR_DRIVES) : undefined;
@@ -874,7 +884,7 @@ export async function setProjectOverview(
   const techSpec = has("techSpec") ? parseNote(input.techSpec, TECH_MAX) : undefined;
   const present = [
     series, glass, glassNote, glassDelivery, measurementDate, checkIn, truck, parkingBan, aerialPlatform, spider,
-    movingLift, finishes, trafficSigns, frameColor, screenFabric, screenMotor, screenBrand, shutterSlat, shutterMotor,
+    movingLift, finishes, trafficSigns, hasScreens, hasShutters, frameColor, screenFabric, screenMotor, screenBrand, shutterSlat, shutterMotor,
     shutterBrand, handle, handleNote, pull, pullNote, cylinder, cylinderKeyedAlike, slidingHandle, slidingHandleButton,
     techEpb, techAcoustics, techSpec,
   ];
@@ -902,6 +912,8 @@ export async function setProjectOverview(
       moving_lift: true,
       finishes: true,
       traffic_signs: true,
+      has_screens: true,
+      has_shutters: true,
       frame_color: true,
       screen_fabric: true,
       screen_motor: true,
@@ -976,6 +988,14 @@ export async function setProjectOverview(
   if (trafficSigns !== undefined && row.traffic_signs !== trafficSigns) {
     data.traffic_signs = trafficSigns;
     changes.push({ field: "traffic_signs", old: row.traffic_signs, new: trafficSigns });
+  }
+  if (hasScreens !== undefined && row.has_screens !== hasScreens) {
+    data.has_screens = hasScreens;
+    changes.push({ field: "has_screens", old: row.has_screens, new: hasScreens });
+  }
+  if (hasShutters !== undefined && row.has_shutters !== hasShutters) {
+    data.has_shutters = hasShutters;
+    changes.push({ field: "has_shutters", old: row.has_shutters, new: hasShutters });
   }
   const color = text("frame_color", row.frame_color, frameColor);
   if (color !== undefined) data.frame_color = color;
