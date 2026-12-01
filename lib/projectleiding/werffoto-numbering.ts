@@ -1,0 +1,350 @@
+/**
+ * Site-photo numbering from RaamStudio ProjectLeaderWindow and MainWindow.next_number.
+ * Coordinates stay in the original photo pixels. This module does not store files.
+ */
+
+export const WERFFOTO_NUMBER_RE = /^[A-Za-z]?-?\d+\.\d+[a-zA-Z]?$/;
+
+/** Extensions from the desktop file dialog "Selecteer werffoto's". */
+const PHOTO_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"]);
+
+export const ZOOM_MIN = 0.08;
+export const ZOOM_MAX = 3;
+export const ZOOM_STEP = 1.2;
+
+export const DEFAULT_FLOOR_CODE = "0";
+export const DEFAULT_NEXT_NUMBER = "0.1";
+
+export type PhotoPoint = [number, number];
+
+export type PhotoAnnotation = {
+  rect: [number, number, number, number];
+  number: string;
+  points?: PhotoPoint[];
+  label_x: number;
+  label_y: number;
+  label_centered: boolean;
+};
+
+export type StoredPhoto = {
+  documentId: string;
+  annotations: PhotoAnnotation[];
+};
+
+/** Python 3 round: a half goes to the even integer. */
+export function pythonRound(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  const sign = value < 0 ? -1 : 1;
+  const abs = Math.abs(value);
+  const floor = Math.floor(abs);
+  const frac = abs - floor;
+  let rounded: number;
+  if (frac > 0.5) rounded = floor + 1;
+  else if (frac < 0.5) rounded = floor;
+  else rounded = floor % 2 === 0 ? floor : floor + 1;
+  return sign * rounded;
+}
+
+export function isWerffotoFileName(name: string): boolean {
+  const dot = name.lastIndexOf(".");
+  if (dot < 0) return false;
+  return PHOTO_EXTENSIONS.has(name.slice(dot).toLowerCase());
+}
+
+/** MainWindow.next_number. The caller passes floor "0" when the floor field is empty. */
+export function nextNumber(previous: string | null | undefined, floor: string): string {
+  const prev = (previous ?? "").trim();
+  if (!prev) return `${floor}.1`;
+  const match = /^(.*?)(\d+)([a-zA-Z]?)$/.exec(prev);
+  if (!match) return `${floor}.1`;
+  const prefix = match[1] ?? "";
+  const digits = match[2] ?? "";
+  const suffix = match[3] ?? "";
+  if (suffix) {
+    if (suffix.toLowerCase() < "z") {
+      return `${prefix}${digits}${String.fromCharCode(suffix.toLowerCase().charCodeAt(0) + 1)}`;
+    }
+    return `${prefix}${Number.parseInt(digits, 10) + 1}`;
+  }
+  return `${prefix}${Number.parseInt(digits, 10) + 1}`;
+}
+
+export function floorOrDefault(floor: string | null | undefined): string {
+  return (floor ?? "").trim() || DEFAULT_FLOOR_CODE;
+}
+
+/** ProjectPhotoCanvas._annotation_center. */
+export function annotationCenter(ann: { points?: PhotoPoint[]; rect?: number[] }): [number, number] {
+  const pts = ann.points ?? [];
+  if (pts.length >= 3) {
+    let areaTwice = 0;
+    let cxSum = 0;
+    let cySum = 0;
+    for (let idx = 0; idx < pts.length; idx += 1) {
+      const [x1, y1] = pts[idx];
+      const [x2, y2] = pts[(idx + 1) % pts.length];
+      const cross = x1 * y2 - x2 * y1;
+      areaTwice += cross;
+      cxSum += (x1 + x2) * cross;
+      cySum += (y1 + y2) * cross;
+    }
+    if (Math.abs(areaTwice) > 1e-8) {
+      return [cxSum / (3 * areaTwice), cySum / (3 * areaTwice)];
+    }
+    return [
+      pts.reduce((sum, point) => sum + point[0], 0) / pts.length,
+      pts.reduce((sum, point) => sum + point[1], 0) / pts.length,
+    ];
+  }
+  const rect = ann.rect ?? [0, 0, 0, 0];
+  return [(Number(rect[0]) + Number(rect[2])) / 2, (Number(rect[1]) + Number(rect[3])) / 2];
+}
+
+/** ProjectPhotoCanvas._label_radius. */
+export function labelRadius(number: string): number {
+  const size = pythonRound(10.5 + String(number).length * 0.65);
+  return Math.max(11, Math.min(17, size));
+}
+
+export function clampZoom(factor: number): number {
+  if (!Number.isFinite(factor)) return 1;
+  return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, factor));
+}
+
+/** ProjectLeaderWindow.fit_photo, then set_zoom. */
+export function fitZoom(viewportWidth: number, viewportHeight: number, imageWidth: number, imageHeight: number): number {
+  const factor = Math.min(
+    (viewportWidth - 20) / Math.max(1, imageWidth),
+    (viewportHeight - 20) / Math.max(1, imageHeight),
+  );
+  return clampZoom(factor);
+}
+
+export function zoomPercent(factor: number): number {
+  return pythonRound(clampZoom(factor) * 100);
+}
+
+export function displaySize(imageWidth: number, imageHeight: number, zoom: number): { width: number; height: number } {
+  const factor = clampZoom(zoom);
+  return {
+    width: Math.max(1, pythonRound(imageWidth * factor)),
+    height: Math.max(1, pythonRound(imageHeight * factor)),
+  };
+}
+
+export function addOpening(input: {
+  number: string;
+  floor: string;
+  width: number;
+  height: number;
+  points: PhotoPoint[];
+}):
+  | { ok: true; annotation: PhotoAnnotation; nextNumber: string }
+  | { ok: false; reason: "invalid-number" | "too-few-points" } {
+  const number = input.number.trim();
+  if (!WERFFOTO_NUMBER_RE.test(number)) return { ok: false, reason: "invalid-number" };
+  if (input.points.length < 3) return { ok: false, reason: "too-few-points" };
+  const xs = input.points.map((point) => point[0]);
+  const ys = input.points.map((point) => point[1]);
+  const annotation: PhotoAnnotation = {
+    rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    number,
+    points: input.points.map((point) => [point[0], point[1]]),
+    label_x: 0,
+    label_y: 0,
+    label_centered: true,
+  };
+  const [cx, cy] = annotationCenter(annotation);
+  const maxX = input.width - 1;
+  const maxY = input.height - 1;
+  annotation.label_x = Math.max(0, Math.min(maxX, cx));
+  annotation.label_y = Math.max(0, Math.min(maxY, cy));
+  return { ok: true, annotation, nextNumber: nextNumber(number, floorOrDefault(input.floor)) };
+}
+
+export function applyNumber(number: string): { ok: true; number: string } | { ok: false } {
+  const trimmed = number.trim();
+  if (!WERFFOTO_NUMBER_RE.test(trimmed)) return { ok: false };
+  return { ok: true, number: trimmed };
+}
+
+/** Dragged label. Clamp uses the photo width and height, and the label is no longer centered. */
+export function moveLabel(
+  ann: PhotoAnnotation,
+  dx: number,
+  dy: number,
+  width: number,
+  height: number,
+): PhotoAnnotation {
+  return {
+    ...ann,
+    label_centered: false,
+    label_x: Math.max(0, Math.min(width, ann.label_x + dx)),
+    label_y: Math.max(0, Math.min(height, ann.label_y + dy)),
+  };
+}
+
+function textNumber(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function records(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item));
+}
+
+/** Same fallback as record.get("number", record.get("raamnummer", "")). */
+function recordNumber(record: Record<string, unknown>): string {
+  if ("number" in record) return textNumber(record.number);
+  return textNumber(record.raamnummer);
+}
+
+/**
+ * ProjectLeaderWindow.refresh_calculation_number_checklist.
+ * Order: window_markers, windows, renovation_measurements, renovation_windows.
+ */
+export function calculationWindowNumbers(payload: unknown): string[] {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
+  const data = payload as Record<string, unknown>;
+  const expected: string[] = [];
+  const add = (number: string) => {
+    if (number && !expected.includes(number)) expected.push(number);
+  };
+  for (const marker of records(data.window_markers)) add(textNumber(marker.number));
+  for (const record of records(data.windows)) add(recordNumber(record));
+  for (const key of ["renovation_measurements", "renovation_windows"]) {
+    for (const record of records(data[key])) add(recordNumber(record));
+  }
+  return expected;
+}
+
+export function checklistLines(expected: readonly string[], photos: readonly { annotations: readonly { number: string }[] }[]): string[] {
+  if (expected.length === 0) return ["Geen raamnummers gevonden in Calculatie"];
+  const marked = new Set<string>();
+  for (const photo of photos) {
+    for (const ann of photo.annotations) {
+      const number = ann.number.trim();
+      if (number) marked.add(number);
+    }
+  }
+  return expected.map((number) => `${marked.has(number) ? "☑ " : "☐ "}${number}`);
+}
+
+function finite(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function parseAnnotation(value: unknown): PhotoAnnotation | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const number = typeof record.number === "string" ? record.number.trim() : "";
+  if (!WERFFOTO_NUMBER_RE.test(number)) return null;
+  if (!Array.isArray(record.rect) || record.rect.length < 4) return null;
+  const rectNums = [finite(record.rect[0]), finite(record.rect[1]), finite(record.rect[2]), finite(record.rect[3])];
+  if (rectNums.some((item) => item == null)) return null;
+  const rect = rectNums as [number, number, number, number];
+  let points: PhotoPoint[] | undefined;
+  if ("points" in record && record.points != null) {
+    if (!Array.isArray(record.points) || record.points.length < 3) return null;
+    const parsed: PhotoPoint[] = [];
+    for (const point of record.points) {
+      if (!Array.isArray(point) || point.length < 2) return null;
+      const x = finite(point[0]);
+      const y = finite(point[1]);
+      if (x == null || y == null) return null;
+      parsed.push([x, y]);
+    }
+    points = parsed;
+  }
+  const draft: PhotoAnnotation = {
+    rect,
+    number,
+    ...(points ? { points } : {}),
+    label_x: 0,
+    label_y: 0,
+    label_centered: true,
+  };
+  if (!("label_centered" in record)) {
+    const [cx, cy] = annotationCenter(draft);
+    draft.label_x = cx;
+    draft.label_y = cy;
+    return draft;
+  }
+  const labelX = finite(record.label_x);
+  const labelY = finite(record.label_y);
+  if (labelX == null || labelY == null || typeof record.label_centered !== "boolean") return null;
+  draft.label_x = labelX;
+  draft.label_y = labelY;
+  draft.label_centered = record.label_centered;
+  return draft;
+}
+
+export function parseStoredPhotos(value: unknown): StoredPhoto[] {
+  if (!Array.isArray(value)) return [];
+  const photos: StoredPhoto[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.documentId !== "string" || !record.documentId) continue;
+    const annotations = Array.isArray(record.annotations)
+      ? record.annotations.flatMap((ann) => {
+          const parsed = parseAnnotation(ann);
+          return parsed ? [parsed] : [];
+        })
+      : [];
+    photos.push({ documentId: record.documentId, annotations });
+  }
+  return photos;
+}
+
+export function photosFromDocuments<T extends { id: string; name: string }>(
+  documents: readonly T[],
+  stored: readonly StoredPhoto[],
+): (T & { annotations: PhotoAnnotation[] })[] {
+  const saved = new Map(stored.map((photo) => [photo.documentId, photo.annotations]));
+  return documents.filter((doc) => isWerffotoFileName(doc.name)).map((doc) => ({
+    ...doc,
+    annotations: saved.get(doc.id) ?? [],
+  }));
+}
+
+export type WerffotoSaveInput = {
+  floorCode: string;
+  nextNumber: string;
+  photos: StoredPhoto[];
+};
+
+/** Keep annotations only for photo documents that are still in Bestanden. */
+export function numberingToSave(input: unknown, allowedDocumentIds: readonly string[]): WerffotoSaveInput | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const record = input as Record<string, unknown>;
+  if (typeof record.floorCode !== "string" || typeof record.nextNumber !== "string" || !Array.isArray(record.photos)) {
+    return null;
+  }
+  const floorCode = record.floorCode.trim();
+  const next = record.nextNumber.trim();
+  if (floorCode.length > 80 || next.length > 80) return null;
+  const allowed = new Set(allowedDocumentIds);
+  const byId = new Map<string, PhotoAnnotation[]>();
+  for (const photo of record.photos) {
+    if (!photo || typeof photo !== "object" || Array.isArray(photo)) return null;
+    const item = photo as Record<string, unknown>;
+    if (typeof item.documentId !== "string" || byId.has(item.documentId) || !allowed.has(item.documentId)) return null;
+    if (!Array.isArray(item.annotations)) return null;
+    const annotations: PhotoAnnotation[] = [];
+    for (const ann of item.annotations) {
+      const parsed = parseAnnotation(ann);
+      if (!parsed) return null;
+      annotations.push(parsed);
+    }
+    byId.set(item.documentId, annotations);
+  }
+  return {
+    floorCode,
+    nextNumber: next,
+    photos: allowedDocumentIds.map((documentId) => ({
+      documentId,
+      annotations: byId.get(documentId) ?? [],
+    })),
+  };
+}

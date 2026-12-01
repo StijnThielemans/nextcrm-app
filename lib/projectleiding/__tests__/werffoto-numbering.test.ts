@@ -1,0 +1,207 @@
+import {
+  addOpening,
+  annotationCenter,
+  applyNumber,
+  calculationWindowNumbers,
+  checklistLines,
+  fitZoom,
+  isWerffotoFileName,
+  labelRadius,
+  moveLabel,
+  nextNumber,
+  numberingToSave,
+  parseAnnotation,
+  photosFromDocuments,
+  WERFFOTO_NUMBER_RE,
+  ZOOM_MAX,
+  ZOOM_MIN,
+} from "../werffoto-numbering";
+
+describe("werffoto file names", () => {
+  it("keeps the desktop image extensions and skips other Bestanden", () => {
+    expect(isWerffotoFileName("werf.JPG")).toBe(true);
+    expect(isWerffotoFileName("werf.jpeg")).toBe(true);
+    expect(isWerffotoFileName("werf.png")).toBe(true);
+    expect(isWerffotoFileName("werf.bmp")).toBe(true);
+    expect(isWerffotoFileName("werf.tif")).toBe(true);
+    expect(isWerffotoFileName("werf.tiff")).toBe(true);
+    expect(isWerffotoFileName("werf.webp")).toBe(true);
+    expect(isWerffotoFileName("plan.pdf")).toBe(false);
+    expect(isWerffotoFileName("foto.gif")).toBe(false);
+    expect(isWerffotoFileName("RaamStudio.tc-raam")).toBe(false);
+  });
+});
+
+describe("next raamnummer", () => {
+  it("follows MainWindow.next_number", () => {
+    expect(nextNumber("", "0")).toBe("0.1");
+    expect(nextNumber("0.1", "0")).toBe("0.2");
+    expect(nextNumber("0.2a", "0")).toBe("0.2b");
+    expect(nextNumber("0.2A", "0")).toBe("0.2b");
+    expect(nextNumber("0.2z", "0")).toBe("0.3");
+    expect(nextNumber("0.2Z", "0")).toBe("0.3");
+    expect(nextNumber("-1.3b", "-1")).toBe("-1.3c");
+    expect(nextNumber("P0.1", "0")).toBe("P0.2");
+    expect(nextNumber("0.9", "0")).toBe("0.10");
+    expect(nextNumber("0.01", "0")).toBe("0.2");
+    expect(nextNumber("abc", "1")).toBe("1.1");
+    expect(nextNumber("", "2")).toBe("2.1");
+    expect(nextNumber("", "-1")).toBe("-1.1");
+  });
+
+  it("accepts the same numbers as NUMBER_RE", () => {
+    for (const number of ["0.1", "0.2a", "-1.3b", "P0.1", "A-1.3"]) {
+      expect(WERFFOTO_NUMBER_RE.test(number)).toBe(true);
+    }
+    expect(WERFFOTO_NUMBER_RE.test("1")).toBe(false);
+    expect(WERFFOTO_NUMBER_RE.test("0.1ab")).toBe(false);
+    expect(applyNumber(" 0.2a ")).toEqual({ ok: true, number: "0.2a" });
+    expect(applyNumber("raam")).toEqual({ ok: false });
+  });
+});
+
+describe("opening annotation", () => {
+  const points: [number, number][] = [
+    [10, 20],
+    [110, 20],
+    [110, 80],
+    [10, 80],
+  ];
+
+  it("puts the label in the centre and steps the next number", () => {
+    const added = addOpening({ number: "0.1", floor: "", width: 400, height: 300, points });
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    expect(added.annotation.rect).toEqual([10, 20, 110, 80]);
+    expect(added.annotation.number).toBe("0.1");
+    expect(added.annotation.label_centered).toBe(true);
+    expect(added.annotation.label_x).toBe(60);
+    expect(added.annotation.label_y).toBe(50);
+    expect(added.nextNumber).toBe("0.2");
+    expect(annotationCenter({ rect: [0, 0, 10, 20] })).toEqual([5, 10]);
+  });
+
+  it("rejects a number outside the desktop pattern and a short polygon", () => {
+    expect(addOpening({ number: "1", floor: "0", width: 10, height: 10, points }).ok).toBe(false);
+    expect(addOpening({ number: "0.1", floor: "0", width: 10, height: 10, points: [[0, 0], [1, 1]] }).ok).toBe(false);
+  });
+
+  it("clamps a new label to the photo and a dragged label to the far edge", () => {
+    const added = addOpening({
+      number: "0.1",
+      floor: "0",
+      width: 30,
+      height: 30,
+      points: [
+        [0, 0],
+        [100, 0],
+        [100, 100],
+        [0, 100],
+      ],
+    });
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    expect(added.annotation.label_x).toBe(29);
+    expect(added.annotation.label_y).toBe(29);
+    const moved = moveLabel(added.annotation, 50, -10, 30, 30);
+    expect(moved.label_centered).toBe(false);
+    expect(moved.label_x).toBe(30);
+    expect(moved.label_y).toBe(19);
+  });
+
+  it("centres a stored label that has no label_centered flag", () => {
+    const parsed = parseAnnotation({
+      rect: [0, 0, 10, 10],
+      number: "0.1",
+      points: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10],
+      ],
+    });
+    expect(parsed?.label_centered).toBe(true);
+    expect(parsed?.label_x).toBe(5);
+    expect(parsed?.label_y).toBe(5);
+  });
+});
+
+describe("label size and zoom", () => {
+  it("uses the compact radius from ProjectPhotoCanvas", () => {
+    expect(labelRadius("0.1")).toBe(12);
+    expect(labelRadius("0.2a")).toBe(13);
+    expect(labelRadius("0.12345678901234567890")).toBe(17);
+  });
+
+  it("fits inside 8% to 300%", () => {
+    expect(fitZoom(120, 120, 1000, 1000)).toBeCloseTo(0.1);
+    expect(fitZoom(20, 20, 10, 10)).toBe(ZOOM_MIN);
+    expect(fitZoom(5000, 5000, 10, 10)).toBe(ZOOM_MAX);
+  });
+});
+
+describe("calculatie checklist", () => {
+  it("reads the same number lists, in that order, once each", () => {
+    expect(calculationWindowNumbers({
+      window_markers: [{ number: "0.1" }, { number: "0.2" }],
+      windows: [{ raamnummer: "0.3" }, { number: "", raamnummer: "9.9" }, { number: "0.1" }],
+      renovation_measurements: [{ number: "0.4" }],
+      renovation_windows: [{ raamnummer: "0.5" }, { number: "0.4" }],
+    })).toEqual(["0.1", "0.2", "0.3", "0.4", "0.5"]);
+  });
+
+  it("marks a number only when a photo annotation uses it", () => {
+    expect(checklistLines([], [])).toEqual(["Geen raamnummers gevonden in Calculatie"]);
+    expect(checklistLines(["0.1", "0.2"], [{ annotations: [{ number: "0.2" }] }])).toEqual([
+      "☐ 0.1",
+      "☑ 0.2",
+    ]);
+  });
+});
+
+describe("bestanden photos", () => {
+  it("numbers only the image documents and keeps their annotations", () => {
+    const photos = photosFromDocuments(
+      [
+        { id: "pdf", name: "plan.pdf" },
+        { id: "a", name: "voor.jpg" },
+        { id: "b", name: "zij.PNG" },
+      ],
+      [{ documentId: "a", annotations: [] }, { documentId: "gone", annotations: [] }],
+    );
+    expect(photos.map((photo) => photo.id)).toEqual(["a", "b"]);
+  });
+
+  it("refuses a number on a document that is not a current photo", () => {
+    const saved = numberingToSave(
+      {
+        floorCode: "0",
+        nextNumber: "0.2",
+        photos: [{ documentId: "pdf", annotations: [] }],
+      },
+      ["a"],
+    );
+    expect(saved).toBeNull();
+    const ok = numberingToSave(
+      {
+        floorCode: " 1 ",
+        nextNumber: "0.3a",
+        photos: [{
+          documentId: "a",
+          annotations: [{
+            rect: [0, 0, 4, 4],
+            number: "0.1",
+            points: [[0, 0], [4, 0], [4, 4], [0, 4]],
+            label_x: 2,
+            label_y: 2,
+            label_centered: true,
+          }],
+        }],
+      },
+      ["a", "b"],
+    );
+    expect(ok?.floorCode).toBe("1");
+    expect(ok?.photos.map((photo) => photo.documentId)).toEqual(["a", "b"]);
+    expect(ok?.photos[1]?.annotations).toEqual([]);
+  });
+});
