@@ -56,7 +56,7 @@ function AddressLines({
   lines: { label: string; field: string; value?: string | null; node?: ReactNode }[];
 }) {
   return (
-    <section className="tilo-frame p-3" data-testid={testId}>
+    <div data-testid={testId}>
       <BlockTitle>{title}</BlockTitle>
       <dl className="space-y-1">
         {lines.map((line) => {
@@ -70,7 +70,7 @@ function AddressLines({
           );
         })}
       </dl>
-    </section>
+    </div>
   );
 }
 
@@ -148,8 +148,8 @@ function ReadRow({ label, field, value, children, testId }: { label: string; fie
 
 function ProjectIdentity({ project, group, customerName, t, p }: { project: ProjectScreenData; group: string; customerName: ReactNode; t: SalesText; p: SalesText }) {
   return (
-    <section className="tilo-frame px-3 py-1" data-testid="project-identity">
-      <h3 className="pb-1 pt-2 text-sm font-medium md:text-[13px]">{p("groupProject")}</h3>
+    <div data-testid="project-identity">
+      <h3 className="pb-1 text-sm font-medium md:text-[13px]">{p("groupProject")}</h3>
       <ReadRow label={t("name")} field="name" value={project.name} />
       <ReadRow label={t("customer")} field="customer" value={project.customerName}>{customerName}</ReadRow>
       <ReadRow label={p("contact")} field="contact" value={project.contactName} />
@@ -160,7 +160,7 @@ function ProjectIdentity({ project, group, customerName, t, p }: { project: Proj
       <div className="border-t border-[hsl(215_14%_90%)] py-2.5">
         <CheckInField projectId={project.id} value={project.checkIn} />
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -249,6 +249,65 @@ export async function ProjectScreen({
         </div>
       </header>
 
+      <section className="tilo-frame" data-testid="project-parties">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:col-span-2 xl:col-span-1 xl:row-span-2 xl:border-b-0 xl:border-r">
+            <ProjectIdentity project={project} group={group} customerName={customerName} t={t} p={p} />
+          </div>
+          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:border-r">
+            <AddressLines
+              title={p("customerAddress")}
+              testId="customer-address"
+              lines={[
+                { label: t("address"), field: "customer-street", node: streetLink(customer) ?? undefined, value: customer.street },
+                { label: t("postalCode"), field: "customer-postal", value: customer.postalCode },
+                { label: t("city"), field: "customer-city", value: customer.city },
+                { label: t("country"), field: "customer-country", value: customer.country },
+                { label: t("phone"), field: "customer-phone", value: customer.phone },
+                { label: t("gsm"), field: "customer-mobile", value: customer.mobile },
+              ]}
+            />
+          </div>
+          <div className="border-b border-[hsl(215_14%_84%)] p-3">
+            <AddressLines
+              title={t("siteAddress")}
+              testId="site-address"
+              lines={[
+                { label: t("address"), field: "site-street", value: project.siteStreet, node: streetLink(site) ?? undefined },
+                { label: t("postalCode"), field: "site-postal", value: project.sitePostalCode },
+                { label: t("city"), field: "site-city", value: project.siteCity },
+                { label: t("country"), field: "site-country", value: project.siteCountry },
+              ]}
+            />
+          </div>
+          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:border-b-0 md:border-r">
+            <AddressLines
+              title={p("tabs.facturatie")}
+              testId="billing-address"
+              lines={[
+                { label: t("name"), field: "billing-name", value: billing.name },
+                { label: t("address"), field: "billing-street", node: streetLink(billing) ?? undefined, value: billing.street },
+                { label: t("postalCode"), field: "billing-postal", value: billing.postalCode },
+                { label: t("city"), field: "billing-city", value: billing.city },
+                { label: t("country"), field: "billing-country", value: billing.country },
+              ]}
+            />
+          </div>
+          <div className="p-3">
+            <AddressLines
+              title={p("tabs.contact")}
+              testId="project-contact"
+              lines={[
+                { label: t("email"), field: "customer-email", value: customer.email },
+                { label: t("vatNumber"), field: "customer-vat", value: customer.vat },
+                { label: t("vat"), field: "customer-vat-choice", value: vatChoice },
+                { label: t("contactType"), field: "customer-role", value: role },
+              ]}
+            />
+          </div>
+        </div>
+      </section>
+
       <ProjectSections
         sections={[
           {
@@ -256,7 +315,6 @@ export async function ProjectScreen({
             label: p("tabs.algemeen"),
             content: (
               <div className="space-y-3">
-                <ProjectIdentity project={project} group={group} customerName={customerName} t={t} p={p} />
                 <ProjectSpecFields
                   projectId={project.id}
                   series={project.series}
@@ -267,30 +325,6 @@ export async function ProjectScreen({
                   frameColor={project.frameColor}
                 />
                 <ProjectDossierFields project={project} />
-                <div className="grid items-start gap-3 lg:grid-cols-2">
-                  <AddressLines
-                    title={p("customerAddress")}
-                    testId="customer-address"
-                    lines={[
-                      { label: t("address"), field: "customer-street", node: streetLink(customer) ?? undefined, value: customer.street },
-                      { label: t("postalCode"), field: "customer-postal", value: customer.postalCode },
-                      { label: t("city"), field: "customer-city", value: customer.city },
-                      { label: t("country"), field: "customer-country", value: customer.country },
-                      { label: t("phone"), field: "customer-phone", value: customer.phone },
-                      { label: t("gsm"), field: "customer-mobile", value: customer.mobile },
-                    ]}
-                  />
-                  <AddressLines
-                    title={t("siteAddress")}
-                    testId="site-address"
-                    lines={[
-                      { label: t("address"), field: "site-street", value: project.siteStreet, node: streetLink(site) ?? undefined },
-                      { label: t("postalCode"), field: "site-postal", value: project.sitePostalCode },
-                      { label: t("city"), field: "site-city", value: project.siteCity },
-                      { label: t("country"), field: "site-country", value: project.siteCountry },
-                    ]}
-                  />
-                </div>
                 <Remark title={p("remarkProject")} field="remark-project" value={project.projectNotes} />
               </div>
             ),
@@ -314,23 +348,6 @@ export async function ProjectScreen({
                   </dl>
                 </section>
               </div>
-            ),
-          },
-          {
-            id: "facturatie",
-            label: p("tabs.facturatie"),
-            content: (
-              <AddressLines
-                title={p("billingAddress")}
-                testId="billing-address"
-                lines={[
-                  { label: t("name"), field: "billing-name", value: billing.name },
-                  { label: t("address"), field: "billing-street", node: streetLink(billing) ?? undefined, value: billing.street },
-                  { label: t("postalCode"), field: "billing-postal", value: billing.postalCode },
-                  { label: t("city"), field: "billing-city", value: billing.city },
-                  { label: t("country"), field: "billing-country", value: billing.country },
-                ]}
-              />
             ),
           },
           {
@@ -394,20 +411,6 @@ export async function ProjectScreen({
             id: "comm",
             label: p("tabs.mail"),
             content: <FollowUps events={project.followUps} nextStep={project.nextStep} t={t} />,
-          },
-          {
-            id: "contact",
-            label: p("tabs.contact"),
-            content: (
-              <section className="tilo-frame" data-testid="project-contact">
-                <dl className="tilo-cells grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-                  <TextCell label={t("email")} field="customer-email" value={customer.email} />
-                  <TextCell label={t("vatNumber")} field="customer-vat" value={customer.vat} />
-                  <TextCell label={t("vat")} field="customer-vat-choice" value={vatChoice} />
-                  <TextCell label={t("contactType")} field="customer-role" value={role} />
-                </dl>
-              </section>
-            ),
           },
           {
             id: "subprojecten",
