@@ -15,9 +15,10 @@ import {
   type WindowSeriesId,
 } from "@/lib/sales/project-overview";
 
-const fieldLabel = "text-sm leading-snug text-muted-foreground md:text-[11px] md:leading-tight";
+const fieldLabel = "text-sm leading-snug text-muted-foreground md:pt-1.5 md:text-[11px] md:leading-tight";
 const control =
-  "mt-1 h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
+  "h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
+const row = "grid grid-cols-1 gap-1 border-t border-[hsl(215_14%_90%)] py-2.5 md:grid-cols-[11rem_minmax(0,1fr)] md:items-start md:gap-4";
 
 function sameSeries(left: readonly WindowSeriesId[], right: readonly WindowSeriesId[]) {
   return left.join("\0") === right.join("\0");
@@ -30,6 +31,7 @@ export function ProjectSpecFields({
   glassNote,
   glassDelivery,
   measurementDate,
+  frameColor,
 }: {
   projectId: string;
   series: WindowSeriesId[];
@@ -37,6 +39,7 @@ export function ProjectSpecFields({
   glassNote: string | null;
   glassDelivery: GlassDeliveryId | null;
   measurementDate: string | null;
+  frameColor: string | null;
 }) {
   const p = useTranslations("Sales.projectScreen");
   const router = useRouter();
@@ -45,9 +48,10 @@ export function ProjectSpecFields({
   const [noteText, setNoteText] = useState(glassNote ?? "");
   const [delivery, setDelivery] = useState<GlassDeliveryId | "">(glassDelivery ?? "");
   const [date, setDate] = useState(measurementDate ?? "");
+  const [color, setColor] = useState(frameColor ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const initial = { series, glass: glass ?? "", note: glassNote ?? "", delivery: glassDelivery ?? "", date: measurementDate ?? "" };
+  const initial = { series, glass: glass ?? "", note: glassNote ?? "", delivery: glassDelivery ?? "", date: measurementDate ?? "", color: frameColor ?? "" };
   const latest = useRef(initial);
   const saved = useRef(initial);
   const queue = useRef(Promise.resolve());
@@ -67,13 +71,15 @@ export function ProjectSpecFields({
       note: latest.current.glass === "ANDERE" ? latest.current.note : "",
       delivery: latest.current.delivery,
       date: latest.current.date,
+      color: latest.current.color,
     };
     if (
       sameSeries(snapshot.series, saved.current.series) &&
       snapshot.glass === saved.current.glass &&
       snapshot.note === saved.current.note &&
       snapshot.delivery === saved.current.delivery &&
-      snapshot.date === saved.current.date
+      snapshot.date === saved.current.date &&
+      snapshot.color === saved.current.color
     ) {
       return;
     }
@@ -84,6 +90,7 @@ export function ProjectSpecFields({
       glassNote: snapshot.note,
       glassDelivery: snapshot.delivery,
       measurementDate: snapshot.date,
+      frameColor: snapshot.color,
     });
     setPending(false);
     if ("error" in result && result.error) {
@@ -105,8 +112,9 @@ export function ProjectSpecFields({
   }
 
   return (
-    <>
-      <div className="min-w-0 px-3 py-2" data-field="measurement-date" data-empty={date ? "false" : "true"}>
+    <section className="tilo-frame px-3 py-1" data-testid="project-joinery">
+      <h3 className="pb-1 pt-2 text-sm font-medium md:text-[13px]">{p("groupJoinery")}</h3>
+      <div className={row} data-field="measurement-date" data-empty={date ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-measurement-date">
           {p("measurementDate")}
         </label>
@@ -125,11 +133,11 @@ export function ProjectSpecFields({
           className={`${control} max-w-[12rem] tabular-nums`}
         />
       </div>
-      <div className="col-span-full min-w-0 px-3 py-2" data-field="series" data-empty={picked.length === 0 ? "true" : "false"}>
+      <div className={row} data-field="series" data-empty={picked.length === 0 ? "true" : "false"}>
         <div className={fieldLabel} id="project-series-label">
           {p("series")}
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-2" role="group" aria-labelledby="project-series-label" data-testid="project-series">
+        <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-labelledby="project-series-label" data-testid="project-series">
           {WINDOW_SERIES.map((option) => {
             const checked = picked.includes(option.id);
             return (
@@ -148,7 +156,25 @@ export function ProjectSpecFields({
           })}
         </div>
       </div>
-      <div className="min-w-0 px-3 py-2" data-field="glass" data-empty={glassType ? "false" : "true"}>
+      <div className={row} data-field="frame-color" data-empty={color.trim() ? "false" : "true"}>
+        <label className={fieldLabel} htmlFor="project-frame-color">{p("frameColor")}</label>
+        <input
+          id="project-frame-color"
+          data-testid="project-frame-color"
+          type="text"
+          value={color}
+          maxLength={NOTE_MAX}
+          disabled={pending}
+          onChange={(event) => {
+            latest.current = { ...latest.current, color: event.target.value };
+            setColor(event.target.value);
+            setError(null);
+          }}
+          onBlur={schedule}
+          className={`${control} max-w-sm`}
+        />
+      </div>
+      <div className={row} data-field="glass" data-empty={glassType ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-glass">
           {p("glass")}
         </label>
@@ -189,11 +215,11 @@ export function ProjectSpecFields({
               setError(null);
             }}
             onBlur={schedule}
-            className={`${control} mt-2 max-w-xs`}
+            className={`${control} mt-2 max-w-sm`}
           />
         )}
       </div>
-      <div className="min-w-0 px-3 py-2" data-field="glass-delivery" data-empty={delivery ? "false" : "true"}>
+      <div className={row} data-field="glass-delivery" data-empty={delivery ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-glass-delivery">
           {p("glassDelivery")}
         </label>
@@ -220,11 +246,11 @@ export function ProjectSpecFields({
         </select>
       </div>
       {error && (
-        <p className="col-span-full px-3 pb-2 text-[12px] text-destructive" role="alert">
+        <p className="pb-2 text-[12px] text-destructive" role="alert">
           {error}
         </p>
       )}
-    </>
+    </section>
   );
 }
 
@@ -285,7 +311,7 @@ export function CheckInField({ projectId, value }: { projectId: string; value: s
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
         }}
-        className={control}
+        className={`${control} mt-1`}
       />
       {error && (
         <p className="mt-1 text-[12px] text-destructive" role="alert">

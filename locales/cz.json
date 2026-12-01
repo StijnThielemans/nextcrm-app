@@ -1324,6 +1324,11 @@
     "projectboxSave": "Uložit",
     "projectScreen": {
       "title": "Project",
+      "groupProject": "Project",
+      "groupJoinery": "Windows",
+      "groupPlacement": "Installation",
+      "groupHardware": "Hardware",
+      "groupShading": "Screens and shutters",
       "type": "Type",
       "projectLeader": "Project leader",
       "series": "Series",
