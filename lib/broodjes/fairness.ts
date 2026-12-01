@@ -155,12 +155,21 @@ export function pickWeighted(names: readonly string[], weights: readonly number[
 }
 
 /**
+ * Hoek van het label, met de klok mee vanaf 12 uur.
+ * Eén schijf heeft geen naad: de naam blijft bovenaan, onder de wijzer.
+ */
+export function wheelSegmentAngle(count: number, index: number): number {
+  if (count < 1 || index < 0 || index >= count) throw new Error("Segment buiten het rad.");
+  if (count === 1) return 0;
+  return (index + 0.5) * (360 / count);
+}
+
+/**
  * Rotatie in graden rechtsom zodat het midden van het segment onder de wijzer
  * bovenaan valt. Telt minstens `turns` volle toeren vanaf `current`.
  */
 export function wheelLandingRotation(current: number, count: number, index: number, turns = 5): number {
-  if (count < 1 || index < 0 || index >= count) throw new Error("Segment buiten het rad.");
-  const center = (index + 0.5) * (360 / count);
+  const center = wheelSegmentAngle(count, index);
   const landing = (360 - center) % 360;
   const currentMod = ((current % 360) + 360) % 360;
   let delta = landing - currentMod;

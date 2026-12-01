@@ -13,6 +13,7 @@ import {
   userPersonKey,
   weightsFor,
   wheelLandingRotation,
+  wheelSegmentAngle,
 } from "@/lib/broodjes/fairness";
 
 describe("fridayKey (kalenderweek in Europe/Brussels)", () => {
@@ -97,6 +98,14 @@ describe("trekking en rad", () => {
     const next = wheelLandingRotation(10, 4, 0);
     expect(next - 10).toBeGreaterThanOrEqual(5 * 360);
     expect(((next % 360) + 360) % 360).toBeCloseTo(315);
+    expect(wheelSegmentAngle(4, 0)).toBeCloseTo(45);
+  });
+
+  it("houdt één naam onder de wijzer", () => {
+    expect(wheelSegmentAngle(1, 0)).toBe(0);
+    const next = wheelLandingRotation(20, 1, 0);
+    expect(next - 20).toBeGreaterThanOrEqual(5 * 360);
+    expect(((next % 360) + 360) % 360).toBeCloseTo(0);
   });
 });
 
