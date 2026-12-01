@@ -125,6 +125,16 @@ function FollowUps({ events, nextStep, t }: { events: ProjectFollowUpLine[]; nex
   );
 }
 
+function GridValue({ label, field, value, testId }: { label: string; field: string; value?: string | null; testId?: string }) {
+  const shown = text(value);
+  return (
+    <div className="min-w-0 border-b border-[hsl(215_14%_90%)] py-2.5" data-field={field} data-empty={shown ? "false" : "true"} data-testid={testId}>
+      <div className="text-sm text-muted-foreground md:text-[11px]">{label}</div>
+      <div className="mt-1 text-base leading-snug md:text-[13px]">{shown || "—"}</div>
+    </div>
+  );
+}
+
 function ReadRow({ label, field, value, children, testId }: { label: string; field: string; value?: string | null; children?: ReactNode; testId?: string }) {
   const shown = text(value);
   const empty = !children && !shown;
@@ -325,11 +335,11 @@ export async function ProjectScreen({
                         chassis={project.chassisWorkDays}
                         glass={project.glassWorkDays}
                       />
-                      <div data-testid="planning-dates">
-                        <ReadRow label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
-                        <ReadRow label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
-                        <ReadRow label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
-                        <ReadRow label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
+                      <div data-testid="planning-dates" className="contents">
+                        <GridValue label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
+                        <GridValue label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
+                        <GridValue label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
+                        <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
                       </div>
                     </>
                   )}
@@ -344,15 +354,15 @@ export async function ProjectScreen({
             content: (
               <section className="tilo-frame p-3" data-testid="other-parties">
                 <BlockTitle>{p("otherParties")}</BlockTitle>
-                <dl className="space-y-1">
-                  <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:gap-2" data-field="contractor" data-empty="true">
+                <dl className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
+                  <div className="border-b border-[hsl(215_14%_90%)] py-2.5" data-field="contractor" data-empty="true">
                     <dt className="text-sm text-muted-foreground md:text-[11px]">{p("contractor")}</dt>
-                    <dd className="text-base text-muted-foreground md:text-[13px]">—</dd>
+                    <dd className="mt-1 text-base text-muted-foreground md:text-[13px]">—</dd>
                   </div>
                   {architect ? (
-                    <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:gap-2" data-field="architect" data-empty="false">
+                    <div className="border-b border-[hsl(215_14%_90%)] py-2.5" data-field="architect" data-empty="false">
                       <dt className="text-sm text-muted-foreground md:text-[11px]">{t("architect")}</dt>
-                      <dd className="text-base md:text-[13px]">{architect}</dd>
+                      <dd className="mt-1 text-base md:text-[13px]">{architect}</dd>
                     </div>
                   ) : null}
                 </dl>

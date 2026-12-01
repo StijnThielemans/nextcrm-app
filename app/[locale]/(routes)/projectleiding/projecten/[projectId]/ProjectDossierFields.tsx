@@ -24,10 +24,13 @@ import {
 } from "@/lib/sales/project-overview";
 import type { ProjectScreenData } from "@/lib/sales/projects";
 
-const labelClass = "text-sm leading-snug text-muted-foreground md:pt-1.5 md:text-[11px] md:leading-tight";
+const labelClass = "text-sm leading-snug text-muted-foreground md:text-[11px] md:leading-tight";
 const control =
-  "h-11 w-full max-w-sm rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
-const row = "grid grid-cols-1 gap-1 border-t border-[hsl(215_14%_90%)] py-2.5 md:grid-cols-[11rem_minmax(0,1fr)] md:items-start md:gap-4";
+  "mt-1 h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
+const grid = "grid grid-cols-1 px-3 md:grid-cols-2 md:gap-x-8 xl:grid-cols-3";
+const cell = "min-w-0 border-b border-[hsl(215_14%_90%)] py-2.5";
+const span = "md:col-span-2 xl:col-span-3";
+const heading = `${span} pb-1 pt-3 text-sm font-medium md:text-[13px]`;
 
 type Draft = {
   truck: TruckId | "";
@@ -200,9 +203,10 @@ export function ProjectDossierFields({
 
   return (
     <div className="space-y-3" data-testid="project-dossier-fields">
-      <section className="tilo-frame px-3 py-1" data-testid="project-product">
+      <section className="tilo-frame py-1" data-testid="project-product">
+        <div className={grid}>
         {product}
-        <h3 className="border-t border-[hsl(215_14%_90%)] pb-1 pt-3 text-sm font-medium md:text-[13px]">{p("groupShading")}</h3>
+        <h3 className={heading}>{p("groupShading")}</h3>
         <Flag label={p("screens")} field="has-screens" checked={draft.hasScreens} disabled={pending} onChange={(hasScreens) => edit({ hasScreens }, true)} />
         {draft.hasScreens && (
           <>
@@ -227,7 +231,7 @@ export function ProjectDossierFields({
             </Choice>
           </>
         )}
-        <h3 className="border-t border-[hsl(215_14%_90%)] pb-1 pt-3 text-sm font-medium md:text-[13px]">{p("groupHardware")}</h3>
+        <h3 className={heading}>{p("groupHardware")}</h3>
         <Choice label={p("handles")} field="handle" value={draft.handle} disabled={pending} onChange={(handle) => edit({ handle: handle as HandleId | "", handleNote: handle === "OTHER" ? latest.current.handleNote : "" }, true)}>
           <option value="TOUCH">{p("handleTouch")}</option>
           <option value="HORIZON">{p("handleHorizon")}</option>
@@ -256,15 +260,17 @@ export function ProjectDossierFields({
           <option value="INSIDE_OUTSIDE">{p("slidingBoth")}</option>
         </Choice>
         <Flag label={p("slidingButton")} field="sliding-button" checked={draft.slidingHandleButton} disabled={pending} onChange={(slidingHandleButton) => edit({ slidingHandleButton }, true)} />
+        </div>
       </section>
 
-      <section className="tilo-frame px-3 py-1" data-testid="project-placement">
-        <h3 className="pb-1 pt-2 text-sm font-medium md:text-[13px]">{p("groupPlacement")}</h3>
-        <div className={row} data-field="installation-date" data-empty={placed ? "false" : "true"}>
+      <section className="tilo-frame py-1" data-testid="project-placement">
+        <div className={grid}>
+        <h3 className={heading}>{p("groupPlacement")}</h3>
+        <div className={cell} data-field="installation-date" data-empty={placed ? "false" : "true"}>
           <div className={labelClass}>{p("installationDate")}</div>
-          <div className="text-base md:pt-1 md:text-[13px]">{placed || "—"}</div>
+          <div className="mt-1 text-base md:text-[13px]">{placed || "—"}</div>
         </div>
-        <div className={row} data-field="installation-crew" data-empty={crew.length === 0 ? "true" : "false"}>
+        <div className={`${cell} ${span}`} data-field="installation-crew" data-empty={crew.length === 0 ? "true" : "false"}>
           <div className={labelClass} id="installation-crew-label">{p("installationCrew")}</div>
           <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-labelledby="installation-crew-label">
             {INSTALLATION_CREW.map((person) => (
@@ -291,7 +297,7 @@ export function ProjectDossierFields({
         <TextField label={p("aerialPlatform")} field="aerial-platform" value={draft.aerialPlatform} disabled={pending} onChange={(aerialPlatform) => edit({ aerialPlatform }, false)} onCommit={schedule} />
         <TextField label={p("spider")} field="spider" value={draft.spider} disabled={pending} onChange={(spider) => edit({ spider }, false)} onCommit={schedule} />
         <TextField label={p("movingLift")} field="moving-lift" value={draft.movingLift} disabled={pending} onChange={(movingLift) => edit({ movingLift }, false)} onCommit={schedule} />
-        <div className={row} data-field="finishes" data-empty={draft.finishes.length === 0 ? "true" : "false"}>
+        <div className={`${cell} ${span}`} data-field="finishes" data-empty={draft.finishes.length === 0 ? "true" : "false"}>
           <div className={labelClass}>{p("finishes")}</div>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {FINISHES.map((item) => (
@@ -309,14 +315,18 @@ export function ProjectDossierFields({
           </div>
         </div>
         <Flag label={p("trafficSigns")} field="traffic-signs" checked={draft.trafficSigns} disabled={pending} onChange={(trafficSigns) => edit({ trafficSigns }, true)} />
+        <h3 className={heading}>{p("tabs.planning")}</h3>
         {planning}
+        </div>
       </section>
 
-      <section className="tilo-frame px-3 py-1" data-testid="project-technical">
-        <h3 className="pb-1 pt-2 text-sm font-medium md:text-[13px]">{p("technical")}</h3>
+      <section className="tilo-frame py-1" data-testid="project-technical">
+        <div className={grid}>
+        <h3 className={heading}>{p("technical")}</h3>
         <TextField label={p("techEpb")} field="tech-epb" value={draft.techEpb} maxLength={TECH_MAX} disabled={pending} onChange={(techEpb) => edit({ techEpb }, false)} onCommit={schedule} />
         <TextField label={p("techAcoustics")} field="tech-acoustics" value={draft.techAcoustics} maxLength={TECH_MAX} disabled={pending} onChange={(techAcoustics) => edit({ techAcoustics }, false)} onCommit={schedule} />
         <TextField label={p("techSpec")} field="tech-spec" value={draft.techSpec} maxLength={TECH_MAX} disabled={pending} onChange={(techSpec) => edit({ techSpec }, false)} onCommit={schedule} />
+        </div>
       </section>
       {error && <p className="text-[12px] text-destructive" role="alert">{error}</p>}
     </div>
@@ -339,7 +349,7 @@ function Choice({
   children: ReactNode;
 }) {
   return (
-    <div className={row} data-field={field} data-empty={value ? "false" : "true"}>
+    <div className={cell} data-field={field} data-empty={value ? "false" : "true"}>
       <label className={labelClass} htmlFor={`project-${field}`}>{label}</label>
       <select id={`project-${field}`} data-testid={`project-${field}`} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} className={control}>
         <option value="">—</option>
@@ -367,7 +377,7 @@ function TextField({
   onCommit: () => void;
 }) {
   return (
-    <div className={row} data-field={field} data-empty={value.trim() ? "false" : "true"}>
+    <div className={cell} data-field={field} data-empty={value.trim() ? "false" : "true"}>
       <label className={labelClass} htmlFor={`project-${field}`}>{label}</label>
       <input
         id={`project-${field}`}
@@ -398,9 +408,9 @@ function Flag({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <label className={`${row} text-base md:items-center md:text-[13px]`} data-field={field} data-empty={checked ? "false" : "true"}>
-      <span className={labelClass}>{label}</span>
+    <label className={`${cell} flex items-center gap-2 text-base md:text-[13px]`} data-field={field} data-empty={checked ? "false" : "true"}>
       <input type="checkbox" className="size-5 md:size-3.5" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+      {label}
     </label>
   );
 }
