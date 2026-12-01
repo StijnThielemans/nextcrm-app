@@ -9,7 +9,7 @@ import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-ta
 import type { ProjectFollowUpLine, ProjectScreenAddress, ProjectScreenData } from "@/lib/sales/projects";
 import { DossierFiles } from "../../../crm/dossiers/[dossierId]/DossierFiles";
 import { ProjectDossierFields } from "./ProjectDossierFields";
-import { CheckInField, ProjectSpecFields } from "./ProjectOverviewFields";
+import { CheckInField, ProjectNotesField, ProjectSpecFields } from "./ProjectOverviewFields";
 import { PlanningWorkDays } from "./PlanningWorkDays";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
@@ -75,16 +75,6 @@ function streetLink(address: ProjectScreenAddress | { street: string | null; pos
     <a href={href} target="_blank" rel="noopener noreferrer" className="underline decoration-[hsl(var(--tilo))] underline-offset-2">
       {street}
     </a>
-  );
-}
-
-function Remark({ title, field, value }: { title: string; field: string; value?: string | null }) {
-  const shown = text(value);
-  return (
-    <div data-field={field} data-empty={shown ? "false" : "true"}>
-      <BlockTitle>{title}</BlockTitle>
-      <p className="whitespace-pre-wrap text-base leading-snug md:text-[13px]">{shown || "—"}</p>
-    </div>
   );
 }
 
@@ -206,9 +196,6 @@ export async function ProjectScreen({
   const p = await getTranslations("Sales.projectScreen");
   const status = t.has(`steps.${project.status}`) ? t(`steps.${project.status}`) : project.status;
   const group = choiceLabel(project.projectGroup, "groups", t);
-  const architect = project.architectName
-    ? `${project.architectName}${project.architectExternalId ? ` (${project.architectExternalId})` : ""}`
-    : "";
   const customer = project.customerAddress;
   const billing = project.billingAddress;
   const role = choiceLabel(customer.role, "roles", t);
@@ -315,7 +302,7 @@ export async function ProjectScreen({
             content: (
               <ProjectDossierFields
                 project={project}
-                extra={<Remark title={p("remarkProject")} field="remark-project" value={project.projectNotes} />}
+                extra={<ProjectNotesField projectId={project.id} value={project.projectNotes} />}
                 product={(
                   <ProjectSpecFields
                     projectId={project.id}
@@ -346,19 +333,6 @@ export async function ProjectScreen({
             ),
           },
           {
-            id: "doc",
-            label: p("tabs.orders"),
-            content: (
-              <section className="tilo-frame p-3" data-testid="other-parties">
-                <BlockTitle>{p("otherParties")}</BlockTitle>
-                <div className="space-y-1">
-                  <GridValue label={p("contractor")} field="contractor" />
-                  {architect ? <GridValue label={t("architect")} field="architect" value={architect} /> : null}
-                </div>
-              </section>
-            ),
-          },
-          {
             id: "bestanden",
             label: p("tabs.files"),
             content: (
@@ -371,11 +345,6 @@ export async function ProjectScreen({
                 />
               </section>
             ),
-          },
-          {
-            id: "afwijkingen",
-            label: p("tabs.deviations"),
-            content: <EmptyBlock title={p("tabs.deviations")} testId="project-deviations" />,
           },
           {
             id: "comm",

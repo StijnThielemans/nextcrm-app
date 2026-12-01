@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { setProjectOverviewAction } from "@/actions/crm/sales/actions";
 import {
   CHECK_IN_MAX,
+  PROJECT_NOTE_MAX,
   GLASS_DELIVERIES,
   GLASS_TYPES,
   NOTE_MAX,
@@ -254,6 +255,65 @@ export function ProjectSpecFields({
           {error}
         </p>
       )}
+      </div>
+    </div>
+  );
+}
+
+export function ProjectNotesField({ projectId, value }: { projectId: string; value: string | null }) {
+  const p = useTranslations("Sales.projectScreen");
+  const router = useRouter();
+  const [text, setText] = useState(value ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const latest = useRef(value ?? "");
+  const saved = useRef(value ?? "");
+
+  async function persist() {
+    const next = latest.current;
+    if (next.trim() === saved.current.trim()) {
+      setText(saved.current);
+      latest.current = saved.current;
+      setError(null);
+      return;
+    }
+    setPending(true);
+    const result = await setProjectOverviewAction(projectId, { projectNotes: next });
+    setPending(false);
+    if ("error" in result && result.error) {
+      setError(result.error);
+      return;
+    }
+    const shown = next.trim();
+    saved.current = shown;
+    latest.current = shown;
+    setText(shown);
+    setError(null);
+    router.refresh();
+  }
+
+  return (
+    <div className={`${line} md:items-start`} data-field="remark-project" data-empty={text.trim() ? "false" : "true"}>
+      <label className={fieldLabel} htmlFor="project-notes">{p("remarkProject")}</label>
+      <div className="min-w-0">
+        <textarea
+          id="project-notes"
+          data-testid="project-notes"
+          value={text}
+          maxLength={PROJECT_NOTE_MAX}
+          rows={4}
+          disabled={pending}
+          onChange={(event) => {
+            latest.current = event.target.value;
+            setText(event.target.value);
+            setError(null);
+          }}
+          onBlur={() => {
+            void persist();
+          }}
+          className={`${control} h-auto py-1`}
+        />
+        {error && <p className="mt-1 text-[12px] text-destructive" role="alert">{error}</p>}
       </div>
     </div>
   );
