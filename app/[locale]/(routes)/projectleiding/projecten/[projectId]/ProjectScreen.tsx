@@ -7,6 +7,7 @@ import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
 import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-tasks";
 import type { ProjectFollowUpLine, ProjectScreenAddress, ProjectScreenData } from "@/lib/sales/projects";
+import { ProjectDossierFields } from "./ProjectDossierFields";
 import { CheckInField, ProjectSpecFields } from "./ProjectOverviewFields";
 import { PlanningWorkDays } from "./PlanningWorkDays";
 
@@ -160,6 +161,7 @@ function SpecGrid({ project, group, customerName, t, p }: { project: ProjectScre
         <Cell label={t("customer")} field="customer" empty={!text(project.customerName)}>
           {customerName}
         </Cell>
+        <TextCell label={p("contact")} field="contact" value={project.contactName} />
         <TextCell label={p("type")} field="type" value={group} />
         <TextCell label={t("seller")} field="seller" value={project.seller} testId="project-seller" />
         <TextCell label={t("name")} field="name" value={project.name} />
@@ -169,6 +171,8 @@ function SpecGrid({ project, group, customerName, t, p }: { project: ProjectScre
           projectId={project.id}
           series={project.series}
           glass={project.glassType}
+          glassNote={project.glassNote}
+          glassDelivery={project.glassDelivery}
           measurementDate={project.measurementDate}
         />
         <TextCell label={p("colorOutside")} field="color-outside" value={null} />
@@ -295,6 +299,7 @@ export async function ProjectScreen({
             content: (
               <div className="space-y-3">
                 <SpecGrid project={project} group={group} customerName={customerName} t={t} p={p} />
+                <ProjectDossierFields project={project} />
                 <Flags project={project} p={p} />
                 <div className="grid items-start gap-3 lg:grid-cols-2">
                   <AddressLines

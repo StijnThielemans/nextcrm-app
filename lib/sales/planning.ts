@@ -444,6 +444,18 @@ export function jobsFromProject(row: ProjectPlanningInput): PlanningJobDraft[] {
   return jobs;
 }
 
+/** The binnendienst card already exists for a projectbox dossier without chassis or glass days. */
+export function officeJobOpen(row: {
+  projectleidingAction: boolean | null;
+  projectNumber: string | null;
+  chassisWorkDays: number | null;
+  glassWorkDays: number | null;
+}): boolean {
+  return !positiveWorkDays(row.chassisWorkDays)
+    && !positiveWorkDays(row.glassWorkDays)
+    && dossierInProjectbox(row.projectleidingAction, row.projectNumber);
+}
+
 export type WorkDaySpanUpdate = {
   chassisStart: string | null | undefined;
   chassisEnd: string | null | undefined;

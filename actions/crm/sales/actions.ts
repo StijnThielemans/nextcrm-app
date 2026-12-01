@@ -11,6 +11,7 @@ import { createFollowUpTask, updateFollowUpTaskStatus } from "@/lib/sales/follow
 import { addOfferteboxRequest, assignOfferteboxSeller, linkOfferteboxDossier } from "@/lib/sales/offertebox";
 import { fileOfferteboxAttachments, listPendingOfferteboxAttachments, type FilingAssignment } from "@/lib/sales/offertebox-filing";
 import { assignProjectLeader, saveProjectbox, setProjectleidingAction } from "@/lib/sales/projectbox-data";
+import { setInstallationCrew } from "@/lib/sales/planning-data";
 import { createProjectFromWonDossier, setPlanningWorkDays, setProjectOverview } from "@/lib/sales/projects";
 import {
   addChannelEvent,
@@ -401,12 +402,24 @@ export async function setProjectleidingActionAction(dossierId: string, checked: 
 
 export async function setProjectOverviewAction(
   projectId: string,
-  input: { series?: unknown; glass?: unknown; measurementDate?: unknown; checkIn?: unknown },
+  input: Parameters<typeof setProjectOverview>[2],
 ) {
   const auth = await userOrError();
   if ("error" in auth) return { error: auth.error };
   try {
     await setProjectOverview(auth.user, projectId, input);
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return await fail(error);
+  }
+}
+
+export async function setInstallationCrewAction(projectId: string, people: unknown) {
+  const auth = await userOrError();
+  if ("error" in auth) return { error: auth.error };
+  try {
+    await setInstallationCrew(auth.user, projectId, people);
     refresh();
     return { ok: true as const };
   } catch (error) {
