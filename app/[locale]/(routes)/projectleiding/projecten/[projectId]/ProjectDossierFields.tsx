@@ -106,7 +106,15 @@ function placementLabel(start: string | null, end: string | null) {
   return `${from} – ${to}`;
 }
 
-export function ProjectDossierFields({ project }: { project: ProjectScreenData }) {
+export function ProjectDossierFields({
+  project,
+  product,
+  planning,
+}: {
+  project: ProjectScreenData;
+  product: ReactNode;
+  planning: ReactNode;
+}) {
   const p = useTranslations("Sales.projectScreen");
   const router = useRouter();
   const initial = draftFrom(project);
@@ -192,6 +200,64 @@ export function ProjectDossierFields({ project }: { project: ProjectScreenData }
 
   return (
     <div className="space-y-3" data-testid="project-dossier-fields">
+      <section className="tilo-frame px-3 py-1" data-testid="project-product">
+        {product}
+        <h3 className="border-t border-[hsl(215_14%_90%)] pb-1 pt-3 text-sm font-medium md:text-[13px]">{p("groupShading")}</h3>
+        <Flag label={p("screens")} field="has-screens" checked={draft.hasScreens} disabled={pending} onChange={(hasScreens) => edit({ hasScreens }, true)} />
+        {draft.hasScreens && (
+          <>
+            <TextField label={p("screenFabric")} field="screen-fabric" value={draft.screenFabric} disabled={pending} onChange={(screenFabric) => edit({ screenFabric }, false)} onCommit={schedule} />
+            <Choice label={p("motor")} field="screen-motor" value={draft.screenMotor} disabled={pending} onChange={(screenMotor) => edit({ screenMotor: screenMotor as MotorDriveId | "" }, true)}>
+              {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
+            </Choice>
+            <Choice label={p("brand")} field="screen-brand" value={draft.screenBrand} disabled={pending} onChange={(screenBrand) => edit({ screenBrand: screenBrand as ShadingBrandId | "" }, true)}>
+              {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
+            </Choice>
+          </>
+        )}
+        <Flag label={p("shutters")} field="has-shutters" checked={draft.hasShutters} disabled={pending} onChange={(hasShutters) => edit({ hasShutters }, true)} />
+        {draft.hasShutters && (
+          <>
+            <TextField label={p("shutterSlat")} field="shutter-slat" value={draft.shutterSlat} disabled={pending} onChange={(shutterSlat) => edit({ shutterSlat }, false)} onCommit={schedule} />
+            <Choice label={p("motor")} field="shutter-motor" value={draft.shutterMotor} disabled={pending} onChange={(shutterMotor) => edit({ shutterMotor: shutterMotor as MotorDriveId | "" }, true)}>
+              {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
+            </Choice>
+            <Choice label={p("brand")} field="shutter-brand" value={draft.shutterBrand} disabled={pending} onChange={(shutterBrand) => edit({ shutterBrand: shutterBrand as ShadingBrandId | "" }, true)}>
+              {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
+            </Choice>
+          </>
+        )}
+        <h3 className="border-t border-[hsl(215_14%_90%)] pb-1 pt-3 text-sm font-medium md:text-[13px]">{p("groupHardware")}</h3>
+        <Choice label={p("handles")} field="handle" value={draft.handle} disabled={pending} onChange={(handle) => edit({ handle: handle as HandleId | "", handleNote: handle === "OTHER" ? latest.current.handleNote : "" }, true)}>
+          <option value="TOUCH">{p("handleTouch")}</option>
+          <option value="HORIZON">{p("handleHorizon")}</option>
+          <option value="OTHER">{p("handleOther")}</option>
+        </Choice>
+        {draft.handle === "OTHER" && (
+          <TextField label={p("handleNote")} field="handle-note" value={draft.handleNote} disabled={pending} onChange={(handleNote) => edit({ handleNote }, false)} onCommit={schedule} />
+        )}
+        <Choice label={p("pulls")} field="pull" value={draft.pull} disabled={pending} onChange={(pull) => edit({ pull: pull as PullId | "", pullNote: pull === "PUSH_PULL" || pull === "FENEKO" ? latest.current.pullNote : "" }, true)}>
+          <option value="REYNAERS">{p("pullReynaers")}</option>
+          <option value="PUSH_PULL">{p("pullPush")}</option>
+          <option value="FENEKO">{p("pullFeneko")}</option>
+        </Choice>
+        {(draft.pull === "PUSH_PULL" || draft.pull === "FENEKO") && (
+          <TextField label={p("pullNote")} field="pull-note" value={draft.pullNote} disabled={pending} onChange={(pullNote) => edit({ pullNote }, false)} onCommit={schedule} />
+        )}
+        <Choice label={p("cylinder")} field="cylinder" value={draft.cylinder} disabled={pending} onChange={(cylinder) => edit({ cylinder: cylinder as CylinderId | "", cylinderKeyedAlike: cylinder === "SECURITY" ? latest.current.cylinderKeyedAlike : false }, true)}>
+          <option value="STANDARD">{p("cylinderStandard")}</option>
+          <option value="SECURITY">{p("cylinderSecurity")}</option>
+        </Choice>
+        {draft.cylinder === "SECURITY" && (
+          <Flag label={p("cylinderKeyed")} field="cylinder-keyed" checked={draft.cylinderKeyedAlike} disabled={pending} onChange={(cylinderKeyedAlike) => edit({ cylinderKeyedAlike }, true)} />
+        )}
+        <Choice label={p("slidingHandle")} field="sliding-handle" value={draft.slidingHandle} disabled={pending} onChange={(slidingHandle) => edit({ slidingHandle: slidingHandle as SlidingHandleId | "" }, true)}>
+          <option value="CUP">{p("slidingCup")}</option>
+          <option value="INSIDE_OUTSIDE">{p("slidingBoth")}</option>
+        </Choice>
+        <Flag label={p("slidingButton")} field="sliding-button" checked={draft.slidingHandleButton} disabled={pending} onChange={(slidingHandleButton) => edit({ slidingHandleButton }, true)} />
+      </section>
+
       <section className="tilo-frame px-3 py-1" data-testid="project-placement">
         <h3 className="pb-1 pt-2 text-sm font-medium md:text-[13px]">{p("groupPlacement")}</h3>
         <div className={row} data-field="installation-date" data-empty={placed ? "false" : "true"}>
@@ -243,66 +309,7 @@ export function ProjectDossierFields({ project }: { project: ProjectScreenData }
           </div>
         </div>
         <Flag label={p("trafficSigns")} field="traffic-signs" checked={draft.trafficSigns} disabled={pending} onChange={(trafficSigns) => edit({ trafficSigns }, true)} />
-      </section>
-
-      <section className="tilo-frame px-3 py-1" data-testid="project-shading">
-        <h3 className="pb-1 pt-2 text-sm font-medium md:text-[13px]">{p("groupShading")}</h3>
-        <Flag label={p("screens")} field="has-screens" checked={draft.hasScreens} disabled={pending} onChange={(hasScreens) => edit({ hasScreens }, true)} />
-        {draft.hasScreens && (
-          <>
-            <TextField label={p("screenFabric")} field="screen-fabric" value={draft.screenFabric} disabled={pending} onChange={(screenFabric) => edit({ screenFabric }, false)} onCommit={schedule} />
-            <Choice label={p("motor")} field="screen-motor" value={draft.screenMotor} disabled={pending} onChange={(screenMotor) => edit({ screenMotor: screenMotor as MotorDriveId | "" }, true)}>
-              {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
-            </Choice>
-            <Choice label={p("brand")} field="screen-brand" value={draft.screenBrand} disabled={pending} onChange={(screenBrand) => edit({ screenBrand: screenBrand as ShadingBrandId | "" }, true)}>
-              {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
-            </Choice>
-          </>
-        )}
-        <Flag label={p("shutters")} field="has-shutters" checked={draft.hasShutters} disabled={pending} onChange={(hasShutters) => edit({ hasShutters }, true)} />
-        {draft.hasShutters && (
-          <>
-            <TextField label={p("shutterSlat")} field="shutter-slat" value={draft.shutterSlat} disabled={pending} onChange={(shutterSlat) => edit({ shutterSlat }, false)} onCommit={schedule} />
-            <Choice label={p("motor")} field="shutter-motor" value={draft.shutterMotor} disabled={pending} onChange={(shutterMotor) => edit({ shutterMotor: shutterMotor as MotorDriveId | "" }, true)}>
-              {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
-            </Choice>
-            <Choice label={p("brand")} field="shutter-brand" value={draft.shutterBrand} disabled={pending} onChange={(shutterBrand) => edit({ shutterBrand: shutterBrand as ShadingBrandId | "" }, true)}>
-              {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
-            </Choice>
-          </>
-        )}
-      </section>
-
-      <section className="tilo-frame px-3 py-1" data-testid="project-hardware">
-        <h3 className="pb-1 pt-2 text-sm font-medium md:text-[13px]">{p("groupHardware")}</h3>
-        <Choice label={p("handles")} field="handle" value={draft.handle} disabled={pending} onChange={(handle) => edit({ handle: handle as HandleId | "", handleNote: handle === "OTHER" ? latest.current.handleNote : "" }, true)}>
-          <option value="TOUCH">{p("handleTouch")}</option>
-          <option value="HORIZON">{p("handleHorizon")}</option>
-          <option value="OTHER">{p("handleOther")}</option>
-        </Choice>
-        {draft.handle === "OTHER" && (
-          <TextField label={p("handleNote")} field="handle-note" value={draft.handleNote} disabled={pending} onChange={(handleNote) => edit({ handleNote }, false)} onCommit={schedule} />
-        )}
-        <Choice label={p("pulls")} field="pull" value={draft.pull} disabled={pending} onChange={(pull) => edit({ pull: pull as PullId | "", pullNote: pull === "PUSH_PULL" || pull === "FENEKO" ? latest.current.pullNote : "" }, true)}>
-          <option value="REYNAERS">{p("pullReynaers")}</option>
-          <option value="PUSH_PULL">{p("pullPush")}</option>
-          <option value="FENEKO">{p("pullFeneko")}</option>
-        </Choice>
-        {(draft.pull === "PUSH_PULL" || draft.pull === "FENEKO") && (
-          <TextField label={p("pullNote")} field="pull-note" value={draft.pullNote} disabled={pending} onChange={(pullNote) => edit({ pullNote }, false)} onCommit={schedule} />
-        )}
-        <Choice label={p("cylinder")} field="cylinder" value={draft.cylinder} disabled={pending} onChange={(cylinder) => edit({ cylinder: cylinder as CylinderId | "", cylinderKeyedAlike: cylinder === "SECURITY" ? latest.current.cylinderKeyedAlike : false }, true)}>
-          <option value="STANDARD">{p("cylinderStandard")}</option>
-          <option value="SECURITY">{p("cylinderSecurity")}</option>
-        </Choice>
-        {draft.cylinder === "SECURITY" && (
-          <Flag label={p("cylinderKeyed")} field="cylinder-keyed" checked={draft.cylinderKeyedAlike} disabled={pending} onChange={(cylinderKeyedAlike) => edit({ cylinderKeyedAlike }, true)} />
-        )}
-        <Choice label={p("slidingHandle")} field="sliding-handle" value={draft.slidingHandle} disabled={pending} onChange={(slidingHandle) => edit({ slidingHandle: slidingHandle as SlidingHandleId | "" }, true)}>
-          <option value="CUP">{p("slidingCup")}</option>
-          <option value="INSIDE_OUTSIDE">{p("slidingBoth")}</option>
-        </Choice>
-        <Flag label={p("slidingButton")} field="sliding-button" checked={draft.slidingHandleButton} disabled={pending} onChange={(slidingHandleButton) => edit({ slidingHandleButton }, true)} />
+        {planning}
       </section>
 
       <section className="tilo-frame px-3 py-1" data-testid="project-technical">
