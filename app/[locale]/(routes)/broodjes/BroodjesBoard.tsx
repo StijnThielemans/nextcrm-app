@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { addBroodjesNameAction, removeBroodjesNameAction, saveBroodjesSandwichAction, spinBroodjesAction } from "@/actions/broodjes/actions";
-import { rosterOrder, wheelLandingRotation } from "@/lib/broodjes/fairness";
+import { rosterOrder, wheelLandingRotation, wheelSegmentAngle } from "@/lib/broodjes/fairness";
 import type { BroodjesBoard as Board, BroodjesLine } from "@/lib/broodjes/types";
 import { cn } from "@/lib/utils";
 
@@ -365,7 +365,7 @@ function Wheel({ names }: { names: string[] }) {
       )}
       <circle cx={center} cy={center} r={radius} fill="none" stroke="#3b2718" strokeWidth="8" />
       {names.map((name, index) => {
-        const mid = names.length === 1 ? 0 : (index + 0.5) * slice;
+        const mid = wheelSegmentAngle(names.length, index);
         const flip = mid > 90 && mid < 270;
         const outward = radius * 0.62;
         const y = center - outward;
