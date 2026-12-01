@@ -13,6 +13,8 @@ import {
   fitZoom,
   labelRadius,
   moveLabel,
+  moveOpeningCorner,
+  photoPoint,
   wheelZoom,
   zoomPercent,
   ZOOM_STEP,
@@ -25,6 +27,7 @@ const MARK_ON = "Klik in het midden van het raam. Een lokaal segmentatiemodel (S
 const MARK_SEEK = "Opening zoeken. De foto blijft in Bestanden.";
 const MARK_OFF = "Aanduidingsmodus gestopt.";
 const DETECT_MISS = "De hoeken zijn niet gevonden. Klik nu zelf de vier hoeken aan, met de klok mee.";
+const CORNER_HINT = "Sleep de hoeken om de opening te corrigeren.";
 const NO_PHOTOS = "Geen foto's in Bestanden van dit project.";
 const NO_NUMBERED = "Nummer eerst minstens één raam op een foto.";
 const EMPTY_ANNOTATIONS: PhotoAnnotation[] = [];
@@ -33,9 +36,19 @@ const RED = "rgb(242, 61, 54)";
 const RED_FILL = "rgba(242, 61, 54, 0.255)";
 const LEADER = "rgb(190, 30, 45)";
 const INK = "rgb(150, 0, 25)";
+const HANDLE_HIT = 12;
 
 type Point = { x: number; y: number };
 type Shape = "auto" | "polygon";
+type MarkerDrag = { kind: "label"; index: number } | { kind: "corner"; index: number; corner: number };
+type DragSession = MarkerDrag & {
+  photo: number;
+  lastX: number;
+  lastY: number;
+  moved: boolean;
+  originX: number;
+  originY: number;
+};
 type ScreenPhoto = { documentId: string; name: string; url: string; annotations: PhotoAnnotation[] };
 
 function text(value: string | null | undefined) {
@@ -76,6 +89,22 @@ function contains(rect: { left: number; top: number; right: number; bottom: numb
   return pos.x >= rect.left && pos.x <= rect.right && pos.y >= rect.top && pos.y <= rect.bottom;
 }
 
+function hitCorner(annotations: PhotoAnnotation[], pos: Point, sx: number, sy: number) {
+  let best: { index: number; corner: number; dist: number } | null = null;
+  for (let index = annotations.length - 1; index >= 0; index -= 1) {
+    const points = annotations[index]?.points;
+    if (!points || points.length !== 4) continue;
+    for (let corner = 0; corner < 4; corner += 1) {
+      const point = points[corner];
+      if (!point) continue;
+      const dist = (point[0] * sx - pos.x) ** 2 + (point[1] * sy - pos.y) ** 2;
+      if (dist > HANDLE_HIT * HANDLE_HIT) continue;
+      if (!best || dist < best.dist) best = { index, corner, dist };
+    }
+  }
+  return best ? { index: best.index, corner: best.corner } : null;
+}
+
 function hitLabel(annotations: PhotoAnnotation[], pos: Point, sx: number, sy: number) {
   for (let index = annotations.length - 1; index >= 0; index -= 1) {
     const ann = annotations[index];
@@ -107,6 +136,31 @@ function nearestOnPolygon(points: Point[], pos: Point): Point {
   return best;
 }
 
+function drawCornerHandles(
+  ctx: CanvasRenderingContext2D,
+  annotations: PhotoAnnotation[],
+  sx: number,
+  sy: number,
+  dragging: MarkerDrag | null,
+  selected: number | null,
+) {
+  annotations.forEach((ann, index) => {
+    const points = ann.points;
+    if (!points || points.length !== 4) return;
+    points.forEach((point, corner) => {
+      const active = dragging?.kind === "corner" && dragging.index === index && dragging.corner === corner;
+      const radius = active ? 7 : index === selected ? 6 : 5;
+      ctx.beginPath();
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = RED;
+      ctx.lineWidth = active ? 2.5 : 2;
+      ctx.arc(point[0] * sx, point[1] * sy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  });
+}
+
 function drawMarks(
   ctx: CanvasRenderingContext2D,
   annotations: PhotoAnnotation[],
@@ -114,11 +168,13 @@ function drawMarks(
   sy: number,
   polygon: PhotoPoint[],
   hover: PhotoPoint | null,
-  dragging: number | null,
+  dragging: MarkerDrag | null,
+  selected: number | null,
+  handles: boolean,
 ) {
   annotations.forEach((ann, index) => {
     const center = { x: ann.label_x * sx, y: ann.label_y * sy };
-    ctx.lineWidth = index === dragging ? 2 : 1.6;
+    ctx.lineWidth = dragging?.index === index ? 2 : 1.6;
     ctx.strokeStyle = RED;
     ctx.fillStyle = RED_FILL;
     const points = (ann.points ?? []).map((point) => ({ x: point[0] * sx, y: point[1] * sy }));
@@ -165,30 +221,32 @@ function drawMarks(
     ctx.fillText(ann.number, center.x, center.y);
   });
   const preview = hover ? [...polygon, hover] : polygon;
-  if (preview.length === 0) return;
-  ctx.beginPath();
-  ctx.setLineDash([6, 4]);
-  ctx.strokeStyle = RED;
-  ctx.fillStyle = "rgba(242, 61, 54, 0.216)";
-  ctx.lineWidth = 2;
-  preview.forEach((point, index) => {
-    const x = point[0] * sx;
-    const y = point[1] * sy;
-    if (index === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  if (preview.length >= 3) ctx.closePath();
-  if (preview.length >= 3) ctx.fill();
-  ctx.stroke();
-  ctx.setLineDash([]);
-  polygon.forEach((point) => {
+  if (preview.length > 0) {
     ctx.beginPath();
-    ctx.fillStyle = "#ffffff";
+    ctx.setLineDash([6, 4]);
     ctx.strokeStyle = RED;
-    ctx.arc(point[0] * sx, point[1] * sy, 4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = "rgba(242, 61, 54, 0.216)";
+    ctx.lineWidth = 2;
+    preview.forEach((point, index) => {
+      const x = point[0] * sx;
+      const y = point[1] * sy;
+      if (index === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    if (preview.length >= 3) ctx.closePath();
+    if (preview.length >= 3) ctx.fill();
     ctx.stroke();
-  });
+    ctx.setLineDash([]);
+    polygon.forEach((point) => {
+      ctx.beginPath();
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = RED;
+      ctx.arc(point[0] * sx, point[1] * sy, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  }
+  if (handles) drawCornerHandles(ctx, annotations, sx, sy, dragging, selected);
 }
 
 function drawPhoto(
@@ -198,7 +256,8 @@ function drawPhoto(
   annotations: PhotoAnnotation[],
   polygon: PhotoPoint[],
   hover: PhotoPoint | null,
-  dragging: number | null,
+  dragging: MarkerDrag | null,
+  selected: number | null,
 ) {
   const { width, height, sx, sy } = scaleOf(image, zoom);
   canvas.width = width;
@@ -206,7 +265,7 @@ function drawPhoto(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, width, height);
-  drawMarks(ctx, annotations, sx, sy, polygon, hover, dragging);
+  drawMarks(ctx, annotations, sx, sy, polygon, hover, dragging, selected, true);
 }
 
 function rasterOf(image: HTMLImageElement) {
@@ -230,7 +289,7 @@ async function annotatedJpeg(image: HTMLImageElement, annotations: PhotoAnnotati
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas");
   ctx.drawImage(image, 0, 0, width, height);
-  drawMarks(ctx, annotations, width / image.naturalWidth, height / image.naturalHeight, [], null, null);
+  drawMarks(ctx, annotations, width / image.naturalWidth, height / image.naturalHeight, [], null, null, null, false);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
   if (!blob) throw new Error("jpeg");
   return { jpeg: new Uint8Array(await blob.arrayBuffer()), width, height };
@@ -267,7 +326,8 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   const [markMode, setMarkMode] = useState(workspace.photos.length > 0);
   const [shape, setShape] = useState<Shape>("auto");
   const [manualFallback, setManualFallback] = useState(false);
-  const [zoom, setZoom] = useState(1);
+  const [zooms, setZooms] = useState<Record<string, number>>({});
+  const [zoomFocus, setZoomFocus] = useState<string | null>(workspace.photos[0]?.documentId ?? null);
   const [selected, setSelected] = useState<number | null>(
     workspace.photos[0]?.annotations.length ? workspace.photos[0].annotations.length - 1 : null,
   );
@@ -278,41 +338,63 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   const [notice, setNotice] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
-  const [dragging, setDragging] = useState<number | null>(null);
+  const [dragging, setDragging] = useState<MarkerDrag | null>(null);
+  const [handleHover, setHandleHover] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
   const stackRef = useRef<HTMLDivElement>(null);
-  const fitted = useRef(false);
   const images = useRef(new Map<string, HTMLImageElement>());
-  const dragRef = useRef<{ index: number; lastX: number; lastY: number; moved: boolean } | null>(null);
+  const dragRef = useRef<DragSession | null>(null);
+  const photosRef = useRef(photos);
   const polygonRef = useRef<PhotoPoint[]>([]);
   const seekingRef = useRef(false);
 
   const manual = shape === "polygon" || manualFallback;
   const active = photos[photoIndex] ?? null;
+  const shownId = zoomFocus && photos.some((photo) => photo.documentId === zoomFocus)
+    ? zoomFocus
+    : active?.documentId ?? null;
+  const shownZoom = shownId ? zooms[shownId] ?? 1 : 1;
 
   useEffect(() => {
     polygonRef.current = polygon;
   }, [polygon]);
 
   useEffect(() => {
+    if (dragRef.current?.kind === "corner") return;
+    photosRef.current = photos;
+  }, [photos]);
+
+  useEffect(() => {
     const node = stackRef.current;
     if (!node) return;
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const documentId = target?.closest<HTMLElement>("[data-photo-id]")?.dataset.photoId;
+      if (!documentId) return;
       event.preventDefault();
-      setZoom((current) => wheelZoom(current, event.deltaY));
+      setZoomFocus(documentId);
+      setZooms((current) => ({
+        ...current,
+        [documentId]: wheelZoom(current[documentId] ?? 1, event.deltaY),
+      }));
     };
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
   }, []);
 
+  function photoZoom(documentId: string) {
+    return zooms[documentId] ?? 1;
+  }
+
   function rememberImage(photo: ScreenPhoto, image: HTMLImageElement) {
     images.current.set(photo.documentId, image);
-    if (fitted.current) return;
-    fitted.current = true;
     const column = stackRef.current?.clientWidth ?? image.naturalWidth;
-    setZoom(fitZoom(column, Number.POSITIVE_INFINITY, image.naturalWidth, image.naturalHeight));
+    const fittedZoom = fitZoom(column, Number.POSITIVE_INFINITY, image.naturalWidth, image.naturalHeight);
+    setZooms((current) => (
+      current[photo.documentId] == null ? { ...current, [photo.documentId]: fittedZoom } : current
+    ));
   }
 
   function updatePhoto(index: number, nextAnnotations: PhotoAnnotation[], selectRow: number | null) {
@@ -350,15 +432,38 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   }
 
   function onPointerDown(index: number, image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || dragRef.current) return;
     setPhotoIndex(index);
     const photo = photos[index];
     if (!photo) return;
+    setZoomFocus(photo.documentId);
     const annotations = photo.annotations;
     const pos = screenPoint(event);
-    const { sx, sy } = scaleOf(image, zoom);
+    const { sx, sy } = scaleOf(image, photoZoom(photo.documentId));
+    const cornerHit = hitCorner(annotations, pos, sx, sy);
+    if (cornerHit) {
+      const origin = annotations[cornerHit.index]?.points?.[cornerHit.corner];
+      dragRef.current = {
+        kind: "corner",
+        index: cornerHit.index,
+        corner: cornerHit.corner,
+        photo: index,
+        lastX: pos.x,
+        lastY: pos.y,
+        moved: false,
+        originX: origin?.[0] ?? 0,
+        originY: origin?.[1] ?? 0,
+      };
+      setDragging({ kind: "corner", index: cornerHit.index, corner: cornerHit.corner });
+      setSelected(cornerHit.index);
+      setNumberDraft(annotations[cornerHit.index]?.number ?? "");
+      setHover(null);
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     if (markMode && manual) {
-      const point: PhotoPoint = [pos.x / sx, pos.y / sy];
+      const point = photoPoint(pos.x, pos.y, sx, sy);
       const next = [...(index === photoIndex ? polygonRef.current : []), point];
       if (next.length < 4) {
         polygonRef.current = next;
@@ -373,8 +478,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
       if (seekingRef.current) return;
       seekingRef.current = true;
       setStatus(MARK_SEEK);
-      const photoX = pos.x / sx;
-      const photoY = pos.y / sy;
+      const [photoX, photoY] = photoPoint(pos.x, pos.y, sx, sy);
       const placeFromEdges = () => {
         const raster = rasterOf(image);
         const found = raster ? detectOpening(raster, photoX, photoY) : null;
@@ -410,10 +514,20 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
     }
     const labelHit = hitLabel(annotations, pos, sx, sy);
     if (labelHit != null) {
-      dragRef.current = { index: labelHit, lastX: pos.x, lastY: pos.y, moved: false };
-      setDragging(labelHit);
+      dragRef.current = {
+        kind: "label",
+        index: labelHit,
+        photo: index,
+        lastX: pos.x,
+        lastY: pos.y,
+        moved: false,
+        originX: 0,
+        originY: 0,
+      };
+      setDragging({ kind: "label", index: labelHit });
       setSelected(labelHit);
       setNumberDraft(annotations[labelHit].number);
+      event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
@@ -427,40 +541,85 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   }
 
   function onPointerMove(index: number, image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) {
-    if (index !== photoIndex) return;
     const pos = screenPoint(event);
-    const { sx, sy } = scaleOf(image, zoom);
-    if (markMode && manual) {
-      setHover([pos.x / sx, pos.y / sy]);
+    const { sx, sy } = scaleOf(image, photoZoom(photos[index]?.documentId ?? ""));
+    const drag = dragRef.current;
+    if (drag?.photo === index) {
+      event.preventDefault();
+      if (drag.kind === "corner") {
+        const [photoX, photoY] = photoPoint(pos.x, pos.y, sx, sy);
+        const width = image.naturalWidth;
+        const height = image.naturalHeight;
+        const currentPhotos = photosRef.current;
+        const ann = currentPhotos[index]?.annotations[drag.index];
+        const updated = ann ? moveOpeningCorner(ann, drag.corner, photoX, photoY, width, height) : ann;
+        if (ann && updated && updated !== ann) {
+          photosRef.current = currentPhotos.map((item, itemIndex) => {
+            if (itemIndex !== index) return item;
+            return {
+              ...item,
+              annotations: item.annotations.map((entry, annIndex) => (annIndex === drag.index ? updated : entry)),
+            };
+          });
+        }
+        const point = (updated ?? ann)?.points?.[drag.corner];
+        drag.moved = !!point && (point[0] !== drag.originX || point[1] !== drag.originY);
+        setPhotos((current) => {
+          const item = current[index];
+          const currentAnn = item?.annotations[drag.index];
+          if (!item || !currentAnn) return current;
+          const next = moveOpeningCorner(currentAnn, drag.corner, photoX, photoY, width, height);
+          if (next === currentAnn) return current;
+          return current.map((entry, itemIndex) => {
+            if (itemIndex !== index) return entry;
+            return {
+              ...entry,
+              annotations: entry.annotations.map((ann, annIndex) => (annIndex === drag.index ? next : ann)),
+            };
+          });
+        });
+        return;
+      }
+      const dx = (pos.x - drag.lastX) / Math.max(sx, 0.0001);
+      const dy = (pos.y - drag.lastY) / Math.max(sy, 0.0001);
+      drag.lastX = pos.x;
+      drag.lastY = pos.y;
+      drag.moved = drag.moved || Math.abs(dx) + Math.abs(dy) > 0.3;
+      setPhotos((current) => current.map((item, itemIndex) => {
+        if (itemIndex !== index) return item;
+        return {
+          ...item,
+          annotations: item.annotations.map((ann, annIndex) => (
+            annIndex === drag.index ? moveLabel(ann, dx, dy, image.naturalWidth, image.naturalHeight) : ann
+          )),
+        };
+      }));
+      setDirty(true);
       return;
     }
-    const drag = dragRef.current;
-    if (!drag) return;
-    const dx = (pos.x - drag.lastX) / Math.max(sx, 0.0001);
-    const dy = (pos.y - drag.lastY) / Math.max(sy, 0.0001);
-    drag.lastX = pos.x;
-    drag.lastY = pos.y;
-    drag.moved = drag.moved || Math.abs(dx) + Math.abs(dy) > 0.3;
-    setPhotos((current) => current.map((item, itemIndex) => {
-      if (itemIndex !== index) return item;
-      return {
-        ...item,
-        annotations: item.annotations.map((ann, annIndex) => (
-          annIndex === drag.index ? moveLabel(ann, dx, dy, image.naturalWidth, image.naturalHeight) : ann
-        )),
-      };
-    }));
-    setDirty(true);
+    const overCorner = hitCorner(photos[index]?.annotations ?? EMPTY_ANNOTATIONS, pos, sx, sy) != null;
+    setHandleHover((current) => {
+      if (overCorner) return current === index ? current : index;
+      if (current === index) return null;
+      return current;
+    });
+    if (index !== photoIndex || !markMode || !manual) return;
+    setHover(photoPoint(pos.x, pos.y, sx, sy));
   }
 
   function onPointerUp() {
     const drag = dragRef.current;
     dragRef.current = null;
     setDragging(null);
-    if (drag?.moved && active) {
-      const number = active.annotations[drag.index]?.number;
-      if (number) setStatus(`Nummer ${number} verplaatst.`);
-    }
+    if (drag?.moved) setDirty(true);
+    if (!drag?.moved) return;
+    const number = photos[drag.photo]?.annotations[drag.index]?.number;
+    if (!number) return;
+    setStatus(drag.kind === "corner" ? `Opening ${number} bijgesteld.` : `Nummer ${number} verplaatst.`);
+  }
+
+  function onPointerLeave(index: number) {
+    setHandleHover((current) => (current === index ? null : current));
   }
 
   function toggleMark() {
@@ -632,7 +791,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
       </div>
 
       <div className="flex flex-col items-start gap-3 lg:flex-row">
-        <section className="tilo-frame flex w-full flex-col gap-4 p-3 lg:sticky lg:top-3 lg:min-h-[calc(100vh-1.5rem)] lg:w-72 lg:shrink-0">
+        <section className="tilo-frame flex w-full flex-col gap-4 p-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-8rem)] lg:w-72 lg:shrink-0 lg:self-start lg:overflow-y-auto">
           <div>
             <h2 className="text-sm font-medium">1. Volgend nummer</h2>
             <p className="mt-1 text-sm text-muted-foreground">Dit nummer komt op het volgende raam.</p>
@@ -691,21 +850,46 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
               {markMode ? "Stop met aanduiden" : "Begin met aanduiden"}
             </button>
             <p className="mt-2 text-sm text-muted-foreground">{hint}</p>
+            <p className="mt-1 text-sm text-muted-foreground" data-testid="werffoto-corner-hint">{CORNER_HINT}</p>
           </div>
           <div>
             <h2 className="text-sm font-medium">3. Foto groter of kleiner</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Houd Ctrl in en draai het muiswiel op de foto.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Houd Ctrl in en draai het muiswiel op een foto. Alleen de foto onder de muis wordt groter of kleiner.</p>
             <div className="mt-2 flex flex-wrap items-center gap-1">
-              <button type="button" className="rounded-full border border-border px-3 py-1 text-sm" onClick={() => setZoom((value) => clampZoom(value / ZOOM_STEP))}>Kleiner</button>
-              <span className="min-w-12 text-center text-sm tabular-nums" data-testid="werffoto-zoom">{zoomPercent(zoom)}%</span>
-              <button type="button" className="rounded-full border border-border px-3 py-1 text-sm" onClick={() => setZoom((value) => clampZoom(value * ZOOM_STEP))}>Groter</button>
               <button
                 type="button"
                 className="rounded-full border border-border px-3 py-1 text-sm"
                 onClick={() => {
-                  const image = active ? images.current.get(active.documentId) : images.current.values().next().value;
+                  if (!shownId) return;
+                  setZooms((current) => ({ ...current, [shownId]: clampZoom((current[shownId] ?? 1) / ZOOM_STEP) }));
+                }}
+              >
+                Kleiner
+              </button>
+              <span className="min-w-12 text-center text-sm tabular-nums" data-testid="werffoto-zoom">{zoomPercent(shownZoom)}%</span>
+              <button
+                type="button"
+                className="rounded-full border border-border px-3 py-1 text-sm"
+                onClick={() => {
+                  if (!shownId) return;
+                  setZooms((current) => ({ ...current, [shownId]: clampZoom((current[shownId] ?? 1) * ZOOM_STEP) }));
+                }}
+              >
+                Groter
+              </button>
+              <button
+                type="button"
+                className="rounded-full border border-border px-3 py-1 text-sm"
+                onClick={() => {
+                  const photo = photos.find((item) => item.documentId === shownId) ?? active;
+                  const image = photo ? images.current.get(photo.documentId) : undefined;
                   const column = stackRef.current?.clientWidth ?? 800;
-                  if (image) setZoom(fitZoom(column, Number.POSITIVE_INFINITY, image.naturalWidth, image.naturalHeight));
+                  if (!photo || !image) return;
+                  setZoomFocus(photo.documentId);
+                  setZooms((current) => ({
+                    ...current,
+                    [photo.documentId]: fitZoom(column, Number.POSITIVE_INFINITY, image.naturalWidth, image.naturalHeight),
+                  }));
                 }}
               >
                 Hele foto
@@ -735,7 +919,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
             {placed.length === 0 ? (
               <p className="mt-1 text-sm text-muted-foreground">Nog geen ramen aangeduid.</p>
             ) : (
-              <ul className="mt-1 max-h-64 space-y-1 overflow-auto text-sm" data-testid="werffoto-markers">
+              <ul className="mt-1 max-h-64 space-y-1 overflow-y-auto text-sm lg:max-h-none" data-testid="werffoto-markers">
                 {placed.map((item) => {
                   const current = item.photoRow === photoIndex && item.marker === selected;
                   return (
@@ -747,6 +931,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
                           setPhotoIndex(item.photoRow);
                           setSelected(item.marker);
                           setNumberDraft(item.number);
+                          setZoomFocus(photos[item.photoRow]?.documentId ?? null);
                         }}
                       >
                         {item.number}
@@ -774,17 +959,19 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
             <SitePhoto
               key={photo.documentId}
               photo={photo}
-              zoom={zoom}
+              zoom={photoZoom(photo.documentId)}
               active={index === photoIndex}
               markMode={markMode}
               polygon={index === photoIndex ? polygon : EMPTY_POINTS}
               hover={index === photoIndex ? hover : null}
               selected={index === photoIndex ? selected : null}
               dragging={index === photoIndex ? dragging : null}
+              handleHover={handleHover === index}
               onImage={(image) => rememberImage(photo, image)}
               onPointerDown={(image, event) => onPointerDown(index, image, event)}
               onPointerMove={(image, event) => onPointerMove(index, image, event)}
               onPointerUp={onPointerUp}
+              onPointerLeave={() => onPointerLeave(index)}
               onError={(message) => setNotice(message)}
             />
           ))}
@@ -822,6 +1009,13 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
 
 const EMPTY_POINTS: PhotoPoint[] = [];
 
+function canvasCursor(markMode: boolean, dragging: MarkerDrag | null, handleHover: boolean) {
+  if (dragging) return "cursor-grabbing";
+  if (handleHover) return "cursor-grab";
+  if (markMode) return "cursor-crosshair";
+  return "cursor-default";
+}
+
 function SitePhoto({
   photo,
   zoom,
@@ -829,11 +1023,14 @@ function SitePhoto({
   markMode,
   polygon,
   hover,
+  selected,
   dragging,
+  handleHover,
   onImage,
   onPointerDown,
   onPointerMove,
   onPointerUp,
+  onPointerLeave,
   onError,
 }: {
   photo: ScreenPhoto;
@@ -842,11 +1039,14 @@ function SitePhoto({
   markMode: boolean;
   polygon: PhotoPoint[];
   hover: PhotoPoint | null;
-  dragging: number | null;
+  selected: number | null;
+  dragging: MarkerDrag | null;
+  handleHover: boolean;
   onImage: (image: HTMLImageElement) => void;
   onPointerDown: (image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) => void;
   onPointerMove: (image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) => void;
   onPointerUp: () => void;
+  onPointerLeave: () => void;
   onError: (message: string) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -857,8 +1057,8 @@ function SitePhoto({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !image) return;
-    drawPhoto(canvas, image, zoom, annotations, polygon, hover, dragging);
-  }, [annotations, dragging, hover, image, polygon, zoom]);
+    drawPhoto(canvas, image, zoom, annotations, polygon, hover, dragging, selected);
+  }, [annotations, dragging, hover, image, polygon, selected, zoom]);
 
   const size = image ? displaySize(image.naturalWidth, image.naturalHeight, zoom) : null;
   const title = failed
@@ -868,7 +1068,7 @@ function SitePhoto({
       : photo.name;
 
   return (
-    <section className={`tilo-frame min-w-0 p-3 ${active ? "ring-1 ring-[hsl(var(--tilo))]" : ""}`}>
+    <section data-photo-id={photo.documentId} className={`tilo-frame min-w-0 p-3 ${active ? "ring-1 ring-[hsl(var(--tilo))]" : ""}`}>
       <h2 className="text-sm font-medium">{title}</h2>
       <div className="mt-2 overflow-auto bg-white">
         <div className="relative inline-block">
@@ -894,11 +1094,13 @@ function SitePhoto({
             <canvas
               ref={canvasRef}
               data-testid="werffoto-canvas"
-              className={`absolute left-0 top-0 ${markMode ? "cursor-crosshair" : "cursor-default"}`}
+              className={`absolute left-0 top-0 ${canvasCursor(markMode, dragging, handleHover)}`}
               style={{ width: size.width, height: size.height }}
               onPointerDown={(event) => onPointerDown(image, event)}
               onPointerMove={(event) => onPointerMove(image, event)}
               onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onPointerLeave={onPointerLeave}
             />
           )}
           {!image && !failed && <p className="p-4 text-sm text-muted-foreground">Foto laden…</p>}

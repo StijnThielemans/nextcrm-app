@@ -186,6 +186,43 @@ export function applyNumber(number: string): { ok: true; number: string } | { ok
   return { ok: true, number: trimmed };
 }
 
+/** Canvas pixels to original photo pixels. A click and a corner drag both use this scale. */
+export function photoPoint(canvasX: number, canvasY: number, sx: number, sy: number): PhotoPoint {
+  return [canvasX / sx, canvasY / sy];
+}
+
+/**
+ * Move one stored corner in original photo pixels.
+ * The corner keeps its index, the number label stays, and the rect follows the new bounds.
+ */
+export function moveOpeningCorner(
+  ann: PhotoAnnotation,
+  corner: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): PhotoAnnotation {
+  const points = ann.points;
+  if (!points || points.length !== 4) return ann;
+  if (!Number.isInteger(corner) || corner < 0 || corner > 3) return ann;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width) || !Number.isFinite(height)) return ann;
+  const nextX = Math.min(Math.max(0, width), Math.max(0, x));
+  const nextY = Math.min(Math.max(0, height), Math.max(0, y));
+  const current = points[corner];
+  if (!current || (current[0] === nextX && current[1] === nextY)) return ann;
+  const nextPoints: PhotoPoint[] = points.map((point, index) => (
+    index === corner ? [nextX, nextY] : [point[0], point[1]]
+  ));
+  const xs = nextPoints.map((point) => point[0]);
+  const ys = nextPoints.map((point) => point[1]);
+  return {
+    ...ann,
+    points: nextPoints,
+    rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+  };
+}
+
 /** Dragged label. Clamp uses the photo width and height, and the label is no longer centered. */
 export function moveLabel(
   ann: PhotoAnnotation,

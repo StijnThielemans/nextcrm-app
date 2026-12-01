@@ -13,7 +13,9 @@ import {
   wheelZoom,
   labelRadius,
   moveLabel,
+  moveOpeningCorner,
   nextNumber,
+  photoPoint,
   numberingToSave,
   parseAnnotation,
   photosFromDocuments,
@@ -143,6 +145,100 @@ describe("opening annotation", () => {
     expect(parsed?.label_centered).toBe(true);
     expect(parsed?.label_x).toBe(5);
     expect(parsed?.label_y).toBe(5);
+  });
+});
+
+describe("opening corner drag", () => {
+  const annotation = {
+    rect: [10, 20, 110, 80] as [number, number, number, number],
+    number: "0.1",
+    points: [
+      [10, 20],
+      [110, 20],
+      [110, 80],
+      [10, 80],
+    ] as [number, number][],
+    label_x: 60,
+    label_y: 50,
+    label_centered: true,
+  };
+
+  it("moves one corner in photo pixels and refreshes the bounds", () => {
+    const moved = moveOpeningCorner(annotation, 2, 150, 90, 400, 300);
+    expect(moved.points).toEqual([
+      [10, 20],
+      [110, 20],
+      [150, 90],
+      [10, 80],
+    ]);
+    expect(moved.rect).toEqual([10, 20, 150, 90]);
+    expect(moved.number).toBe("0.1");
+    expect(moved.label_x).toBe(60);
+    expect(moved.label_y).toBe(50);
+    expect(moved.label_centered).toBe(true);
+    expect(annotation.points?.[2]).toEqual([110, 80]);
+  });
+
+  it("keeps each corner index when a drag crosses another corner", () => {
+    const moved = moveOpeningCorner(annotation, 0, 130, 90, 400, 300);
+    expect(moved.points).toEqual([
+      [130, 90],
+      [110, 20],
+      [110, 80],
+      [10, 80],
+    ]);
+  });
+
+  it("shrinks the bounds without swapping the dragged corner", () => {
+    const moved = moveOpeningCorner(annotation, 0, 40, 30, 400, 300);
+    expect(moved.points?.[0]).toEqual([40, 30]);
+    expect(moved.points?.[3]).toEqual([10, 80]);
+    expect(moved.rect).toEqual([10, 20, 110, 80]);
+  });
+
+  it("keeps a corner inside the photo", () => {
+    const moved = moveOpeningCorner(annotation, 1, 999, -40, 400, 300);
+    expect(moved.points?.[1]).toEqual([400, 0]);
+    expect(moved.rect).toEqual([10, 0, 400, 80]);
+    expect(moveOpeningCorner(annotation, 2, 50, 40, 400, 300).points?.[2]).toEqual([50, 40]);
+  });
+
+  it("leaves the annotation alone when the corner or the point is unusable", () => {
+    expect(moveOpeningCorner(annotation, 4, 1, 1, 400, 300)).toBe(annotation);
+    expect(moveOpeningCorner(annotation, -1, 1, 1, 400, 300)).toBe(annotation);
+    expect(moveOpeningCorner(annotation, 0, Number.NaN, 1, 400, 300)).toBe(annotation);
+    expect(moveOpeningCorner(annotation, 0, 10, 20, 400, 300)).toBe(annotation);
+    const short = { ...annotation, points: annotation.points.slice(0, 3) };
+    expect(moveOpeningCorner(short, 0, 1, 1, 400, 300)).toBe(short);
+  });
+
+  it("stores the dragged corners through the save parser", () => {
+    const moved = moveOpeningCorner(annotation, 3, 12, 70, 400, 300);
+    const saved = numberingToSave(
+      {
+        floorCode: "0",
+        nextNumber: "0.2",
+        photos: [{ documentId: "a", annotations: [moved] }],
+      },
+      ["a"],
+    );
+    const stored = saved?.photos[0]?.annotations[0];
+    expect(stored?.points).toEqual(moved.points);
+    expect(stored?.rect).toEqual(moved.rect);
+    expect(stored?.number).toBe("0.1");
+    expect(stored?.label_x).toBe(60);
+    expect(stored?.label_y).toBe(50);
+    expect(parseAnnotation(stored)?.points).toEqual([
+      [10, 20],
+      [110, 20],
+      [110, 80],
+      [12, 70],
+    ]);
+  });
+
+  it("maps a zoomed canvas point with the same scale as a click", () => {
+    expect(photoPoint(120, 48, 1.2, 1.2)).toEqual([100, 40]);
+    expect(photoPoint(50, 25, 0.5, 0.5)).toEqual([100, 50]);
   });
 });
 
