@@ -16,14 +16,12 @@ export function isHeicDocument(fileName: string | null | undefined, mime: string
   return isHeicName(fileName) || isHeicMime(mime);
 }
 
-/** ISO-BMFF brand used by iPhone HEIC/HEIF. AVIF is left alone. */
+/** Major brand of an iPhone HEIC/HEIF file. AVIF's major brand is "avif", so it is left alone. */
 export function looksLikeHeic(bytes: Uint8Array): boolean {
-  if (bytes.length < 16) return false;
+  if (bytes.length < 12) return false;
   if (ascii(bytes, 4, 8) !== "ftyp") return false;
-  const size = readSize(bytes);
-  const end = Math.min(bytes.length, Math.max(16, size));
-  const brands = ascii(bytes, 8, end).toLowerCase();
-  return brands.includes("heic") || brands.includes("heix") || brands.includes("hevc") || brands.includes("mif1");
+  const major = ascii(bytes, 8, 12).toLowerCase();
+  return major === "heic" || major === "heix" || major === "hevc" || major === "hevx" || major === "mif1" || major === "msf1";
 }
 
 export function jpegFileName(fileName: string): string {
@@ -59,6 +57,3 @@ function ascii(bytes: Uint8Array, start: number, end: number): string {
   return text;
 }
 
-function readSize(bytes: Uint8Array): number {
-  return (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
-}

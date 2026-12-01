@@ -5,7 +5,11 @@ import {
   calculationWindowNumbers,
   checklistLines,
   fitZoom,
+  isHeicWerffotoName,
   isWerffotoFileName,
+  parseWerffotoNumberingPayload,
+  werffotoDisplayQuery,
+  werffotoPdfPayload,
   wheelZoom,
   labelRadius,
   moveLabel,
@@ -29,6 +33,10 @@ describe("werffoto file names", () => {
     expect(isWerffotoFileName("werf.webp")).toBe(true);
     expect(isWerffotoFileName("20260112_IOS.HEIC")).toBe(true);
     expect(isWerffotoFileName("foto.heif")).toBe(true);
+    expect(isHeicWerffotoName("20260112_IOS.HEIC")).toBe(true);
+    expect(isHeicWerffotoName("werf.jpg")).toBe(false);
+    expect(werffotoDisplayQuery("20260112_IOS.heic")).toBe("?display=jpeg");
+    expect(werffotoDisplayQuery("werf.jpg")).toBe("");
     expect(isWerffotoFileName("plan.pdf")).toBe(false);
     expect(isWerffotoFileName("foto.gif")).toBe(false);
     expect(isWerffotoFileName("RaamStudio.tc-raam")).toBe(false);
@@ -215,5 +223,33 @@ describe("bestanden photos", () => {
     expect(ok?.floorCode).toBe("1");
     expect(ok?.photos.map((photo) => photo.documentId)).toEqual(["a", "b"]);
     expect(ok?.photos[1]?.annotations).toEqual([]);
+  });
+
+  it("reads the save payload from one JSON string on an object", () => {
+    const parsed = parseWerffotoNumberingPayload({
+      payload: JSON.stringify({
+        floorCode: " 1 ",
+        nextNumber: "0.3a",
+        photos: [{
+          documentId: "a",
+          annotations: [{
+            rect: [0, 0, 4, 4],
+            number: "0.1",
+            points: [[0, 0], [4, 0], [4, 4], [0, 4]],
+            label_x: 2,
+            label_y: 2,
+            label_centered: true,
+          }],
+        }],
+      }),
+    });
+    const saved = numberingToSave(parsed, ["a"]);
+    expect(saved?.floorCode).toBe("1");
+    expect(saved?.nextNumber).toBe("0.3a");
+    expect(saved?.photos[0]?.annotations[0]?.points).toEqual([[0, 0], [4, 0], [4, 4], [0, 4]]);
+    expect(parseWerffotoNumberingPayload({ payload: "not-json" })).toBeNull();
+    expect(parseWerffotoNumberingPayload("{\"floorCode\":\"0\"}")).toBeNull();
+    expect(werffotoPdfPayload({ payload: "JVBERi0" })).toBe("JVBERi0");
+    expect(werffotoPdfPayload("JVBERi0")).toBeNull();
   });
 });

@@ -5,8 +5,9 @@
 
 export const WERFFOTO_NUMBER_RE = /^[A-Za-z]?-?\d+\.\d+[a-zA-Z]?$/;
 
-/** Extensions from the desktop file dialog "Selecteer werffoto's". */
+/** Extensions from the desktop file dialog "Selecteer werffoto's", plus iPhone HEIC. */
 const PHOTO_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp", ".heic", ".heif"]);
+const HEIC_EXTENSIONS = new Set([".heic", ".heif"]);
 
 export const ZOOM_MIN = 0.08;
 export const ZOOM_MAX = 3;

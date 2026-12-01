@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
 import { SalesError } from "@/lib/sales/errors";
 import { saveWerffotoNumbering, saveWerffotoPdf, suggestWerffotoOpening } from "@/lib/projectleiding/werffoto-data";
+import { parseWerffotoNumberingPayload, werffotoPdfPayload } from "@/lib/projectleiding/werffoto-numbering";
 
 const INVALID_NUMBER = "Gebruik bijvoorbeeld 0.1, 0.2a, -1.3b of P0.1.";
 
@@ -18,10 +19,10 @@ export async function suggestWerffotoOpeningAction(projectId: string, documentId
   }
 }
 
-export async function saveWerffotoNumberingAction(projectId: string, input: unknown) {
+export async function saveWerffotoNumberingAction(projectId: string, input: { payload: string }) {
   try {
     const user = await requireAuthenticated();
-    const saved = await saveWerffotoNumbering(user, projectId, input);
+    const saved = await saveWerffotoNumbering(user, projectId, parseWerffotoNumberingPayload(input));
     revalidateWerffotos();
     return { ok: true as const, fileName: saved.fileName };
   } catch (error) {
@@ -29,10 +30,10 @@ export async function saveWerffotoNumberingAction(projectId: string, input: unkn
   }
 }
 
-export async function saveWerffotoPdfAction(projectId: string, pdfBase64: string) {
+export async function saveWerffotoPdfAction(projectId: string, input: { payload: string }) {
   try {
     const user = await requireAuthenticated();
-    const saved = await saveWerffotoPdf(user, projectId, pdfBase64);
+    const saved = await saveWerffotoPdf(user, projectId, werffotoPdfPayload(input) ?? "");
     revalidateWerffotos();
     return { ok: true as const, fileName: saved.fileName };
   } catch (error) {

@@ -25,6 +25,7 @@ import {
   isWerffotoFileName,
   numberingToSave,
   parseStoredPhotos,
+  werffotoDisplayQuery,
   type PhotoAnnotation,
   type PhotoPoint,
   type WerffotoSaveInput,
@@ -106,7 +107,7 @@ export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): 
   const photos = documents.filter((doc) => isWerffotoFileName(doc.name)).map((doc) => ({
     documentId: doc.id,
     name: doc.name,
-    url: documentFileRoute(doc.id),
+    url: `${documentFileRoute(doc.id)}${werffotoDisplayQuery(doc.name)}`,
     annotations: saved.get(doc.id) ?? [],
   }));
   return {

@@ -513,9 +513,11 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   async function save() {
     setPending(true);
     const result = await saveWerffotoNumberingAction(workspace.id, {
-      floorCode,
-      nextNumber: nextNumberText,
-      photos: photos.map((item) => ({ documentId: item.documentId, annotations: item.annotations })),
+      payload: JSON.stringify({
+        floorCode,
+        nextNumber: nextNumberText,
+        photos: photos.map((item) => ({ documentId: item.documentId, annotations: item.annotations })),
+      }),
     });
     setPending(false);
     if ("error" in result && result.error) {
@@ -554,7 +556,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   async function savePdf() {
     if (!previewBytes) return;
     setPending(true);
-    const result = await saveWerffotoPdfAction(workspace.id, bytesToBase64(previewBytes));
+    const result = await saveWerffotoPdfAction(workspace.id, { payload: bytesToBase64(previewBytes) });
     setPending(false);
     if ("error" in result && result.error) {
       setNotice(result.error);

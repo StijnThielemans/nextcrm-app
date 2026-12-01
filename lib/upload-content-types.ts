@@ -1,5 +1,7 @@
 // Content types the app accepts for uploads, and the file extension each one
-// is stored under. The extension comes from here, never from a filename.
+// is stored under. The extension comes from the content type, never from a
+// filename, except HEIC/HEIF when the browser type is empty, octet-stream,
+// or already image/heic or image/heif.
 export const UPLOAD_EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -37,15 +39,28 @@ export function extensionOfName(fileName: string): string {
   return base.slice(dot + 1).toLowerCase();
 }
 
+const HEIC_CANONICAL: Record<string, string> = {
+  "image/heic": "image/heic",
+  "image/heif": "image/heif",
+  "image/heic-sequence": "image/heic",
+  "image/heif-sequence": "image/heif",
+};
+
 /**
  * Mime the upload is stored as. iPhone photos often arrive as .HEIC with an
- * empty browser type. Only that pair is filled in from the name.
+ * empty browser type. The name is used only for an empty type, octet-stream,
+ * or a type that is already HEIC/HEIF. The stored mime is image/heic or image/heif.
  */
 export function canonicalUploadType(fileName: string, contentType: string): string | null {
   const type = bareContentType(contentType);
+  const named = HEIC_BY_EXTENSION[extensionOfName(fileName)];
+  if (named && (type === "" || type === "application/octet-stream" || HEIC_CANONICAL[type])) return named;
+  if (HEIC_CANONICAL[type]) return HEIC_CANONICAL[type];
   if (uploadExtension(type)) return type;
-  if (type === "" || type === "application/octet-stream") {
-    return HEIC_BY_EXTENSION[extensionOfName(fileName)] ?? null;
-  }
   return null;
+}
+
+/** Avatars are shown in the browser. HEIC is a document photo, not a public avatar. */
+export function isAvatarImage(mimeType: string): boolean {
+  return mimeType === "image/jpeg" || mimeType === "image/png" || mimeType === "image/gif" || mimeType === "image/webp";
 }

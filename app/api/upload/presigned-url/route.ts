@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth-server";
 import { presignPut, MINIO_BUCKET, MINIO_PUBLIC_URL } from "@/lib/minio";
 import { randomUUID } from "crypto";
 import { DOCUMENT_FOLDERS } from "@/lib/documents/file-key";
-import { canonicalUploadType, uploadExtension } from "@/lib/upload-content-types";
+import { canonicalUploadType, isAvatarImage, uploadExtension } from "@/lib/upload-content-types";
 
 const ALLOWED_FOLDERS = ["avatars", ...DOCUMENT_FOLDERS] as const;
 type AllowedFolder = (typeof ALLOWED_FOLDERS)[number];
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   // type is the exception: the name supplies image/heic. avatars/ takes images only.
   const mimeType = canonicalUploadType(filename, typeof contentType === "string" ? contentType : "");
   const ext = mimeType ? uploadExtension(mimeType) : undefined;
-  if (!mimeType || !ext || (folder === "avatars" && !mimeType.startsWith("image/"))) {
+  if (!mimeType || !ext || (folder === "avatars" && !isAvatarImage(mimeType))) {
     return NextResponse.json({ error: "Content type not allowed" }, { status: 400 });
   }
   const key = `${folder}/${randomUUID()}.${ext}`;
