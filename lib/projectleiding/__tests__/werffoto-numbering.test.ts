@@ -6,6 +6,7 @@ import {
   checklistLines,
   fitZoom,
   isWerffotoFileName,
+  wheelZoom,
   labelRadius,
   moveLabel,
   nextNumber,
@@ -57,6 +58,15 @@ describe("next raamnummer", () => {
     expect(WERFFOTO_NUMBER_RE.test("0.1ab")).toBe(false);
     expect(applyNumber(" 0.2a ")).toEqual({ ok: true, number: "0.2a" });
     expect(applyNumber("raam")).toEqual({ ok: false });
+  });
+});
+
+describe("fotozoom", () => {
+  it("zooms in when the wheel moves up and out when it moves down", () => {
+    expect(wheelZoom(1, -1)).toBeCloseTo(1.2);
+    expect(wheelZoom(1.2, 1)).toBeCloseTo(1);
+    expect(wheelZoom(0.01, 1)).toBe(0.08);
+    expect(wheelZoom(3, -1)).toBe(3);
   });
 });
 

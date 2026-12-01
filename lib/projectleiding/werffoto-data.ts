@@ -1,21 +1,36 @@
+import { randomUUID } from "crypto";
+import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { Prisma } from "@prisma/client";
 import { writeAuditLog } from "@/lib/audit-log";
 import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
 import { assertCanWriteOpportunity, opportunityReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { documentFileRoute } from "@/lib/documents/file-key";
-import { prismaBase } from "@/lib/prisma-base";
+import { newDocumentFile } from "@/lib/documents/new-document-file";
+import { inngest } from "@/inngest/client";
+import { MINIO_BUCKET, minioClient } from "@/lib/minio";
 import { prismadb } from "@/lib/prisma";
+import { readDocumentBytesById } from "@/lib/raamstudio2/store";
 import { SalesError } from "@/lib/sales/errors";
+import { systemTypeForFiling } from "@/lib/sales/labels";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
 import {
-  calculationWindowNumbers,
+  photoProjectArchive,
+  WERFFOTO_PDF_DESCRIPTION,
+  WERFFOTO_PROJECT_DESCRIPTION,
+  WERFFOTO_PROJECT_FILE,
+} from "./werffoto-archive";
+import { numberedPdfName } from "./werffoto-pdf";
+import {
   isWerffotoFileName,
   numberingToSave,
   parseStoredPhotos,
   type PhotoAnnotation,
   type WerffotoSaveInput,
 } from "./werffoto-numbering";
+
+const PHOTO_BYTE_LIMIT = 25_000_000;
+const PDF_BYTE_LIMIT = 12_000_000;
 
 function denyPartner(user: AuthzUser) {
   if (user.role === "partner") throw new SalesError("forbidden");
@@ -52,67 +67,7 @@ export type WerffotoWorkspace = {
   floorCode: string;
   nextNumber: string;
   photos: WerffotoPhoto[];
-  expectedNumbers: string[];
 };
-
-async function calculationNumbersFor(documentIds: string[]): Promise<string[]> {
-  if (documentIds.length === 0) return [];
-  if (!process.env.MINIO_ENDPOINT || !process.env.MINIO_ACCESS_KEY || !process.env.MINIO_SECRET_KEY || !process.env.MINIO_BUCKET) {
-    return [];
-  }
-  try {
-    const docs = await prismaBase.documents.findMany({
-      where: { id: { in: documentIds }, deletedAt: null },
-      select: { id: true, document_name: true, key: true, document_file_url: true },
-    });
-    const { readRaamstudioPayload } = await import("@/lib/raamstudio/read-project");
-    const { GetObjectCommand } = await import("@aws-sdk/client-s3");
-    const { isDocumentKey, isUploadThingUrl, keyFromUrl } = await import("@/lib/documents/file-key");
-    const minio = await import("@/lib/minio");
-    const byId = new Map(docs.map((doc) => [doc.id, doc]));
-    const expected: string[] = [];
-    for (const id of documentIds) {
-      const doc = byId.get(id);
-      if (!doc || !doc.document_name.toLowerCase().endsWith(".tc-raam")) continue;
-      try {
-        const bytes = await documentBytes(doc, { GetObjectCommand, isDocumentKey, isUploadThingUrl, keyFromUrl, minio });
-        const payload = await readRaamstudioPayload(new Uint8Array(bytes));
-        for (const number of calculationWindowNumbers(payload)) {
-          if (!expected.includes(number)) expected.push(number);
-        }
-      } catch {
-        // An unreadable calculatie file adds no numbers.
-      }
-    }
-    return expected;
-  } catch {
-    return [];
-  }
-}
-
-async function documentBytes(
-  doc: { key: string | null; document_file_url: string },
-  deps: {
-    GetObjectCommand: typeof import("@aws-sdk/client-s3").GetObjectCommand;
-    isDocumentKey: (key: string) => boolean;
-    isUploadThingUrl: (url: string) => boolean;
-    keyFromUrl: (url: string, bucket: string, origins: string[]) => string | null;
-    minio: typeof import("@/lib/minio");
-  },
-): Promise<Buffer> {
-  if (deps.isUploadThingUrl(doc.document_file_url)) {
-    const response = await fetch(doc.document_file_url);
-    if (!response.ok) throw new Error("unread");
-    return Buffer.from(await response.arrayBuffer());
-  }
-  const key = doc.key || deps.keyFromUrl(doc.document_file_url, deps.minio.MINIO_BUCKET!, [deps.minio.MINIO_PUBLIC_URL, deps.minio.MINIO_ENDPOINT!]);
-  if (!key || !deps.isDocumentKey(key) || !deps.minio.MINIO_BUCKET) throw new Error("unread");
-  const object = await deps.minio.minioClient.send(new deps.GetObjectCommand({ Bucket: deps.minio.MINIO_BUCKET, Key: key }));
-  if (!object.Body) throw new Error("unread");
-  const chunks: Buffer[] = [];
-  for await (const chunk of object.Body as AsyncIterable<Uint8Array>) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks);
-}
 
 export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): Promise<WerffotoWorkspace | null> {
   denyPartner(user);
@@ -153,7 +108,6 @@ export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): 
     url: documentFileRoute(doc.id),
     annotations: saved.get(doc.id) ?? [],
   }));
-  const tcRaamIds = documents.filter((doc) => doc.name.toLowerCase().endsWith(".tc-raam")).map((doc) => doc.id);
   return {
     id: row.id,
     projectNumber: row.execution_project_number,
@@ -163,11 +117,14 @@ export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): 
     floorCode: row.werffoto_numbering?.floor_code ?? "0",
     nextNumber: row.werffoto_numbering?.next_number ?? "0.1",
     photos,
-    expectedNumbers: await calculationNumbersFor(tcRaamIds),
   };
 }
 
-export async function saveWerffotoNumbering(user: AuthzUser, projectId: string, input: unknown) {
+export async function saveWerffotoNumbering(
+  user: AuthzUser,
+  projectId: string,
+  input: unknown,
+): Promise<{ fileName: string }> {
   denyPartner(user);
   await guardProjectWrite(user, projectId);
   const row = await prismadb.crm_Opportunities.findFirst({
@@ -194,6 +151,31 @@ export async function saveWerffotoNumbering(user: AuthzUser, projectId: string, 
   ));
   const saved: WerffotoSaveInput | null = numberingToSave(input, allowed);
   if (!saved) throw new SalesError("invalidNumber");
+  const names = new Map(row.documents.map((link) => [link.document.id, link.document.document_name]));
+  const packed: { name: string; bytes: Buffer; annotations: PhotoAnnotation[] }[] = [];
+  for (const photo of saved.photos) {
+    const bytes = await readDocumentBytesById(photo.documentId);
+    if (!bytes) throw new SalesError("missingFile");
+    if (bytes.length > PHOTO_BYTE_LIMIT) throw new SalesError("tooLarge");
+    packed.push({
+      name: names.get(photo.documentId) ?? "foto.jpg",
+      bytes,
+      annotations: photo.annotations,
+    });
+  }
+  const archive = photoProjectArchive({
+    floorCode: saved.floorCode,
+    nextNumber: saved.nextNumber,
+    photos: packed,
+  });
+  await storeProjectFile(user, projectId, {
+    bytes: archive,
+    fileName: WERFFOTO_PROJECT_FILE,
+    description: WERFFOTO_PROJECT_DESCRIPTION,
+    mime: "application/zip",
+    extension: "tc-foto",
+    auditField: "werffoto_project",
+  });
   const previousCount = parseStoredPhotos(row.werffoto_numbering?.photos)
     .reduce((sum, photo) => sum + photo.annotations.length, 0);
   const nextCount = saved.photos.reduce((sum, photo) => sum + photo.annotations.length, 0);
@@ -222,4 +204,126 @@ export async function saveWerffotoNumbering(user: AuthzUser, projectId: string, 
     ],
     userId: user.id,
   });
+  return { fileName: WERFFOTO_PROJECT_FILE };
+}
+
+export async function saveWerffotoPdf(
+  user: AuthzUser,
+  projectId: string,
+  pdfBase64: string,
+): Promise<{ fileName: string }> {
+  denyPartner(user);
+  await guardProjectWrite(user, projectId);
+  const row = await prismadb.crm_Opportunities.findFirst({
+    where: {
+      id: projectId,
+      is_dossier: true,
+      execution_project_number: { not: null },
+      ...projectReadWhere(user),
+    },
+    select: { id: true, name: true, execution_project_number: true },
+  });
+  if (!row?.execution_project_number) throw new SalesError("notFound");
+  const bytes = Buffer.from(pdfBase64, "base64");
+  if (bytes.length < 8 || bytes.length > PDF_BYTE_LIMIT || bytes.subarray(0, 5).toString("utf8") !== "%PDF-") {
+    throw new SalesError("invalidPdf");
+  }
+  const fileName = numberedPdfName(row.name ?? "", row.execution_project_number);
+  await storeProjectFile(user, projectId, {
+    bytes,
+    fileName,
+    description: WERFFOTO_PDF_DESCRIPTION,
+    mime: "application/pdf",
+    extension: "pdf",
+    auditField: "werffoto_pdf",
+  });
+  return { fileName };
+}
+
+async function storeProjectFile(
+  user: AuthzUser,
+  projectId: string,
+  file: {
+    bytes: Buffer;
+    fileName: string;
+    description: string;
+    mime: string;
+    extension: string;
+    auditField: string;
+  },
+) {
+  if (!MINIO_BUCKET) throw new SalesError("file");
+  const key = `documents/${randomUUID()}.${file.extension}`;
+  const stored = await newDocumentFile(key);
+  await minioClient.send(new PutObjectCommand({
+    Bucket: MINIO_BUCKET,
+    Key: key,
+    Body: file.bytes,
+    ContentType: file.mime,
+  }));
+  const existing = await prismadb.documents.findFirst({
+    where: {
+      deletedAt: null,
+      description: file.description,
+      opportunities: { some: { opportunity_id: projectId } },
+    },
+    select: { id: true, key: true },
+  });
+  let documentId = existing?.id;
+  if (existing) {
+    await prismadb.documents.update({
+      where: { id: existing.id },
+      data: {
+        document_name: file.fileName,
+        description: file.description,
+        ...stored,
+        size: file.bytes.length,
+        document_file_mimeType: file.mime,
+        filing_category: "FOTOS",
+        document_system_type: systemTypeForFiling("FOTOS"),
+      },
+    });
+    await writeAuditLog({
+      entityType: "opportunity",
+      entityId: projectId,
+      action: "updated",
+      changes: [{ field: file.auditField, old: existing.id, new: existing.id }],
+      userId: user.id,
+    });
+  } else {
+    const doc = await prismadb.documents.create({
+      data: {
+        v: 0,
+        document_name: file.fileName,
+        description: file.description,
+        ...stored,
+        size: file.bytes.length,
+        document_file_mimeType: file.mime,
+        document_system_type: systemTypeForFiling("FOTOS"),
+        filing_category: "FOTOS",
+        processing_status: "PENDING",
+        createdBy: user.id,
+        assigned_user: user.id,
+        opportunities: { create: { opportunity_id: projectId } },
+      },
+      select: { id: true },
+    });
+    documentId = doc.id;
+    await writeAuditLog({
+      entityType: "opportunity",
+      entityId: projectId,
+      action: "relation_added",
+      changes: [{ field: file.auditField, old: null, new: doc.id }],
+      userId: user.id,
+    });
+  }
+  if (existing?.key && existing.key !== key) {
+    await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: existing.key })).catch(() => undefined);
+  }
+  if (!documentId) return;
+  try {
+    await inngest.send({ name: "document/uploaded", data: { documentId } });
+  } catch (error) {
+    console.error("[werffoto] document enrich event failed", error);
+  }
 }

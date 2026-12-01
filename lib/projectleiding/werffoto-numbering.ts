@@ -111,6 +111,12 @@ export function clampZoom(factor: number): number {
   return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, factor));
 }
 
+/** Ctrl and the wheel: a negative delta zooms in, the same step as the zoom buttons. */
+export function wheelZoom(current: number, deltaY: number): number {
+  if (!Number.isFinite(deltaY) || deltaY === 0) return clampZoom(current);
+  return clampZoom(current * (deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP));
+}
+
 /** ProjectLeaderWindow.fit_photo, then set_zoom. */
 export function fitZoom(viewportWidth: number, viewportHeight: number, imageWidth: number, imageHeight: number): number {
   const factor = Math.min(

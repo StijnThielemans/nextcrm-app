@@ -2,16 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { saveWerffotoNumberingAction } from "@/actions/crm/projectleiding/werffotos";
+import { saveWerffotoNumberingAction, saveWerffotoPdfAction } from "@/actions/crm/projectleiding/werffotos";
+import { detectOpening } from "@/lib/projectleiding/opening-detect";
+import { buildNumberedPhotoPdf } from "@/lib/projectleiding/werffoto-pdf";
 import {
   addOpening,
   applyNumber,
-  checklistLines,
   clampZoom,
   displaySize,
   fitZoom,
   labelRadius,
   moveLabel,
+  wheelZoom,
   zoomPercent,
   ZOOM_STEP,
   type PhotoAnnotation,
@@ -19,9 +21,11 @@ import {
 } from "@/lib/projectleiding/werffoto-numbering";
 
 const INVALID_NUMBER = "Gebruik bijvoorbeeld 0.1, 0.2a, -1.3b of P0.1.";
-const MARK_ON = "Klik de 4 hoeken van de opening aan, met de klok mee. Na 4 punten wordt de opening ingekleurd.";
+const MARK_ON = "Klik eenmaal ongeveer in het midden van de raamopening. De randen rond die klik worden gezocht.";
 const MARK_OFF = "Aanduidingsmodus gestopt.";
+const DETECT_MISS = "Geen duidelijke raamrand gevonden rond deze klik. Klik de 4 hoeken aan, met de klok mee.";
 const NO_PHOTOS = "Geen foto's in Bestanden van dit project.";
+const NO_NUMBERED = "Nummer eerst minstens één raam op een foto.";
 const EMPTY_ANNOTATIONS: PhotoAnnotation[] = [];
 
 const RED = "rgb(242, 61, 54)";
@@ -30,6 +34,8 @@ const LEADER = "rgb(190, 30, 45)";
 const INK = "rgb(150, 0, 25)";
 
 type Point = { x: number; y: number };
+type Shape = "auto" | "polygon";
+type ScreenPhoto = { documentId: string; name: string; url: string; annotations: PhotoAnnotation[] };
 
 function text(value: string | null | undefined) {
   return value?.trim() ?? "";
@@ -100,21 +106,15 @@ function nearestOnPolygon(points: Point[], pos: Point): Point {
   return best;
 }
 
-function drawPhoto(
-  canvas: HTMLCanvasElement,
-  image: HTMLImageElement,
-  zoom: number,
+function drawMarks(
+  ctx: CanvasRenderingContext2D,
   annotations: PhotoAnnotation[],
+  sx: number,
+  sy: number,
   polygon: PhotoPoint[],
   hover: PhotoPoint | null,
   dragging: number | null,
 ) {
-  const { width, height, sx, sy } = scaleOf(image, zoom);
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.clearRect(0, 0, width, height);
   annotations.forEach((ann, index) => {
     const center = { x: ann.label_x * sx, y: ann.label_y * sy };
     ctx.lineWidth = index === dragging ? 2 : 1.6;
@@ -164,31 +164,87 @@ function drawPhoto(
     ctx.fillText(ann.number, center.x, center.y);
   });
   const preview = hover ? [...polygon, hover] : polygon;
-  if (preview.length > 0) {
+  if (preview.length === 0) return;
+  ctx.beginPath();
+  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = RED;
+  ctx.fillStyle = "rgba(242, 61, 54, 0.216)";
+  ctx.lineWidth = 2;
+  preview.forEach((point, index) => {
+    const x = point[0] * sx;
+    const y = point[1] * sy;
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  if (preview.length >= 3) ctx.closePath();
+  if (preview.length >= 3) ctx.fill();
+  ctx.stroke();
+  ctx.setLineDash([]);
+  polygon.forEach((point) => {
     ctx.beginPath();
-    ctx.setLineDash([6, 4]);
+    ctx.fillStyle = "#ffffff";
     ctx.strokeStyle = RED;
-    ctx.fillStyle = "rgba(242, 61, 54, 0.216)";
-    ctx.lineWidth = 2;
-    preview.forEach((point, index) => {
-      const x = point[0] * sx;
-      const y = point[1] * sy;
-      if (index === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    if (preview.length >= 3) ctx.closePath();
-    if (preview.length >= 3) ctx.fill();
+    ctx.arc(point[0] * sx, point[1] * sy, 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
-    ctx.setLineDash([]);
-    polygon.forEach((point) => {
-      ctx.beginPath();
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = RED;
-      ctx.arc(point[0] * sx, point[1] * sy, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    });
-  }
+  });
+}
+
+function drawPhoto(
+  canvas: HTMLCanvasElement,
+  image: HTMLImageElement,
+  zoom: number,
+  annotations: PhotoAnnotation[],
+  polygon: PhotoPoint[],
+  hover: PhotoPoint | null,
+  dragging: number | null,
+) {
+  const { width, height, sx, sy } = scaleOf(image, zoom);
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, width, height);
+  drawMarks(ctx, annotations, sx, sy, polygon, hover, dragging);
+}
+
+function rasterOf(image: HTMLImageElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0);
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  return { width: canvas.width, height: canvas.height, data: imageData.data };
+}
+
+async function annotatedJpeg(image: HTMLImageElement, annotations: PhotoAnnotation[]) {
+  const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas");
+  ctx.drawImage(image, 0, 0, width, height);
+  drawMarks(ctx, annotations, width / image.naturalWidth, height / image.naturalHeight, [], null, null);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!blob) throw new Error("jpeg");
+  return { jpeg: new Uint8Array(await blob.arrayBuffer()), width, height };
+}
+
+function bytesToBase64(bytes: Uint8Array) {
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index] ?? 0);
+  return btoa(binary);
+}
+
+function pdfBlob(bytes: Uint8Array) {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return new Blob([buffer], { type: "application/pdf" });
 }
 
 type WerffotoScreen = {
@@ -199,8 +255,7 @@ type WerffotoScreen = {
   customer: string | null;
   floorCode: string;
   nextNumber: string;
-  photos: { documentId: string; name: string; url: string; annotations: PhotoAnnotation[] }[];
-  expectedNumbers: string[];
+  photos: ScreenPhoto[];
 };
 
 export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) {
@@ -209,6 +264,8 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   const [floorCode, setFloorCode] = useState(workspace.floorCode || "0");
   const [nextNumberText, setNextNumberText] = useState(workspace.nextNumber || "0.1");
   const [markMode, setMarkMode] = useState(workspace.photos.length > 0);
+  const [shape, setShape] = useState<Shape>("auto");
+  const [manualFallback, setManualFallback] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [selected, setSelected] = useState<number | null>(
     workspace.photos[0]?.annotations.length ? workspace.photos[0].annotations.length - 1 : null,
@@ -216,79 +273,113 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   const [numberDraft, setNumberDraft] = useState(workspace.photos[0]?.annotations.at(-1)?.number ?? "");
   const [polygon, setPolygon] = useState<PhotoPoint[]>([]);
   const [hover, setHover] = useState<PhotoPoint | null>(null);
-  const [loaded, setLoaded] = useState<{ id: string; image: HTMLImageElement } | null>(null);
-  const [failedId, setFailedId] = useState<string | null>(null);
   const [status, setStatus] = useState(workspace.photos.length > 0 ? MARK_ON : NO_PHOTOS);
   const [notice, setNotice] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
   const [dragging, setDragging] = useState<number | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const fitted = useRef(false);
+  const images = useRef(new Map<string, HTMLImageElement>());
   const dragRef = useRef<{ index: number; lastX: number; lastY: number; moved: boolean } | null>(null);
+  const polygonRef = useRef<PhotoPoint[]>([]);
 
-  const photo = photos[photoIndex] ?? null;
-  const annotations = photo?.annotations ?? EMPTY_ANNOTATIONS;
-  const photoId = photo?.documentId ?? "";
-  const photoUrl = photo?.url ?? "";
-  const photoName = photo?.name ?? "";
-  const image = loaded?.id === photoId ? loaded.image : null;
-  const loadError = failedId === photoId ? photoName : null;
+  const manual = shape === "polygon" || manualFallback;
+  const active = photos[photoIndex] ?? null;
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !image) return;
-    drawPhoto(canvas, image, zoom, annotations, polygon, hover, dragging);
-  }, [annotations, dragging, hover, image, polygon, zoom]);
+    polygonRef.current = polygon;
+  }, [polygon]);
 
-  function choosePhoto(index: number) {
-    setPhotoIndex(index);
-    setPolygon([]);
-    setHover(null);
-    const next = photos[index];
-    const row = next && next.annotations.length > 0 ? next.annotations.length - 1 : null;
-    setSelected(row);
-    setNumberDraft(row == null || !next ? "" : next.annotations[row].number);
+  useEffect(() => {
+    const node = stackRef.current;
+    if (!node) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      setZoom((current) => wheelZoom(current, event.deltaY));
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, []);
+
+  function rememberImage(photo: ScreenPhoto, image: HTMLImageElement) {
+    images.current.set(photo.documentId, image);
+    if (fitted.current) return;
+    fitted.current = true;
+    const column = stackRef.current?.clientWidth ?? image.naturalWidth;
+    setZoom(fitZoom(column, Number.POSITIVE_INFINITY, image.naturalWidth, image.naturalHeight));
   }
 
-  function updateCurrent(nextAnnotations: PhotoAnnotation[], selectRow: number | null) {
-    setPhotos((current) => current.map((item, index) => (
-      index === photoIndex ? { ...item, annotations: nextAnnotations } : item
+  function updatePhoto(index: number, nextAnnotations: PhotoAnnotation[], selectRow: number | null) {
+    setPhotoIndex(index);
+    setPhotos((current) => current.map((item, itemIndex) => (
+      itemIndex === index ? { ...item, annotations: nextAnnotations } : item
     )));
     setSelected(selectRow);
     setNumberDraft(selectRow == null ? "" : nextAnnotations[selectRow]?.number ?? "");
     setDirty(true);
   }
 
-  function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
-    if (event.button !== 0 || !image || !photo) return;
+  function placeOpening(index: number, image: HTMLImageElement, points: PhotoPoint[]) {
+    const photo = photos[index];
+    if (!photo) return;
+    const added = addOpening({
+      number: nextNumberText,
+      floor: floorCode,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      points,
+    });
+    if (!added.ok) {
+      setNotice(INVALID_NUMBER);
+      return;
+    }
+    const nextAnnotations = [...photo.annotations, added.annotation];
+    updatePhoto(index, nextAnnotations, nextAnnotations.length - 1);
+    setNextNumberText(added.nextNumber);
+    setPolygon([]);
+    setHover(null);
+    setManualFallback(false);
+    setNotice(null);
+    setStatus(`Raam ${added.annotation.number} toegevoegd en opening ingekleurd op ${photo.name}.`);
+  }
+
+  function onPointerDown(index: number, image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) {
+    if (event.button !== 0) return;
+    setPhotoIndex(index);
+    const photo = photos[index];
+    if (!photo) return;
+    const annotations = photo.annotations;
     const pos = screenPoint(event);
     const { sx, sy } = scaleOf(image, zoom);
-    if (markMode) {
+    if (markMode && manual) {
       const point: PhotoPoint = [pos.x / sx, pos.y / sy];
-      const next = [...polygon, point];
+      const next = [...(index === photoIndex ? polygonRef.current : []), point];
       if (next.length < 4) {
+        polygonRef.current = next;
         setPolygon(next);
         return;
       }
-      setPolygon([]);
-      setHover(null);
-      const added = addOpening({
-        number: nextNumberText,
-        floor: floorCode,
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-        points: next.slice(0, 4),
-      });
-      if (!added.ok) {
-        setNotice(INVALID_NUMBER);
+      polygonRef.current = [];
+      placeOpening(index, image, next.slice(0, 4));
+      return;
+    }
+    if (markMode && !manual) {
+      const raster = rasterOf(image);
+      const found = raster ? detectOpening(raster, pos.x / sx, pos.y / sy) : null;
+      if (found) {
+        placeOpening(index, image, found);
         return;
       }
-      const nextAnnotations = [...annotations, added.annotation];
-      updateCurrent(nextAnnotations, nextAnnotations.length - 1);
-      setNextNumberText(added.nextNumber);
-      setNotice(null);
-      setStatus(`Raam ${added.annotation.number} toegevoegd en opening ingekleurd op ${photo.name}.`);
+      setManualFallback(true);
+      polygonRef.current = [];
+      setPolygon([]);
+      setHover(null);
+      setNotice(DETECT_MISS);
+      setStatus(DETECT_MISS);
       return;
     }
     const labelHit = hitLabel(annotations, pos, sx, sy);
@@ -300,20 +391,20 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
       event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
-    for (let index = annotations.length - 1; index >= 0; index -= 1) {
-      if (contains(openingRect(annotations[index], sx, sy), pos)) {
-        setSelected(index);
-        setNumberDraft(annotations[index].number);
+    for (let marker = annotations.length - 1; marker >= 0; marker -= 1) {
+      if (contains(openingRect(annotations[marker], sx, sy), pos)) {
+        setSelected(marker);
+        setNumberDraft(annotations[marker].number);
         return;
       }
     }
   }
 
-  function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
-    if (!image) return;
+  function onPointerMove(index: number, image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) {
+    if (index !== photoIndex) return;
     const pos = screenPoint(event);
     const { sx, sy } = scaleOf(image, zoom);
-    if (markMode) {
+    if (markMode && manual) {
       setHover([pos.x / sx, pos.y / sy]);
       return;
     }
@@ -324,8 +415,8 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
     drag.lastX = pos.x;
     drag.lastY = pos.y;
     drag.moved = drag.moved || Math.abs(dx) + Math.abs(dy) > 0.3;
-    setPhotos((current) => current.map((item, index) => {
-      if (index !== photoIndex) return item;
+    setPhotos((current) => current.map((item, itemIndex) => {
+      if (itemIndex !== index) return item;
       return {
         ...item,
         annotations: item.annotations.map((ann, annIndex) => (
@@ -340,8 +431,8 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
     const drag = dragRef.current;
     dragRef.current = null;
     setDragging(null);
-    if (drag?.moved && photo) {
-      const number = photo.annotations[drag.index]?.number;
+    if (drag?.moved && active) {
+      const number = active.annotations[drag.index]?.number;
       if (number) setStatus(`Nummer ${number} verplaatst.`);
     }
   }
@@ -351,11 +442,12 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
     setMarkMode(next);
     setPolygon([]);
     setHover(null);
-    setStatus(next ? MARK_ON : MARK_OFF);
+    setManualFallback(false);
+    setStatus(next ? (shape === "auto" ? MARK_ON : "Klik de 4 hoeken van de opening aan, met de klok mee. Na 4 punten wordt de opening ingekleurd.") : MARK_OFF);
   }
 
   function applySelected() {
-    if (!photo || selected == null || selected < 0 || selected >= photo.annotations.length) {
+    if (!active || selected == null || selected < 0 || selected >= active.annotations.length) {
       setNotice("Selecteer eerst een aangeduid raam op de foto.");
       return;
     }
@@ -364,28 +456,31 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
       setNotice(INVALID_NUMBER);
       return;
     }
-    const nextAnnotations = photo.annotations.map((ann, index) => (
+    const nextAnnotations = active.annotations.map((ann, index) => (
       index === selected ? { ...ann, number: applied.number } : ann
     ));
-    updateCurrent(nextAnnotations, selected);
+    updatePhoto(photoIndex, nextAnnotations, selected);
     setNotice(null);
     setStatus(`Raamnummer gewijzigd naar ${applied.number}; andere nummers zijn niet gewijzigd.`);
   }
 
-  function removeSelected() {
-    if (!photo || selected == null || selected < 0 || selected >= photo.annotations.length) return;
-    const removed = photo.annotations[selected];
-    const nextAnnotations = photo.annotations.filter((_, index) => index !== selected);
-    const nextRow = nextAnnotations.length === 0 ? null : Math.max(0, selected - 1);
-    updateCurrent(nextAnnotations, nextRow);
+  function removeMarker(index: number, marker: number) {
+    const photo = photos[index];
+    if (!photo || marker < 0 || marker >= photo.annotations.length) return;
+    const removed = photo.annotations[marker];
+    const nextAnnotations = photo.annotations.filter((_, item) => item !== marker);
+    const nextRow = index === photoIndex
+      ? (nextAnnotations.length === 0 ? null : Math.max(0, (selected ?? marker) - 1))
+      : selected;
+    updatePhoto(index, nextAnnotations, index === photoIndex ? nextRow : selected);
     setStatus(`Raam ${removed.number} verwijderd.`);
   }
 
   function undoLast() {
-    if (!photo || photo.annotations.length === 0) return;
-    const removed = photo.annotations[photo.annotations.length - 1];
-    const nextAnnotations = photo.annotations.slice(0, -1);
-    updateCurrent(nextAnnotations, nextAnnotations.length ? nextAnnotations.length - 1 : null);
+    if (!active || active.annotations.length === 0) return;
+    const removed = active.annotations[active.annotations.length - 1];
+    const nextAnnotations = active.annotations.slice(0, -1);
+    updatePhoto(photoIndex, nextAnnotations, nextAnnotations.length ? nextAnnotations.length - 1 : null);
     setStatus(`Laatste raam ${removed.number} ongedaan gemaakt.`);
   }
 
@@ -403,17 +498,55 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
     }
     setDirty(false);
     setNotice(null);
-    setStatus("Raamnummering opgeslagen. De foto's blijven de Bestanden van dit project.");
+    setStatus(`Opgeslagen bij Fotos: ${"fileName" in result ? result.fileName : ""}.`);
   }
 
-  const title = !photo
-    ? NO_PHOTOS
-    : loadError
-      ? `Kon de foto niet laden: ${photo.name}`
-      : image
-        ? `${photo.name}  ·  ${image.naturalWidth} × ${image.naturalHeight} px`
-        : photo.name;
-  const lines = checklistLines(workspace.expectedNumbers, photos);
+  async function openPreview() {
+    const numbered = photos.filter((photo) => photo.annotations.length > 0);
+    if (numbered.length === 0) {
+      setNotice(NO_NUMBERED);
+      return;
+    }
+    try {
+      const pages = [];
+      for (const photo of numbered) {
+        const image = images.current.get(photo.documentId);
+        if (!image) throw new Error(photo.name);
+        const rendered = await annotatedJpeg(image, photo.annotations);
+        pages.push({ name: photo.name, ...rendered });
+      }
+      const bytes = await buildNumberedPhotoPdf({ projectName: workspace.name ?? workspace.projectNumber, pages });
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setPreviewBytes(bytes);
+      setPreviewUrl(URL.createObjectURL(pdfBlob(bytes)));
+      setNotice(null);
+    } catch {
+      setNotice("De PDF-preview kon niet worden gemaakt.");
+    }
+  }
+
+  async function savePdf() {
+    if (!previewBytes) return;
+    setPending(true);
+    const result = await saveWerffotoPdfAction(workspace.id, bytesToBase64(previewBytes));
+    setPending(false);
+    if ("error" in result && result.error) {
+      setNotice(result.error);
+      return;
+    }
+    setNotice(null);
+    setStatus(`PDF opgeslagen bij de bestanden: ${"fileName" in result ? result.fileName : ""}.`);
+  }
+
+  function closePreview() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
+    setPreviewBytes(null);
+  }
+
+  const hint = manual
+    ? "Klik de vier hoekpunten van de raamopening aan, met de klok mee. Na het vierde punt wordt de opening ingekleurd."
+    : MARK_ON;
 
   return (
     <div className="space-y-3" data-testid="werffoto-numbering">
@@ -447,98 +580,22 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
         >
           Opslaan
         </button>
+        <button
+          type="button"
+          data-testid="werffoto-pdf"
+          disabled={pending}
+          onClick={() => void openPreview()}
+          className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm disabled:opacity-60"
+        >
+          Genummerde ramen als PDF…
+        </button>
         <span className="text-sm text-muted-foreground" data-testid="werffoto-dirty">
           {dirty ? "niet opgeslagen" : "Raamnummering"}
         </span>
       </div>
 
-      <div className="grid items-start gap-3 lg:grid-cols-[220px_minmax(0,1fr)_300px]">
-        <section className="tilo-frame flex min-h-64 flex-col p-3">
-          <h2 className="mb-2 text-sm font-medium">{"Foto's in dit project"}</h2>
-          {photos.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{NO_PHOTOS}</p>
-          ) : (
-            <ul className="tilo-rows text-sm" data-testid="werffoto-photos">
-              {photos.map((item, index) => (
-                <li key={item.documentId}>
-                  <button
-                    type="button"
-                    className={`w-full break-all py-1.5 text-left underline-offset-2 hover:underline ${index === photoIndex ? "font-medium" : ""}`}
-                    aria-current={index === photoIndex ? "true" : undefined}
-                    onClick={() => choosePhoto(index)}
-                  >
-                    {item.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="tilo-frame flex min-w-0 flex-col p-3">
-          <h2 className="text-sm font-medium" data-testid="werffoto-title">{title}</h2>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-            <span>Fotozoom</span>
-            <button type="button" className="rounded-full border border-border px-3 py-1" onClick={() => setZoom((value) => clampZoom(value / ZOOM_STEP))}>− Uitzoomen</button>
-            <span className="min-w-12 text-center tabular-nums" data-testid="werffoto-zoom">{zoomPercent(zoom)}%</span>
-            <button type="button" className="rounded-full border border-border px-3 py-1" onClick={() => setZoom((value) => clampZoom(value * ZOOM_STEP))}>+ Inzoomen</button>
-            <button
-              type="button"
-              className="rounded-full border border-border px-3 py-1"
-              onClick={() => {
-                const viewport = scrollRef.current;
-                if (!viewport || !image) return;
-                setZoom(fitZoom(viewport.clientWidth, viewport.clientHeight, image.naturalWidth, image.naturalHeight));
-              }}
-            >
-              Passend maken
-            </button>
-          </div>
-          <div ref={scrollRef} className="mt-2 h-[68vh] min-h-80 overflow-auto bg-white">
-            {photo ? (
-              <div className="relative inline-block">
-                {/* The number sits on the original pixels, so the photo is not resized by the image optimizer. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={photoUrl}
-                  alt={photoName}
-                  className={image ? "block max-w-none" : "hidden"}
-                  style={image ? { width: displaySize(image.naturalWidth, image.naturalHeight, zoom).width, height: displaySize(image.naturalWidth, image.naturalHeight, zoom).height } : undefined}
-                  onLoad={(event) => {
-                    const next = event.currentTarget;
-                    setLoaded({ id: photoId, image: next });
-                    setFailedId((current) => (current === photoId ? null : current));
-                    const viewport = scrollRef.current;
-                    if (viewport) setZoom(fitZoom(viewport.clientWidth, viewport.clientHeight, next.naturalWidth, next.naturalHeight));
-                  }}
-                  onError={() => {
-                    setFailedId(photoId);
-                    setNotice(`Kon de foto niet laden:\n${photoName}`);
-                  }}
-                />
-                {image && (
-                  <canvas
-                    ref={canvasRef}
-                    data-testid="werffoto-canvas"
-                    className={`absolute left-0 top-0 ${markMode ? "cursor-crosshair" : "cursor-default"}`}
-                    style={{
-                      width: displaySize(image.naturalWidth, image.naturalHeight, zoom).width,
-                      height: displaySize(image.naturalWidth, image.naturalHeight, zoom).height,
-                    }}
-                    onPointerDown={onPointerDown}
-                    onPointerMove={onPointerMove}
-                    onPointerUp={onPointerUp}
-                  />
-                )}
-                {!image && !loadError && <p className="p-4 text-sm text-muted-foreground">Foto laden…</p>}
-              </div>
-            ) : (
-              <p className="p-4 text-sm text-muted-foreground">{NO_PHOTOS}</p>
-            )}
-          </div>
-        </section>
-
-        <section className="tilo-frame space-y-3 p-3">
+      <div className="flex flex-col items-start gap-3 lg:flex-row">
+        <section className="tilo-frame w-full space-y-3 p-3 lg:sticky lg:top-3 lg:w-44 lg:shrink-0">
           <div>
             <h2 className="text-sm font-medium">Raamopeningen nummeren</h2>
             <label className="mt-2 block text-sm text-muted-foreground" htmlFor="werffoto-floor">Verdieping / code:</label>
@@ -565,7 +622,21 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
               className="mt-1 h-9 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))]"
             />
             <label className="mt-2 block text-sm text-muted-foreground" htmlFor="werffoto-shape">Opening afbakenen:</label>
-            <select id="werffoto-shape" disabled value="polygon" className="mt-1 h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm">
+            <select
+              id="werffoto-shape"
+              data-testid="werffoto-shape"
+              value={shape}
+              onChange={(event) => {
+                const next = event.target.value === "polygon" ? "polygon" : "auto";
+                setShape(next);
+                setManualFallback(false);
+                setPolygon([]);
+                setHover(null);
+                setStatus(next === "auto" ? MARK_ON : "Klik de 4 hoeken van de opening aan, met de klok mee.");
+              }}
+              className="mt-1 h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm"
+            >
+              <option value="auto">1 klik — randen zoeken</option>
               <option value="polygon">4 hoekpunten — nauwkeurig</option>
             </select>
             <button
@@ -575,42 +646,30 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
               onClick={toggleMark}
               className={`mt-2 inline-flex h-9 w-full items-center justify-center rounded-full px-3 text-sm ${markMode ? "bg-[hsl(var(--tilo))] text-[hsl(190_28%_14%)]" : "border border-border"}`}
             >
-              {markMode ? "Stop opening aanduiden" : "Start opening aanduiden (4 punten)"}
+              {markMode ? "Stop opening aanduiden" : "Start opening aanduiden"}
             </button>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Klik de vier hoekpunten van de raamopening aan, met de klok mee. Na het vierde punt wordt de opening ingekleurd en kun je het raamnummer bevestigen.
-            </p>
+            <p className="mt-2 text-sm text-muted-foreground">{hint}</p>
           </div>
-
           <div>
-            <h2 className="text-sm font-medium">Aangeduide ramen op deze foto</h2>
-            <ul className="tilo-rows mt-1 text-sm" data-testid="werffoto-markers">
-              {annotations.map((ann, index) => (
-                <li key={`${ann.number}-${index}`}>
-                  <button
-                    type="button"
-                    className={`w-full py-1 text-left ${index === selected ? "font-medium" : ""}`}
-                    onClick={() => {
-                      setSelected(index);
-                      setNumberDraft(ann.number);
-                    }}
-                  >
-                    {ann.number} — opening op foto
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <h2 className="text-sm font-medium">Fotozoom</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Ctrl en het muiswiel op een foto.</p>
+            <div className="mt-2 flex flex-wrap gap-1">
+              <button type="button" className="rounded-full border border-border px-2 py-1 text-sm" onClick={() => setZoom((value) => clampZoom(value / ZOOM_STEP))}>−</button>
+              <span className="min-w-12 text-center text-sm tabular-nums" data-testid="werffoto-zoom">{zoomPercent(zoom)}%</span>
+              <button type="button" className="rounded-full border border-border px-2 py-1 text-sm" onClick={() => setZoom((value) => clampZoom(value * ZOOM_STEP))}>+</button>
+              <button
+                type="button"
+                className="rounded-full border border-border px-2 py-1 text-sm"
+                onClick={() => {
+                  const image = active ? images.current.get(active.documentId) : images.current.values().next().value;
+                  const column = stackRef.current?.clientWidth ?? 800;
+                  if (image) setZoom(fitZoom(column, Number.POSITIVE_INFINITY, image.naturalWidth, image.naturalHeight));
+                }}
+              >
+                Passend
+              </button>
+            </div>
           </div>
-
-          <div>
-            <h2 className="text-sm font-medium" title="Raamnummers uit Calculatie. Een vinkje betekent dat het nummer op minstens één werffoto is aangeduid.">
-              Checklist raamnummers uit Calculatie
-            </h2>
-            <ul className="mt-1 space-y-1 text-sm" data-testid="werffoto-checklist">
-              {lines.map((line) => <li key={line}>{line}</li>)}
-            </ul>
-          </div>
-
           <div>
             <label className="block text-sm text-muted-foreground" htmlFor="werffoto-selected">Geselecteerd nummer aanpassen</label>
             <input
@@ -623,18 +682,184 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
             <button type="button" className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-full border border-border px-3 text-sm" onClick={applySelected}>
               Alleen dit raamnummer toepassen
             </button>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" className="inline-flex h-9 items-center justify-center rounded-full border border-border px-2 text-sm" onClick={undoLast}>Laatste ongedaan</button>
-              <button type="button" className="inline-flex h-9 items-center justify-center rounded-full border border-border px-2 text-sm" onClick={removeSelected}>Geselecteerde verwijderen</button>
-            </div>
+            <button type="button" className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-full border border-border px-2 text-sm" onClick={undoLast}>
+              Laatste ongedaan
+            </button>
           </div>
         </section>
+
+        <div ref={stackRef} className="flex min-w-0 flex-1 flex-col gap-3" data-testid="werffoto-photos">
+          {photos.length === 0 ? (
+            <section className="tilo-frame p-4 text-sm text-muted-foreground">{NO_PHOTOS}</section>
+          ) : photos.map((photo, index) => (
+            <SitePhoto
+              key={photo.documentId}
+              photo={photo}
+              zoom={zoom}
+              active={index === photoIndex}
+              markMode={markMode}
+              polygon={index === photoIndex ? polygon : EMPTY_POINTS}
+              hover={index === photoIndex ? hover : null}
+              selected={index === photoIndex ? selected : null}
+              dragging={index === photoIndex ? dragging : null}
+              onImage={(image) => rememberImage(photo, image)}
+              onPointerDown={(image, event) => onPointerDown(index, image, event)}
+              onPointerMove={(image, event) => onPointerMove(index, image, event)}
+              onPointerUp={onPointerUp}
+              onSelect={(marker) => {
+                setPhotoIndex(index);
+                setSelected(marker);
+                setNumberDraft(photo.annotations[marker]?.number ?? "");
+              }}
+              onRemove={(marker) => removeMarker(index, marker)}
+              onError={(message) => setNotice(message)}
+            />
+          ))}
+        </div>
       </div>
+
+      {previewUrl && (
+        <section className="tilo-frame space-y-2 p-3" data-testid="werffoto-preview">
+          <h2 className="text-sm font-medium">Voorbeeld van de genummerde foto&apos;s</h2>
+          <iframe title="Voorbeeld van de genummerde foto's" src={previewUrl} className="h-[70vh] w-full bg-white" />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="werffoto-pdf-save"
+              disabled={pending}
+              onClick={() => void savePdf()}
+              className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo))] px-4 text-sm text-[hsl(190_28%_14%)] disabled:opacity-60"
+            >
+              Opslaan in bestanden
+            </button>
+            <button type="button" className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm" onClick={closePreview}>
+              Sluiten
+            </button>
+          </div>
+        </section>
+      )}
 
       {notice && (
         <p className="whitespace-pre-wrap text-sm text-destructive" role="alert" data-testid="werffoto-notice">{notice}</p>
       )}
       <p className="text-sm text-muted-foreground" data-testid="werffoto-status">{status}</p>
     </div>
+  );
+}
+
+const EMPTY_POINTS: PhotoPoint[] = [];
+
+function SitePhoto({
+  photo,
+  zoom,
+  active,
+  markMode,
+  polygon,
+  hover,
+  selected,
+  dragging,
+  onImage,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onSelect,
+  onRemove,
+  onError,
+}: {
+  photo: ScreenPhoto;
+  zoom: number;
+  active: boolean;
+  markMode: boolean;
+  polygon: PhotoPoint[];
+  hover: PhotoPoint | null;
+  selected: number | null;
+  dragging: number | null;
+  onImage: (image: HTMLImageElement) => void;
+  onPointerDown: (image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) => void;
+  onPointerMove: (image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) => void;
+  onPointerUp: () => void;
+  onSelect: (marker: number) => void;
+  onRemove: (marker: number) => void;
+  onError: (message: string) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  const [failed, setFailed] = useState(false);
+  const annotations = photo.annotations.length ? photo.annotations : EMPTY_ANNOTATIONS;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !image) return;
+    drawPhoto(canvas, image, zoom, annotations, polygon, hover, dragging);
+  }, [annotations, dragging, hover, image, polygon, zoom]);
+
+  const size = image ? displaySize(image.naturalWidth, image.naturalHeight, zoom) : null;
+  const title = failed
+    ? `Kon de foto niet laden: ${photo.name}`
+    : image
+      ? `${photo.name}  ·  ${image.naturalWidth} × ${image.naturalHeight} px`
+      : photo.name;
+
+  return (
+    <section className={`tilo-frame min-w-0 p-3 ${active ? "ring-1 ring-[hsl(var(--tilo))]" : ""}`}>
+      <h2 className="text-sm font-medium">{title}</h2>
+      <div className="mt-2 overflow-auto bg-white">
+        <div className="relative inline-block">
+          {/* The number sits on the original pixels, so the photo is not resized by the image optimizer. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={photo.url}
+            alt={photo.name}
+            className={image ? "block max-w-none" : "hidden"}
+            style={size ? { width: size.width, height: size.height } : undefined}
+            onLoad={(event) => {
+              const next = event.currentTarget;
+              setImage(next);
+              setFailed(false);
+              onImage(next);
+            }}
+            onError={() => {
+              setFailed(true);
+              onError(`Kon de foto niet laden:\n${photo.name}`);
+            }}
+          />
+          {image && size && (
+            <canvas
+              ref={canvasRef}
+              data-testid="werffoto-canvas"
+              className={`absolute left-0 top-0 ${markMode ? "cursor-crosshair" : "cursor-default"}`}
+              style={{ width: size.width, height: size.height }}
+              onPointerDown={(event) => onPointerDown(image, event)}
+              onPointerMove={(event) => onPointerMove(image, event)}
+              onPointerUp={onPointerUp}
+            />
+          )}
+          {!image && !failed && <p className="p-4 text-sm text-muted-foreground">Foto laden…</p>}
+        </div>
+      </div>
+      <div className="mt-2">
+        <h3 className="text-sm font-medium">Aangeduide ramen op deze foto</h3>
+        <ul className="tilo-rows mt-1 text-sm" data-testid="werffoto-markers">
+          {annotations.map((ann, marker) => (
+            <li key={`${ann.number}-${marker}`} className="flex items-center gap-2">
+              <button
+                type="button"
+                className={`min-w-0 flex-1 py-1 text-left ${marker === selected ? "font-medium" : ""}`}
+                onClick={() => onSelect(marker)}
+              >
+                {ann.number} — opening op foto
+              </button>
+              <button
+                type="button"
+                className="shrink-0 rounded-full border border-border px-2 py-1 text-sm"
+                onClick={() => onRemove(marker)}
+              >
+                Verwijderen
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
