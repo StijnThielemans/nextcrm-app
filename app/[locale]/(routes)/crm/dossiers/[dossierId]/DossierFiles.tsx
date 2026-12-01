@@ -267,12 +267,15 @@ export function DossierFiles({
   locked,
   pendingAttachments = [],
   promptAttachments = false,
+  bare = false,
 }: {
   dossierId: string;
   documents: DossierFile[];
   locked: boolean;
   pendingAttachments?: PendingOfferteboxAttachment[];
   promptAttachments?: boolean;
+  /** Sit inside the project card instead of drawing a second frame. */
+  bare?: boolean;
 }) {
   const t = useTranslations("Sales");
   const router = useRouter();
@@ -327,9 +330,9 @@ export function DossierFiles({
   }
 
   return (
-    <div className="tilo-frame space-y-4 p-5 text-sm" data-testid="dossier-files">
+    <div className={bare ? "space-y-3 text-sm" : "tilo-frame space-y-4 p-5 text-sm"} data-testid="dossier-files">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-sm font-medium">
+        <h2 className={bare ? "mb-0 flex items-center gap-2 text-xs font-medium" : "flex items-center gap-2 text-sm font-medium"}>
           <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
           {t("documentsTitle")}
         </h2>

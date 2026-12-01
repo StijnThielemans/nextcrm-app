@@ -112,7 +112,7 @@ export function ProjectSpecFields({
   }
 
   return (
-    <section className="tilo-frame p-3" data-testid="project-joinery">
+    <div data-testid="project-joinery">
       <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
         <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
         {p("groupJoinery")}
@@ -255,7 +255,7 @@ export function ProjectSpecFields({
         </p>
       )}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -292,10 +292,11 @@ export function CheckInField({ projectId, value }: { projectId: string; value: s
   }
 
   return (
-    <div className="min-w-[14rem] max-w-sm" data-field="check-in" data-empty={text.trim() ? "false" : "true"}>
+    <div className="grid grid-cols-1 gap-0.5 border-t border-[hsl(215_14%_90%)] py-2 md:grid-cols-[11rem_minmax(0,1fr)] md:items-baseline md:gap-4" data-field="check-in" data-empty={text.trim() ? "false" : "true"}>
       <label className={fieldLabel} htmlFor="project-check-in">
         {p("checkIn")}
       </label>
+      <div className="min-w-0">
       <input
         id="project-check-in"
         data-testid="project-check-in"
@@ -316,13 +317,14 @@ export function CheckInField({ projectId, value }: { projectId: string; value: s
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
         }}
-        className={`${control} mt-1`}
+        className={control}
       />
       {error && (
         <p className="mt-1 text-[12px] text-destructive" role="alert">
           {error}
         </p>
       )}
+      </div>
     </div>
   );
 }

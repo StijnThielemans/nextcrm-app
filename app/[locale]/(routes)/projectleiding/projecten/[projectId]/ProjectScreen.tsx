@@ -81,10 +81,10 @@ function streetLink(address: ProjectScreenAddress | { street: string | null; pos
 function Remark({ title, field, value }: { title: string; field: string; value?: string | null }) {
   const shown = text(value);
   return (
-    <section className="tilo-frame flex min-h-32 flex-col p-3" data-field={field} data-empty={shown ? "false" : "true"}>
+    <div data-field={field} data-empty={shown ? "false" : "true"}>
       <BlockTitle>{title}</BlockTitle>
-      <p className="whitespace-pre-wrap text-base leading-snug md:text-[13px]">{shown}</p>
-    </section>
+      <p className="whitespace-pre-wrap text-base leading-snug md:text-[13px]">{shown || "—"}</p>
+    </div>
   );
 }
 
@@ -106,10 +106,10 @@ function FollowUps({ events, nextStep, t }: { events: ProjectFollowUpLine[]; nex
   return (
     <section className="tilo-frame p-3" data-testid="project-follow-up" data-empty={empty ? "true" : "false"}>
       <BlockTitle>{t("followUp")}</BlockTitle>
-      <p className="text-base md:text-[13px]" data-field="next-step" data-empty={text(nextStep) ? "false" : "true"}>
-        <span className="text-sm text-muted-foreground md:text-[11px]">{t("nextAction")}</span>
-        <span className="mt-0.5 block">{text(nextStep) || "—"}</span>
-      </p>
+      <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2" data-field="next-step" data-empty={text(nextStep) ? "false" : "true"}>
+        <div className="text-sm text-muted-foreground md:text-[11px]">{t("nextAction")}</div>
+        <div className="min-w-0 text-base leading-snug md:text-[13px]">{text(nextStep) || "—"}</div>
+      </div>
       {events.length === 0 ? (
         <p className="mt-2 text-base text-muted-foreground md:text-[13px]">{t("noFollowUp")}</p>
       ) : (
@@ -158,9 +158,7 @@ function ProjectIdentity({ project, group, customerName, t, p }: { project: Proj
       <ReadRow label={t("seller")} field="seller" value={project.seller} testId="project-seller" />
       <ReadRow label={p("type")} field="type" value={group} />
       <ReadRow label={t("priceRequestDate")} field="price-request-date" value={project.priceRequestDate} />
-      <div className="border-t border-[hsl(215_14%_90%)] py-2.5">
-        <CheckInField projectId={project.id} value={project.checkIn} />
-      </div>
+      <CheckInField projectId={project.id} value={project.checkIn} />
     </div>
   );
 }
@@ -171,19 +169,19 @@ function ProjectSections({
   sections: { id: string; label: string; content: ReactNode }[];
 }) {
   return (
-    <div className="space-y-8" data-testid="project-sections">
+    <div className="space-y-3" data-testid="project-sections">
       {sections.map((section) => (
         <section
           key={section.id}
-          className="space-y-3"
+          className="space-y-2"
           data-testid={`project-section-${section.id}`}
           aria-labelledby={`project-heading-${section.id}`}
         >
           <h2
             id={`project-heading-${section.id}`}
-            className="flex items-center gap-2 border-b border-[hsl(215_16%_76%)] pb-1.5 text-base font-semibold text-[hsl(190_32%_22%)] md:text-[13px]"
+            className="flex items-center gap-2 text-xs font-medium"
           >
-            <span aria-hidden className="h-4 w-[3px] rounded-full bg-[hsl(var(--tilo))]" />
+            <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
             {section.label}
           </h2>
           <div data-testid={`project-panel-${section.id}`}>{section.content}</div>
@@ -315,38 +313,36 @@ export async function ProjectScreen({
             id: "algemeen",
             label: p("tabs.algemeen"),
             content: (
-              <div className="space-y-3">
-                <ProjectDossierFields
-                  project={project}
-                  product={(
-                    <ProjectSpecFields
+              <ProjectDossierFields
+                project={project}
+                extra={<Remark title={p("remarkProject")} field="remark-project" value={project.projectNotes} />}
+                product={(
+                  <ProjectSpecFields
+                    projectId={project.id}
+                    series={project.series}
+                    glass={project.glassType}
+                    glassNote={project.glassNote}
+                    glassDelivery={project.glassDelivery}
+                    measurementDate={project.measurementDate}
+                    frameColor={project.frameColor}
+                  />
+                )}
+                planning={(
+                  <>
+                    <PlanningWorkDays
                       projectId={project.id}
-                      series={project.series}
-                      glass={project.glassType}
-                      glassNote={project.glassNote}
-                      glassDelivery={project.glassDelivery}
-                      measurementDate={project.measurementDate}
-                      frameColor={project.frameColor}
+                      chassis={project.chassisWorkDays}
+                      glass={project.glassWorkDays}
                     />
-                  )}
-                  planning={(
-                    <>
-                      <PlanningWorkDays
-                        projectId={project.id}
-                        chassis={project.chassisWorkDays}
-                        glass={project.glassWorkDays}
-                      />
-                      <div data-testid="planning-dates" className="contents">
-                        <GridValue label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
-                        <GridValue label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
-                        <GridValue label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
-                        <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
-                      </div>
-                    </>
-                  )}
-                />
-                <Remark title={p("remarkProject")} field="remark-project" value={project.projectNotes} />
-              </div>
+                    <div data-testid="planning-dates" className="contents">
+                      <GridValue label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
+                      <GridValue label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
+                      <GridValue label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
+                      <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
+                    </div>
+                  </>
+                )}
+              />
             ),
           },
           {
@@ -355,18 +351,10 @@ export async function ProjectScreen({
             content: (
               <section className="tilo-frame p-3" data-testid="other-parties">
                 <BlockTitle>{p("otherParties")}</BlockTitle>
-                <dl className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
-                  <div className="border-b border-[hsl(215_14%_90%)] py-2.5" data-field="contractor" data-empty="true">
-                    <dt className="text-sm text-muted-foreground md:text-[11px]">{p("contractor")}</dt>
-                    <dd className="mt-1 text-base text-muted-foreground md:text-[13px]">—</dd>
-                  </div>
-                  {architect ? (
-                    <div className="border-b border-[hsl(215_14%_90%)] py-2.5" data-field="architect" data-empty="false">
-                      <dt className="text-sm text-muted-foreground md:text-[11px]">{t("architect")}</dt>
-                      <dd className="mt-1 text-base md:text-[13px]">{architect}</dd>
-                    </div>
-                  ) : null}
-                </dl>
+                <div className="space-y-1">
+                  <GridValue label={p("contractor")} field="contractor" />
+                  {architect ? <GridValue label={t("architect")} field="architect" value={architect} /> : null}
+                </div>
               </section>
             ),
           },
@@ -374,13 +362,14 @@ export async function ProjectScreen({
             id: "bestanden",
             label: p("tabs.files"),
             content: (
-              <div data-testid="project-files">
+              <section className="tilo-frame p-3" data-testid="project-files">
                 <DossierFiles
+                  bare
                   dossierId={project.id}
                   documents={project.documents}
                   locked={project.status === "VERLOREN"}
                 />
-              </div>
+              </section>
             ),
           },
           {
@@ -402,14 +391,17 @@ export async function ProjectScreen({
             id: "taken",
             label: p("tabs.tasks"),
             content: (
-              <FollowUpTasks
-                dossierId={project.id}
-                tasks={tasks}
-                assignees={assignees}
-                quotes={project.quotes.map((quote) => ({ id: quote.id, name: quote.name }))}
-                currentUserId={currentUserId}
-                canWrite={project.status !== "VERLOREN"}
-              />
+              <section className="tilo-frame p-3" data-testid="project-tasks">
+                <FollowUpTasks
+                  bare
+                  dossierId={project.id}
+                  tasks={tasks}
+                  assignees={assignees}
+                  quotes={project.quotes.map((quote) => ({ id: quote.id, name: quote.name }))}
+                  currentUserId={currentUserId}
+                  canWrite={project.status !== "VERLOREN"}
+                />
+              </section>
             ),
           },
           {
@@ -421,32 +413,27 @@ export async function ProjectScreen({
                 {project.quotes.length === 0 ? (
                   <p className="text-base text-muted-foreground md:text-[13px]">{t("noQuotes")}</p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="tilo-grid w-full min-w-[28rem] text-base md:min-w-0 md:text-[13px]">
-                      <thead>
-                        <tr className="text-left text-sm font-medium text-muted-foreground md:text-[11px]">
-                          <th className="py-1.5 font-medium">{t("quote")}</th>
-                          <th className="py-1.5 font-medium">{t("date")}</th>
-                          <th className="py-1.5 font-medium">{t("grossTotal")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {project.quotes.map((quote) => (
-                          <tr key={quote.id} data-quote-name={quote.name}>
-                            <td className="py-1.5 pr-3">
-                              <OpenStoredFile kind="document" id={quote.pdfId} name={quote.name} mimeType="application/pdf" className="underline break-all">
-                                {quote.name}
-                              </OpenStoredFile>
-                              {quote.won && <span className="ml-2 text-sm font-medium md:text-[11px]">{t("won")}</span>}
-                            </td>
-                            <td className="whitespace-nowrap py-1.5 pr-3">{text(quote.date) || "—"}</td>
-                            <td className="whitespace-nowrap py-1.5 tabular-nums" data-quote-gross={quote.id} data-total-bruto={quote.gross ?? ""}>
-                              {quote.gross == null ? t("noPrice") : euro(quote.gross)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="space-y-3">
+                    {project.quotes.map((quote) => (
+                      <div key={quote.id} className="space-y-1" data-quote-name={quote.name}>
+                        <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2">
+                          <div className="text-sm text-muted-foreground md:text-[11px]">{t("quote")}</div>
+                          <div className="min-w-0 text-base leading-snug md:text-[13px]">
+                            <OpenStoredFile kind="document" id={quote.pdfId} name={quote.name} mimeType="application/pdf" className="underline break-all">
+                              {quote.name}
+                            </OpenStoredFile>
+                            {quote.won && <span className="ml-2 text-sm font-medium md:text-[11px]">{t("won")}</span>}
+                          </div>
+                        </div>
+                        <GridValue label={t("date")} field={`quote-date-${quote.id}`} value={quote.date} />
+                        <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2">
+                          <div className="text-sm text-muted-foreground md:text-[11px]">{t("grossTotal")}</div>
+                          <div className="min-w-0 text-base leading-snug tabular-nums md:text-[13px]" data-quote-gross={quote.id} data-total-bruto={quote.gross ?? ""}>
+                            {quote.gross == null ? t("noPrice") : euro(quote.gross)}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </section>
