@@ -1,18 +1,17 @@
 import {
+  BUILTIN_BROODJES_NAMES,
   BROODJES_MEMORY_WEEKS,
   addCalendarDays,
   broodjesNameKey,
   formatFriday,
   fridayKey,
   isValidBroodjesName,
-  namePersonKey,
   normalizeBroodjesName,
-  normalizeSandwich,
   pickWeighted,
   rosterOrder,
-  userPersonKey,
   weightsFor,
   wheelLandingRotation,
+  wheelSegmentAngle,
 } from "@/lib/broodjes/fairness";
 
 describe("fridayKey (kalenderweek in Europe/Brussels)", () => {
@@ -32,47 +31,50 @@ describe("fridayKey (kalenderweek in Europe/Brussels)", () => {
 
 describe("gewichten over de vrijdagen", () => {
   const current = "2026-12-04";
-  const jelle = userPersonKey("00000000-0000-4000-8000-000000000001");
-  const robbe = userPersonKey("00000000-0000-4000-8000-000000000002");
-  const lotte = namePersonKey("Lotte");
 
   it("geeft iedereen even veel kans als er nog geen vrijdag is", () => {
-    expect(weightsFor([jelle, lotte], [], current)).toEqual([BROODJES_MEMORY_WEEKS ** 2, BROODJES_MEMORY_WEEKS ** 2]);
+    expect(weightsFor(["Jelle", "Lotte"], [], current)).toEqual([
+      BROODJES_MEMORY_WEEKS ** 2,
+      BROODJES_MEMORY_WEEKS ** 2,
+    ]);
   });
 
   it("geeft wie vorige vrijdag ging een kleiner gewicht dan wie nooit ging", () => {
-    const [recent, never] = weightsFor([robbe, jelle], [{ friday: addCalendarDays(current, -7), personKey: robbe }], current);
-    expect(recent).toBe(1);
-    expect(never).toBeGreaterThan(recent);
-  });
-
-  it("telt een zelf toegevoegde naam mee op dezelfde sleutel", () => {
     const [recent, never] = weightsFor(
-      [namePersonKey("lotte"), jelle],
-      [{ friday: addCalendarDays(current, -7), personKey: lotte }],
+      ["Robbe", "Jelle"],
+      [{ friday: addCalendarDays(current, -7), name: "Robbe" }],
       current,
     );
     expect(recent).toBe(1);
     expect(never).toBeGreaterThan(recent);
+  });
+
+  it("telt een zelf toegevoegde naam mee, ongeacht hoofdletters", () => {
+    const [lotte, jelle] = weightsFor(
+      ["Lotte", "Jelle"],
+      [{ friday: addCalendarDays(current, -7), name: "lotte" }],
+      current,
+    );
+    expect(lotte).toBe(1);
+    expect(jelle).toBeGreaterThan(lotte);
   });
 
   it("negeert de keuze van deze vrijdag, zodat opnieuw draaien die vervangt", () => {
-    const stijn = userPersonKey("00000000-0000-4000-8000-000000000003");
-    const [weight] = weightsFor(
-      [stijn],
-      [
-        { friday: current, personKey: stijn },
-        { friday: addCalendarDays(current, -14), personKey: stijn },
-      ],
-      current,
-    );
-    expect(weight).toBe(4);
+    const history = [
+      { friday: current, name: "Stijn" },
+      { friday: addCalendarDays(current, -14), name: "Stijn" },
+    ];
+    const [stijn] = weightsFor(["Stijn"], history, current);
+    expect(stijn).toBe(4);
   });
 
   it("laat wie al langer dan het geheugen niet ging even zwaar wegen als wie nooit ging", () => {
     const ancient = addCalendarDays(current, -(BROODJES_MEMORY_WEEKS + 3) * 7);
-    const aaron = userPersonKey("00000000-0000-4000-8000-000000000004");
-    const [oldHand, newcomer] = weightsFor([aaron, lotte], [{ friday: ancient, personKey: aaron }], current);
+    const [oldHand, newcomer] = weightsFor(
+      ["Aaron", "Lotte"],
+      [{ friday: ancient, name: "Aaron" }],
+      current,
+    );
     expect(oldHand).toBe(BROODJES_MEMORY_WEEKS ** 2);
     expect(newcomer).toBe(oldHand);
   });
@@ -86,17 +88,26 @@ describe("trekking en rad", () => {
     expect(pickWeighted(["A"], [4], () => 0.9)).toBe("A");
   });
 
-  it("houdt de volgorde van het rad en laat onbekende sleutels vallen", () => {
-    const jelle = userPersonKey("00000000-0000-4000-8000-000000000001");
-    const aaron = userPersonKey("00000000-0000-4000-8000-000000000002");
-    const lotte = namePersonKey("Lotte");
-    expect(rosterOrder([jelle, aaron, lotte], [lotte, aaron, "user:nope"])).toEqual([aaron, lotte]);
+  it("houdt de volgorde van het rad en laat onbekende namen vallen", () => {
+    expect(rosterOrder([...BUILTIN_BROODJES_NAMES, "Lotte"], ["lotte", "Aaron", "Niemand", "jelle"])).toEqual([
+      "Jelle",
+      "Aaron",
+      "Lotte",
+    ]);
   });
 
   it("laat het gekozen segment onder de wijzer vallen", () => {
     const next = wheelLandingRotation(10, 4, 0);
     expect(next - 10).toBeGreaterThanOrEqual(5 * 360);
     expect(((next % 360) + 360) % 360).toBeCloseTo(315);
+    expect(wheelSegmentAngle(4, 0)).toBeCloseTo(45);
+  });
+
+  it("houdt één naam onder de wijzer", () => {
+    expect(wheelSegmentAngle(1, 0)).toBe(0);
+    const next = wheelLandingRotation(20, 1, 0);
+    expect(next - 20).toBeGreaterThanOrEqual(5 * 360);
+    expect(((next % 360) + 360) % 360).toBeCloseTo(0);
   });
 });
 
@@ -110,8 +121,6 @@ describe("gewone namen", () => {
     expect(isValidBroodjesName("Robbe 2")).toBe(false);
     expect(isValidBroodjesName("Lotte@werk")).toBe(false);
     expect(broodjesNameKey("Lotte")).toBe(broodjesNameKey("lotte"));
-    expect(namePersonKey("Lotte")).toBe(namePersonKey("lotte"));
-    expect(normalizeSandwich("  pistolet   kaas  ")).toBe("pistolet kaas");
   });
 
   it("schrijft een vrijdag in het Nederlands", () => {
