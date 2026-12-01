@@ -9,6 +9,7 @@ import {
   installationCrewPlan,
   knownSeries,
   parseCheckIn,
+  parseProjectNotes,
   parseFinishes,
   parseGlassType,
   parseInstallationCrew,
@@ -77,6 +78,12 @@ describe("project overview choices", () => {
     expect(parseCheckIn("   ")).toBeNull();
     expect(() => parseCheckIn("x".repeat(201))).toThrow(SalesError);
     expect(() => parseCheckIn(12)).toThrow(SalesError);
+  });
+
+  it("keeps project instructions as text", () => {
+    expect(parseProjectNotes("  deur links  ")).toBe("deur links");
+    expect(parseProjectNotes("")).toBeNull();
+    expect(() => parseProjectNotes("x".repeat(4001))).toThrow(SalesError);
   });
 
   it("keeps finishes, handles and the security-cylinder box inside their choices", () => {

@@ -57,6 +57,7 @@ export type InstallationCrewId = (typeof INSTALLATION_CREW)[number]["id"];
 
 export const CHECK_IN_MAX = 200;
 export const NOTE_MAX = 200;
+export const PROJECT_NOTE_MAX = 4000;
 export const TECH_MAX = 500;
 
 const SERIES_IDS = new Set<string>(WINDOW_SERIES.map((row) => row.id));
@@ -104,6 +105,10 @@ export function parseMeasurementDate(value: unknown): string | null {
 
 export function parseCheckIn(value: unknown): string | null {
   return parseNote(value, CHECK_IN_MAX, "checkInInvalid");
+}
+
+export function parseProjectNotes(value: unknown): string | null {
+  return parseNote(value, PROJECT_NOTE_MAX);
 }
 
 export function parseNote(value: unknown, max = NOTE_MAX, code = "dossierNoteInvalid"): string | null {

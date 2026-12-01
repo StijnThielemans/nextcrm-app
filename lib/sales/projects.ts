@@ -20,6 +20,7 @@ import {
   knownSeries,
   parseCheckIn,
   parseChoice,
+  parseProjectNotes,
   parseFinishes,
   parseFlag,
   parseGlassType,
@@ -845,6 +846,7 @@ export async function setProjectOverview(
     techEpb?: unknown;
     techAcoustics?: unknown;
     techSpec?: unknown;
+    projectNotes?: unknown;
   },
 ) {
   denyPartner(user);
@@ -882,11 +884,12 @@ export async function setProjectOverview(
   const techEpb = has("techEpb") ? parseNote(input.techEpb, TECH_MAX) : undefined;
   const techAcoustics = has("techAcoustics") ? parseNote(input.techAcoustics, TECH_MAX) : undefined;
   const techSpec = has("techSpec") ? parseNote(input.techSpec, TECH_MAX) : undefined;
+  const projectNotes = has("projectNotes") ? parseProjectNotes(input.projectNotes) : undefined;
   const present = [
     series, glass, glassNote, glassDelivery, measurementDate, checkIn, truck, parkingBan, aerialPlatform, spider,
     movingLift, finishes, trafficSigns, hasScreens, hasShutters, frameColor, screenFabric, screenMotor, screenBrand, shutterSlat, shutterMotor,
     shutterBrand, handle, handleNote, pull, pullNote, cylinder, cylinderKeyedAlike, slidingHandle, slidingHandleButton,
-    techEpb, techAcoustics, techSpec,
+    techEpb, techAcoustics, techSpec, projectNotes,
   ];
   if (present.every((value) => value === undefined)) return;
   if (!projectLeaderNameForUser(user)) await guardProjectWrite(user, projectId);
@@ -932,6 +935,7 @@ export async function setProjectOverview(
       tech_epb: true,
       tech_acoustics: true,
       tech_spec: true,
+      internal_notes: true,
     },
   });
   if (!row) throw new SalesError("notFound");
@@ -1065,6 +1069,8 @@ export async function setProjectOverview(
   if (acoustics !== undefined) data.tech_acoustics = acoustics;
   const spec = text("tech_spec", row.tech_spec, techSpec);
   if (spec !== undefined) data.tech_spec = spec;
+  const instructions = text("internal_notes", row.internal_notes, projectNotes);
+  if (instructions !== undefined) data.internal_notes = instructions;
   if (changes.length > 0) {
     data.updatedBy = user.id;
     await prismadb.crm_Opportunities.update({ where: { id: projectId }, data });
