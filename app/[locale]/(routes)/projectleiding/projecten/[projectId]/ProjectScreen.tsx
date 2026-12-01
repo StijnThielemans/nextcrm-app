@@ -22,16 +22,6 @@ function planDate(value: string | null) {
   return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
 }
 
-function TextCell({ label, field, value, testId }: { label: string; field: string; value?: string | null; testId?: string }) {
-  const shown = text(value);
-  return (
-    <div className="min-w-0 px-3 py-2" data-field={field} data-empty={shown ? "false" : "true"} data-testid={testId}>
-      <div className="text-sm leading-snug text-muted-foreground md:text-[11px] md:leading-tight">{label}</div>
-      <div className="mt-0.5 min-h-6 text-base leading-snug md:min-h-5 md:text-[13px]">{shown || "—"}</div>
-    </div>
-  );
-}
-
 function BlockTitle({ children }: { children: ReactNode }) {
   return (
     <h2 className="mb-2 flex items-center gap-2 text-xs font-medium">
@@ -315,38 +305,36 @@ export async function ProjectScreen({
             label: p("tabs.algemeen"),
             content: (
               <div className="space-y-3">
-                <ProjectSpecFields
-                  projectId={project.id}
-                  series={project.series}
-                  glass={project.glassType}
-                  glassNote={project.glassNote}
-                  glassDelivery={project.glassDelivery}
-                  measurementDate={project.measurementDate}
-                  frameColor={project.frameColor}
+                <ProjectDossierFields
+                  project={project}
+                  product={(
+                    <ProjectSpecFields
+                      projectId={project.id}
+                      series={project.series}
+                      glass={project.glassType}
+                      glassNote={project.glassNote}
+                      glassDelivery={project.glassDelivery}
+                      measurementDate={project.measurementDate}
+                      frameColor={project.frameColor}
+                    />
+                  )}
+                  planning={(
+                    <>
+                      <PlanningWorkDays
+                        projectId={project.id}
+                        chassis={project.chassisWorkDays}
+                        glass={project.glassWorkDays}
+                      />
+                      <div data-testid="planning-dates">
+                        <ReadRow label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
+                        <ReadRow label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
+                        <ReadRow label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
+                        <ReadRow label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
+                      </div>
+                    </>
+                  )}
                 />
-                <ProjectDossierFields project={project} />
                 <Remark title={p("remarkProject")} field="remark-project" value={project.projectNotes} />
-              </div>
-            ),
-          },
-          {
-            id: "planning",
-            label: p("tabs.planning"),
-            content: (
-              <div className="space-y-3">
-                <PlanningWorkDays
-                  projectId={project.id}
-                  chassis={project.chassisWorkDays}
-                  glass={project.glassWorkDays}
-                />
-                <section className="tilo-frame" data-testid="planning-dates">
-                  <dl className="tilo-cells grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-                    <TextCell label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
-                    <TextCell label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
-                    <TextCell label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
-                    <TextCell label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
-                  </dl>
-                </section>
               </div>
             ),
           },

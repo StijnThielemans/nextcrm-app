@@ -112,7 +112,7 @@ export function ProjectSpecFields({
   }
 
   return (
-    <section className="tilo-frame px-3 py-1" data-testid="project-joinery">
+    <div data-testid="project-joinery">
       <h3 className="pb-1 pt-2 text-sm font-medium md:text-[13px]">{p("groupJoinery")}</h3>
       <div className={row} data-field="measurement-date" data-empty={date ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-measurement-date">
@@ -250,7 +250,7 @@ export function ProjectSpecFields({
           {error}
         </p>
       )}
-    </section>
+    </div>
   );
 }
 
