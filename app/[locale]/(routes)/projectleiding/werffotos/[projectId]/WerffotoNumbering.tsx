@@ -21,9 +21,9 @@ import {
 } from "@/lib/projectleiding/werffoto-numbering";
 
 const INVALID_NUMBER = "Gebruik bijvoorbeeld 0.1, 0.2a, -1.3b of P0.1.";
-const MARK_ON = "Klik eenmaal ongeveer in het midden van de raamopening. De randen rond die klik worden gezocht.";
+const MARK_ON = "Klik in het midden van het raam. De vier hoeken worden zelf gezocht.";
 const MARK_OFF = "Aanduidingsmodus gestopt.";
-const DETECT_MISS = "Geen duidelijke raamrand gevonden rond deze klik. Klik de 4 hoeken aan, met de klok mee.";
+const DETECT_MISS = "De hoeken zijn niet gevonden. Klik nu zelf de vier hoeken aan, met de klok mee.";
 const NO_PHOTOS = "Geen foto's in Bestanden van dit project.";
 const NO_NUMBERED = "Nummer eerst minstens één raam op een foto.";
 const EMPTY_ANNOTATIONS: PhotoAnnotation[] = [];
@@ -443,7 +443,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
     setPolygon([]);
     setHover(null);
     setManualFallback(false);
-    setStatus(next ? (shape === "auto" ? MARK_ON : "Klik de 4 hoeken van de opening aan, met de klok mee. Na 4 punten wordt de opening ingekleurd.") : MARK_OFF);
+    setStatus(next ? (shape === "auto" ? MARK_ON : "Klik zelf de vier hoeken aan, met de klok mee.") : MARK_OFF);
   }
 
   function applySelected() {
@@ -545,8 +545,14 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   }
 
   const hint = manual
-    ? "Klik de vier hoekpunten van de raamopening aan, met de klok mee. Na het vierde punt wordt de opening ingekleurd."
+    ? "Klik zelf de vier hoeken van het raam aan, met de klok mee. Na de vierde klik staat het nummer erop."
     : MARK_ON;
+  const placed = photos.flatMap((photo, photoRow) => photo.annotations.map((ann, marker) => ({
+    photoRow,
+    marker,
+    number: ann.number,
+    photoName: photo.name,
+  })));
 
   return (
     <div className="space-y-3" data-testid="werffoto-numbering">
@@ -578,7 +584,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
           onClick={() => void save()}
           className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo))] px-4 text-sm text-[hsl(190_28%_14%)] disabled:opacity-60"
         >
-          Opslaan
+          Opslaan bij Fotos
         </button>
         <button
           type="button"
@@ -587,18 +593,34 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
           onClick={() => void openPreview()}
           className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm disabled:opacity-60"
         >
-          Genummerde ramen als PDF…
+          Eerst de PDF bekijken
         </button>
         <span className="text-sm text-muted-foreground" data-testid="werffoto-dirty">
-          {dirty ? "niet opgeslagen" : "Raamnummering"}
+          {dirty ? "Nog niet opgeslagen" : "Opgeslagen"}
         </span>
+        <p className="w-full text-sm text-muted-foreground">
+          Opslaan zet het fotobestand bij Fotos. De PDF zie je eerst. Daarna kan je die bij de bestanden zetten.
+        </p>
       </div>
 
       <div className="flex flex-col items-start gap-3 lg:flex-row">
-        <section className="tilo-frame w-full space-y-3 p-3 lg:sticky lg:top-3 lg:w-44 lg:shrink-0">
+        <section className="tilo-frame flex w-full flex-col gap-4 p-3 lg:sticky lg:top-3 lg:min-h-[calc(100vh-1.5rem)] lg:w-72 lg:shrink-0">
           <div>
-            <h2 className="text-sm font-medium">Raamopeningen nummeren</h2>
-            <label className="mt-2 block text-sm text-muted-foreground" htmlFor="werffoto-floor">Verdieping / code:</label>
+            <h2 className="text-sm font-medium">1. Volgend nummer</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Dit nummer komt op het volgende raam.</p>
+            <label className="mt-2 block text-sm" htmlFor="werffoto-next">Nummer</label>
+            <input
+              id="werffoto-next"
+              data-testid="werffoto-next"
+              value={nextNumberText}
+              placeholder="0.1"
+              onChange={(event) => {
+                setNextNumberText(event.target.value);
+                setDirty(true);
+              }}
+              className="mt-1 h-9 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))]"
+            />
+            <label className="mt-2 block text-sm" htmlFor="werffoto-floor">Verdieping</label>
             <input
               id="werffoto-floor"
               data-testid="werffoto-floor"
@@ -609,19 +631,11 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
               }}
               className="mt-1 h-9 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))]"
             />
-            <label className="mt-2 block text-sm text-muted-foreground" htmlFor="werffoto-next">Volgend raamnummer:</label>
-            <input
-              id="werffoto-next"
-              data-testid="werffoto-next"
-              value={nextNumberText}
-              placeholder="Bijv. P0.1, 0.2a of -1.3"
-              onChange={(event) => {
-                setNextNumberText(event.target.value);
-                setDirty(true);
-              }}
-              className="mt-1 h-9 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))]"
-            />
-            <label className="mt-2 block text-sm text-muted-foreground" htmlFor="werffoto-shape">Opening afbakenen:</label>
+            <p className="mt-1 text-sm text-muted-foreground">Verdieping 0 geeft 0.1 en daarna 0.2. Een letter erachter telt op: a wordt b.</p>
+          </div>
+          <div>
+            <h2 className="text-sm font-medium">2. Raam aanduiden</h2>
+            <label className="mt-1 block text-sm" htmlFor="werffoto-shape">Manier</label>
             <select
               id="werffoto-shape"
               data-testid="werffoto-shape"
@@ -632,12 +646,12 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
                 setManualFallback(false);
                 setPolygon([]);
                 setHover(null);
-                setStatus(next === "auto" ? MARK_ON : "Klik de 4 hoeken van de opening aan, met de klok mee.");
+                setStatus(next === "auto" ? MARK_ON : "Klik zelf de vier hoeken aan, met de klok mee.");
               }}
               className="mt-1 h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm"
             >
-              <option value="auto">1 klik — randen zoeken</option>
-              <option value="polygon">4 hoekpunten — nauwkeurig</option>
+              <option value="auto">Eén klik, hoeken worden gezocht</option>
+              <option value="polygon">Zelf de vier hoeken aanklikken</option>
             </select>
             <button
               type="button"
@@ -646,45 +660,82 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
               onClick={toggleMark}
               className={`mt-2 inline-flex h-9 w-full items-center justify-center rounded-full px-3 text-sm ${markMode ? "bg-[hsl(var(--tilo))] text-[hsl(190_28%_14%)]" : "border border-border"}`}
             >
-              {markMode ? "Stop opening aanduiden" : "Start opening aanduiden"}
+              {markMode ? "Stop met aanduiden" : "Begin met aanduiden"}
             </button>
             <p className="mt-2 text-sm text-muted-foreground">{hint}</p>
           </div>
           <div>
-            <h2 className="text-sm font-medium">Fotozoom</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Ctrl en het muiswiel op een foto.</p>
-            <div className="mt-2 flex flex-wrap gap-1">
-              <button type="button" className="rounded-full border border-border px-2 py-1 text-sm" onClick={() => setZoom((value) => clampZoom(value / ZOOM_STEP))}>−</button>
+            <h2 className="text-sm font-medium">3. Foto groter of kleiner</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Houd Ctrl in en draai het muiswiel op de foto.</p>
+            <div className="mt-2 flex flex-wrap items-center gap-1">
+              <button type="button" className="rounded-full border border-border px-3 py-1 text-sm" onClick={() => setZoom((value) => clampZoom(value / ZOOM_STEP))}>Kleiner</button>
               <span className="min-w-12 text-center text-sm tabular-nums" data-testid="werffoto-zoom">{zoomPercent(zoom)}%</span>
-              <button type="button" className="rounded-full border border-border px-2 py-1 text-sm" onClick={() => setZoom((value) => clampZoom(value * ZOOM_STEP))}>+</button>
+              <button type="button" className="rounded-full border border-border px-3 py-1 text-sm" onClick={() => setZoom((value) => clampZoom(value * ZOOM_STEP))}>Groter</button>
               <button
                 type="button"
-                className="rounded-full border border-border px-2 py-1 text-sm"
+                className="rounded-full border border-border px-3 py-1 text-sm"
                 onClick={() => {
                   const image = active ? images.current.get(active.documentId) : images.current.values().next().value;
                   const column = stackRef.current?.clientWidth ?? 800;
                   if (image) setZoom(fitZoom(column, Number.POSITIVE_INFINITY, image.naturalWidth, image.naturalHeight));
                 }}
               >
-                Passend
+                Hele foto
               </button>
             </div>
           </div>
           <div>
-            <label className="block text-sm text-muted-foreground" htmlFor="werffoto-selected">Geselecteerd nummer aanpassen</label>
+            <h2 className="text-sm font-medium">4. Eén nummer verbeteren</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Klik een nummer onderaan. Alleen dat nummer verandert.</p>
+            <label className="mt-2 block text-sm" htmlFor="werffoto-selected">Gekozen nummer</label>
             <input
               id="werffoto-selected"
               value={numberDraft}
-              placeholder="Bijv. P0.1, 0.2a of -1.3"
+              placeholder="0.1"
               onChange={(event) => setNumberDraft(event.target.value)}
               className="mt-1 h-9 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))]"
             />
             <button type="button" className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-full border border-border px-3 text-sm" onClick={applySelected}>
-              Alleen dit raamnummer toepassen
+              Dit nummer bewaren
             </button>
             <button type="button" className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-full border border-border px-2 text-sm" onClick={undoLast}>
-              Laatste ongedaan
+              Laatste nummer weg
             </button>
+          </div>
+          <div className="mt-auto border-t border-[hsl(215_14%_84%)] pt-3">
+            <h2 className="text-sm font-medium">Alle raamnummers</h2>
+            {placed.length === 0 ? (
+              <p className="mt-1 text-sm text-muted-foreground">Nog geen ramen aangeduid.</p>
+            ) : (
+              <ul className="mt-1 max-h-64 space-y-1 overflow-auto text-sm" data-testid="werffoto-markers">
+                {placed.map((item) => {
+                  const current = item.photoRow === photoIndex && item.marker === selected;
+                  return (
+                    <li key={`${item.photoRow}-${item.marker}`} className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        className={`min-w-0 flex-1 py-1 text-left ${current ? "font-medium" : ""}`}
+                        onClick={() => {
+                          setPhotoIndex(item.photoRow);
+                          setSelected(item.marker);
+                          setNumberDraft(item.number);
+                        }}
+                      >
+                        {item.number}
+                        <span className="block truncate text-muted-foreground">{item.photoName}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="shrink-0 rounded-full border border-border px-2 py-1"
+                        onClick={() => removeMarker(item.photoRow, item.marker)}
+                      >
+                        Weg
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
         </section>
 
@@ -706,12 +757,6 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
               onPointerDown={(image, event) => onPointerDown(index, image, event)}
               onPointerMove={(image, event) => onPointerMove(index, image, event)}
               onPointerUp={onPointerUp}
-              onSelect={(marker) => {
-                setPhotoIndex(index);
-                setSelected(marker);
-                setNumberDraft(photo.annotations[marker]?.number ?? "");
-              }}
-              onRemove={(marker) => removeMarker(index, marker)}
               onError={(message) => setNotice(message)}
             />
           ))}
@@ -730,7 +775,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
               onClick={() => void savePdf()}
               className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo))] px-4 text-sm text-[hsl(190_28%_14%)] disabled:opacity-60"
             >
-              Opslaan in bestanden
+              Zet de PDF bij de bestanden
             </button>
             <button type="button" className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm" onClick={closePreview}>
               Sluiten
@@ -756,14 +801,11 @@ function SitePhoto({
   markMode,
   polygon,
   hover,
-  selected,
   dragging,
   onImage,
   onPointerDown,
   onPointerMove,
   onPointerUp,
-  onSelect,
-  onRemove,
   onError,
 }: {
   photo: ScreenPhoto;
@@ -772,14 +814,11 @@ function SitePhoto({
   markMode: boolean;
   polygon: PhotoPoint[];
   hover: PhotoPoint | null;
-  selected: number | null;
   dragging: number | null;
   onImage: (image: HTMLImageElement) => void;
   onPointerDown: (image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) => void;
   onPointerMove: (image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) => void;
   onPointerUp: () => void;
-  onSelect: (marker: number) => void;
-  onRemove: (marker: number) => void;
   onError: (message: string) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -836,29 +875,6 @@ function SitePhoto({
           )}
           {!image && !failed && <p className="p-4 text-sm text-muted-foreground">Foto laden…</p>}
         </div>
-      </div>
-      <div className="mt-2">
-        <h3 className="text-sm font-medium">Aangeduide ramen op deze foto</h3>
-        <ul className="tilo-rows mt-1 text-sm" data-testid="werffoto-markers">
-          {annotations.map((ann, marker) => (
-            <li key={`${ann.number}-${marker}`} className="flex items-center gap-2">
-              <button
-                type="button"
-                className={`min-w-0 flex-1 py-1 text-left ${marker === selected ? "font-medium" : ""}`}
-                onClick={() => onSelect(marker)}
-              >
-                {ann.number} — opening op foto
-              </button>
-              <button
-                type="button"
-                className="shrink-0 rounded-full border border-border px-2 py-1 text-sm"
-                onClick={() => onRemove(marker)}
-              >
-                Verwijderen
-              </button>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );
