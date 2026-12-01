@@ -28,6 +28,8 @@ const labelClass = "text-sm text-muted-foreground md:text-[11px]";
 const control =
   "h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
 const line = "grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2";
+const sheet = "grid grid-cols-1 gap-px bg-[hsl(215_14%_84%)] md:grid-cols-2 xl:grid-cols-3 dark:bg-[hsl(210_8%_26%)]";
+const cell = "min-w-0 bg-white p-3 dark:bg-card";
 
 function CardTitle({ children }: { children: ReactNode }) {
   return (
@@ -119,10 +121,12 @@ export function ProjectDossierFields({
   project,
   product,
   planning,
+  extra,
 }: {
   project: ProjectScreenData;
   product: ReactNode;
   planning: ReactNode;
+  extra?: ReactNode;
 }) {
   const p = useTranslations("Sales.projectScreen");
   const router = useRouter();
@@ -208,9 +212,10 @@ export function ProjectDossierFields({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="project-dossier-fields">
-      {product}
-      <section className="tilo-frame p-3" data-testid="project-screens">
+    <section className="tilo-frame overflow-hidden" data-testid="project-dossier-fields">
+      <div className={sheet}>
+      <div className={cell}>{product}</div>
+      <section className={cell} data-testid="project-screens">
         <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
           <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
           <label className="flex items-center gap-2">
@@ -237,7 +242,7 @@ export function ProjectDossierFields({
           </div>
         )}
       </section>
-      <section className="tilo-frame p-3" data-testid="project-shutters">
+      <section className={cell} data-testid="project-shutters">
         <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
           <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
           <label className="flex items-center gap-2">
@@ -264,7 +269,7 @@ export function ProjectDossierFields({
           </div>
         )}
       </section>
-      <section className="tilo-frame p-3" data-testid="project-hardware">
+      <section className={cell} data-testid="project-hardware">
         <CardTitle>{p("groupHardware")}</CardTitle>
         <div className="space-y-1">
         <Choice label={p("handles")} field="handle" value={draft.handle} disabled={pending} onChange={(handle) => edit({ handle: handle as HandleId | "", handleNote: handle === "OTHER" ? latest.current.handleNote : "" }, true)}>
@@ -298,7 +303,7 @@ export function ProjectDossierFields({
         </div>
       </section>
 
-      <section className="tilo-frame p-3" data-testid="project-placement">
+      <section className={cell} data-testid="project-placement">
         <CardTitle>{p("groupPlacement")}</CardTitle>
         <div className="space-y-1">
         <div className={line} data-field="installation-date" data-empty={placed ? "false" : "true"}>
@@ -353,14 +358,14 @@ export function ProjectDossierFields({
         </div>
       </section>
 
-      <section className="tilo-frame p-3" data-testid="project-planning">
+      <section className={cell} data-testid="project-planning">
         <CardTitle>{p("tabs.planning")}</CardTitle>
         <div className="space-y-1">
           {planning}
         </div>
       </section>
 
-      <section className="tilo-frame p-3" data-testid="project-technical">
+      <section className={cell} data-testid="project-technical">
         <CardTitle>{p("technical")}</CardTitle>
         <div className="space-y-1">
         <TextField label={p("techEpb")} field="tech-epb" value={draft.techEpb} maxLength={TECH_MAX} disabled={pending} onChange={(techEpb) => edit({ techEpb }, false)} onCommit={schedule} />
@@ -368,8 +373,10 @@ export function ProjectDossierFields({
         <TextField label={p("techSpec")} field="tech-spec" value={draft.techSpec} maxLength={TECH_MAX} disabled={pending} onChange={(techSpec) => edit({ techSpec }, false)} onCommit={schedule} />
         </div>
       </section>
-      {error && <p className="text-[12px] text-destructive" role="alert">{error}</p>}
-    </div>
+      {extra ? <div className={cell}>{extra}</div> : null}
+      </div>
+      {error && <p className="px-3 py-2 text-[12px] text-destructive" role="alert">{error}</p>}
+    </section>
   );
 }
 
