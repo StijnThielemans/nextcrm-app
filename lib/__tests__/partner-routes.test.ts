@@ -53,6 +53,8 @@ describe("isPartnerAllowedPath (partner route allow-list, deny by default)", () 
     "/en/crm/accountsX",
     "/en/crm/accounts-enrichment",
     "/en/some-new-module",
+    "/en/broodjes",
+    "/nl/broodjes",
     "/admin",
     "/api/admin/invoices/series",
     "/api/upload/presigned-url",

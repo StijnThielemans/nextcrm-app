@@ -2687,3 +2687,41 @@ model crm_PlanningGoogleSyncMeta {
   last_error     String?
   updatedAt      DateTime          @updatedAt
 }
+
+/// Zelf toegevoegde naam op het broodjesrad, naast de gebruikers. Alleen de naam.
+model BroodjesPerson {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  /// Kleine letters, zodat "Lotte" en "lotte" dezelfde persoon zijn.
+  nameKey   String   @unique(map: "BroodjesPerson_name_key_key") @map("name_key")
+  createdAt DateTime @default(now())
+}
+
+/// Wie deze vrijdag de bestelling haalt. Eén rij per vrijdag.
+/// friday is YYYY-MM-DD van die vrijdag, geteld in Europe/Brussels.
+/// lineup zijn de personKeys die op het rad stonden.
+model BroodjesFridayPick {
+  id        String   @id @default(uuid()) @db.Uuid
+  friday    String   @unique(map: "BroodjesFridayPick_friday_key")
+  name      String
+  /// user:<id> of name:<sleutel>. Daarop weegt het rad.
+  personKey String   @map("person_key")
+  lineup    String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([personKey], map: "BroodjesFridayPick_person_key_idx")
+}
+
+/// Broodje van één persoon op één vrijdag. Alleen die tekst, geen extra velden.
+model BroodjesSandwich {
+  id        String   @id @default(uuid()) @db.Uuid
+  friday    String
+  personKey String   @map("person_key")
+  name      String
+  sandwich  String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([friday, personKey], map: "BroodjesSandwich_friday_person_key")
+}

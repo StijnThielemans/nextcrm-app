@@ -6,11 +6,17 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarRail,
+  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
 import Image from "next/image";
-import { Puzzle, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Puzzle, Sandwich, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
@@ -90,6 +96,9 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const isExpanded = isMobile || state === "expanded";
+  const pathname = usePathname();
+  const barePath = pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "") || "/";
+  const broodjesActive = barePath === "/broodjes" || barePath.startsWith("/broodjes/");
 
   const navItems = [
     getCrmMenuItem({ localizations: dict.crm, role: session?.user?.role ?? undefined }),
@@ -170,6 +179,21 @@ export function AppSidebar({
 
       {/* Footer with NavUser and Build Version */}
       <SidebarFooter>
+        {session?.user?.role === "partner" ? null : (
+          <>
+            <SidebarSeparator />
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Broodjes" isActive={broodjesActive}>
+                  <Link href="/broodjes">
+                    <Sandwich />
+                    <span>Broodjes</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </>
+        )}
         {/* Task 3.1: NavUser component with user profile and actions */}
         <NavUser user={userData} />
       </SidebarFooter>
