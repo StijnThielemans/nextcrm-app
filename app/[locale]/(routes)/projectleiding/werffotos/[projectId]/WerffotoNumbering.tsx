@@ -791,7 +791,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
       </div>
 
       <div className="flex flex-col items-start gap-3 lg:flex-row">
-        <section className="tilo-frame flex w-full flex-col gap-4 p-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-8rem)] lg:w-72 lg:shrink-0 lg:self-start lg:overflow-y-auto">
+        <section className="tilo-frame flex w-full flex-col gap-4 p-3 lg:w-72 lg:shrink-0">
           <div>
             <h2 className="text-sm font-medium">1. Volgend nummer</h2>
             <p className="mt-1 text-sm text-muted-foreground">Dit nummer komt op het volgende raam.</p>
@@ -914,12 +914,12 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
               Laatste nummer weg
             </button>
           </div>
-          <div className="mt-auto border-t border-[hsl(215_14%_84%)] pt-3">
+          <div className="border-t border-[hsl(215_14%_84%)] pt-3">
             <h2 className="text-sm font-medium">Alle raamnummers</h2>
             {placed.length === 0 ? (
               <p className="mt-1 text-sm text-muted-foreground">Nog geen ramen aangeduid.</p>
             ) : (
-              <ul className="mt-1 max-h-64 space-y-1 overflow-y-auto text-sm lg:max-h-none" data-testid="werffoto-markers">
+              <ul className="mt-1 space-y-1 text-sm" data-testid="werffoto-markers">
                 {placed.map((item) => {
                   const current = item.photoRow === photoIndex && item.marker === selected;
                   return (
