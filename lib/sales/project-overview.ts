@@ -1,5 +1,5 @@
 import { SalesError } from "./errors";
-import { isIsoDay } from "./planning";
+import { PLANNING_CREW, isIsoDay, officeJobOpen } from "./planning";
 
 /** Profielreeksen op het projectoverzicht. Meerdere tegelijk. */
 export const WINDOW_SERIES = [
@@ -15,15 +15,57 @@ export const WINDOW_SERIES = [
 
 export type WindowSeriesId = (typeof WINDOW_SERIES)[number]["id"];
 
-export const GLASS_TYPES = ["DUBBEL", "TRIEPEL", "BEIDE", "ANDERE"] as const;
+/** Dubbel, tripel of andere. Beide blijft in de databank, maar hoort niet meer in het menu. */
+export const GLASS_TYPES = ["DUBBEL", "TRIEPEL", "ANDERE"] as const;
 
 export type GlassTypeId = (typeof GLASS_TYPES)[number];
 
+export const GLASS_DELIVERIES = ["WERF", "THIELEMANS"] as const;
+export type GlassDeliveryId = (typeof GLASS_DELIVERIES)[number];
+
+export const TRUCKS = ["DAF", "VOLVO"] as const;
+export type TruckId = (typeof TRUCKS)[number];
+
+export const FINISHES = [
+  { id: "FOLIES", label: "Folies kleven" },
+  { id: "KIT", label: "Afkitten" },
+  { id: "ALARM", label: "Alarmcontacten" },
+] as const;
+export type FinishId = (typeof FINISHES)[number]["id"];
+
+export const MOTOR_DRIVES = ["IO", "SWITCH"] as const;
+export type MotorDriveId = (typeof MOTOR_DRIVES)[number];
+
+export const SHADING_BRANDS = ["HAROL", "RENSON", "ROMA"] as const;
+export type ShadingBrandId = (typeof SHADING_BRANDS)[number];
+
+export const HANDLES = ["TOUCH", "HORIZON", "OTHER"] as const;
+export type HandleId = (typeof HANDLES)[number];
+
+export const PULLS = ["REYNAERS", "PUSH_PULL", "FENEKO"] as const;
+export type PullId = (typeof PULLS)[number];
+
+export const CYLINDERS = ["STANDARD", "SECURITY"] as const;
+export type CylinderId = (typeof CYLINDERS)[number];
+
+export const SLIDING_HANDLES = ["CUP", "INSIDE_OUTSIDE"] as const;
+export type SlidingHandleId = (typeof SLIDING_HANDLES)[number];
+
+/** Personen uit de bestaande planning. Vrachtwagens van de kalender horen hier niet bij. */
+export const INSTALLATION_CREW = PLANNING_CREW.filter((row) => row.kind === "person");
+export type InstallationCrewId = (typeof INSTALLATION_CREW)[number]["id"];
+
 export const CHECK_IN_MAX = 200;
+export const NOTE_MAX = 200;
+export const TECH_MAX = 500;
 
 const SERIES_IDS = new Set<string>(WINDOW_SERIES.map((row) => row.id));
 const SERIES_ORDER = WINDOW_SERIES.map((row) => row.id);
 const GLASS_IDS = new Set<string>(GLASS_TYPES);
+const FINISH_IDS = new Set<string>(FINISHES.map((row) => row.id));
+const FINISH_ORDER = FINISHES.map((row) => row.id);
+const CREW_IDS = new Set<string>(INSTALLATION_CREW.map((row) => row.id));
+const CREW_ORDER = INSTALLATION_CREW.map((row) => row.id);
 
 export function knownSeries(values: readonly string[] | null | undefined): WindowSeriesId[] {
   const picked = new Set<WindowSeriesId>();
@@ -61,10 +103,114 @@ export function parseMeasurementDate(value: unknown): string | null {
 }
 
 export function parseCheckIn(value: unknown): string | null {
+  return parseNote(value, CHECK_IN_MAX, "checkInInvalid");
+}
+
+export function parseNote(value: unknown, max = NOTE_MAX, code = "dossierNoteInvalid"): string | null {
   if (value == null || value === "") return null;
-  if (typeof value !== "string") throw new SalesError("checkInInvalid");
+  if (typeof value !== "string") throw new SalesError(code);
   const text = value.trim();
   if (!text) return null;
-  if (text.length > CHECK_IN_MAX) throw new SalesError("checkInInvalid");
+  if (text.length > max) throw new SalesError(code);
   return text;
+}
+
+export function parseChoice<T extends string>(value: unknown, allowed: readonly T[]): T | null {
+  if (value == null || value === "") return null;
+  if (typeof value === "string" && (allowed as readonly string[]).includes(value)) return value as T;
+  throw new SalesError("dossierChoiceInvalid");
+}
+
+export function parseFlag(value: unknown): boolean {
+  if (value === true || value === false) return value;
+  throw new SalesError("dossierChoiceInvalid");
+}
+
+export function parseFinishes(value: unknown): FinishId[] {
+  if (!Array.isArray(value)) throw new SalesError("dossierChoiceInvalid");
+  const picked = new Set<FinishId>();
+  for (const item of value) {
+    if (typeof item !== "string" || !FINISH_IDS.has(item)) throw new SalesError("dossierChoiceInvalid");
+    picked.add(item as FinishId);
+  }
+  return FINISH_ORDER.filter((id) => picked.has(id));
+}
+
+export function knownFinishes(values: readonly string[] | null | undefined): FinishId[] {
+  const picked = new Set<FinishId>();
+  for (const item of values ?? []) {
+    if (FINISH_IDS.has(item)) picked.add(item as FinishId);
+  }
+  return FINISH_ORDER.filter((id) => picked.has(id));
+}
+
+export function parseInstallationCrew(value: unknown): InstallationCrewId[] {
+  if (!Array.isArray(value)) throw new SalesError("dossierChoiceInvalid");
+  const picked = new Set<InstallationCrewId>();
+  for (const item of value) {
+    if (typeof item !== "string" || !CREW_IDS.has(item)) throw new SalesError("dossierChoiceInvalid");
+    picked.add(item as InstallationCrewId);
+  }
+  return CREW_ORDER.filter((id) => picked.has(id));
+}
+
+export function knownInstallationCrew(values: readonly string[] | null | undefined): InstallationCrewId[] {
+  const picked = new Set<InstallationCrewId>();
+  for (const item of values ?? []) {
+    if (CREW_IDS.has(item)) picked.add(item as InstallationCrewId);
+  }
+  return CREW_ORDER.filter((id) => picked.has(id));
+}
+
+export function glassNoteFor(glass: GlassTypeId | null, note: string | null): string | null {
+  return glass === "ANDERE" ? note : null;
+}
+
+export function handleNoteFor(handle: HandleId | null, note: string | null): string | null {
+  return handle === "OTHER" ? note : null;
+}
+
+export function pullNoteFor(pull: PullId | null, note: string | null): string | null {
+  return pull === "PUSH_PULL" || pull === "FENEKO" ? note : null;
+}
+
+export function cylinderKeyedFor(cylinder: CylinderId | null, keyed: boolean): boolean {
+  return cylinder === "SECURITY" ? keyed : false;
+}
+
+/** De binnendienstkaart bestaat al zolang chassis en glas nog leeg zijn. Alleen dan volgt de opmeetdatum die kaart. */
+export function measurementFollowsOffice(input: {
+  projectleidingAction: boolean | null;
+  projectNumber: string | null;
+  chassisWorkDays: number | null;
+  glassWorkDays: number | null;
+}): boolean {
+  return officeJobOpen(input);
+}
+
+export function installationCrewPlan(input: {
+  days: readonly string[];
+  wanted: readonly string[];
+  existing: readonly { id: string; resource: string; day: string }[];
+}): { deleteIds: string[]; create: { resource: string; day: string }[] } {
+  const daySet = new Set(input.days);
+  const wanted = new Set(input.wanted.filter((id) => CREW_IDS.has(id)));
+  const deleteIds: string[] = [];
+  const have = new Set<string>();
+  for (const row of input.existing) {
+    if (!CREW_IDS.has(row.resource)) continue;
+    if (!wanted.has(row.resource) || !daySet.has(row.day)) {
+      deleteIds.push(row.id);
+      continue;
+    }
+    have.add(`${row.resource}|${row.day}`);
+  }
+  const create: { resource: string; day: string }[] = [];
+  for (const day of input.days) {
+    for (const resource of CREW_ORDER) {
+      if (!wanted.has(resource) || have.has(`${resource}|${day}`)) continue;
+      create.push({ resource, day });
+    }
+  }
+  return { deleteIds, create };
 }

@@ -117,6 +117,7 @@ export function PlanningWorkDays({
           onCommit={commit}
         />
       </dl>
+      <p className="px-3 pb-2 text-sm text-muted-foreground md:text-[12px]">{p("workDaysMeaning")}</p>
       {error && (
         <p className="px-3 pb-2 text-[12px] text-destructive" role="alert">
           {error}

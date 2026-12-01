@@ -6,8 +6,11 @@ import { useRouter } from "@/i18n/navigation";
 import { setProjectOverviewAction } from "@/actions/crm/sales/actions";
 import {
   CHECK_IN_MAX,
+  GLASS_DELIVERIES,
   GLASS_TYPES,
+  NOTE_MAX,
   WINDOW_SERIES,
+  type GlassDeliveryId,
   type GlassTypeId,
   type WindowSeriesId,
 } from "@/lib/sales/project-overview";
@@ -24,22 +27,29 @@ export function ProjectSpecFields({
   projectId,
   series,
   glass,
+  glassNote,
+  glassDelivery,
   measurementDate,
 }: {
   projectId: string;
   series: WindowSeriesId[];
   glass: GlassTypeId | null;
+  glassNote: string | null;
+  glassDelivery: GlassDeliveryId | null;
   measurementDate: string | null;
 }) {
   const p = useTranslations("Sales.projectScreen");
   const router = useRouter();
   const [picked, setPicked] = useState(series);
   const [glassType, setGlassType] = useState<GlassTypeId | "">(glass ?? "");
+  const [noteText, setNoteText] = useState(glassNote ?? "");
+  const [delivery, setDelivery] = useState<GlassDeliveryId | "">(glassDelivery ?? "");
   const [date, setDate] = useState(measurementDate ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const latest = useRef({ series, glass: glass ?? "", date: measurementDate ?? "" });
-  const saved = useRef({ series, glass: glass ?? "", date: measurementDate ?? "" });
+  const initial = { series, glass: glass ?? "", note: glassNote ?? "", delivery: glassDelivery ?? "", date: measurementDate ?? "" };
+  const latest = useRef(initial);
+  const saved = useRef(initial);
   const queue = useRef(Promise.resolve());
 
   function schedule() {
@@ -54,11 +64,15 @@ export function ProjectSpecFields({
     const snapshot = {
       series: [...latest.current.series],
       glass: latest.current.glass,
+      note: latest.current.glass === "ANDERE" ? latest.current.note : "",
+      delivery: latest.current.delivery,
       date: latest.current.date,
     };
     if (
       sameSeries(snapshot.series, saved.current.series) &&
       snapshot.glass === saved.current.glass &&
+      snapshot.note === saved.current.note &&
+      snapshot.delivery === saved.current.delivery &&
       snapshot.date === saved.current.date
     ) {
       return;
@@ -67,6 +81,8 @@ export function ProjectSpecFields({
     const result = await setProjectOverviewAction(projectId, {
       series: snapshot.series,
       glass: snapshot.glass,
+      glassNote: snapshot.note,
+      glassDelivery: snapshot.delivery,
       measurementDate: snapshot.date,
     });
     setPending(false);
@@ -143,8 +159,10 @@ export function ProjectSpecFields({
           disabled={pending}
           onChange={(event) => {
             const next = event.target.value as GlassTypeId | "";
-            latest.current = { ...latest.current, glass: next };
+            const note = next === "ANDERE" ? latest.current.note : "";
+            latest.current = { ...latest.current, glass: next, note };
             setGlassType(next);
+            if (next !== "ANDERE") setNoteText("");
             setError(null);
             schedule();
           }}
@@ -154,6 +172,49 @@ export function ProjectSpecFields({
           {GLASS_TYPES.map((id) => (
             <option key={id} value={id}>
               {p(`glassTypes.${id}`)}
+            </option>
+          ))}
+        </select>
+        {glassType === "ANDERE" && (
+          <input
+            data-testid="project-glass-note"
+            type="text"
+            value={noteText}
+            maxLength={NOTE_MAX}
+            disabled={pending}
+            aria-label={p("glassNote")}
+            onChange={(event) => {
+              latest.current = { ...latest.current, note: event.target.value };
+              setNoteText(event.target.value);
+              setError(null);
+            }}
+            onBlur={schedule}
+            className={`${control} mt-2 max-w-xs`}
+          />
+        )}
+      </div>
+      <div className="min-w-0 px-3 py-2" data-field="glass-delivery" data-empty={delivery ? "false" : "true"}>
+        <label className={fieldLabel} htmlFor="project-glass-delivery">
+          {p("glassDelivery")}
+        </label>
+        <select
+          id="project-glass-delivery"
+          data-testid="project-glass-delivery"
+          value={delivery}
+          disabled={pending}
+          onChange={(event) => {
+            const next = event.target.value as GlassDeliveryId | "";
+            latest.current = { ...latest.current, delivery: next };
+            setDelivery(next);
+            setError(null);
+            schedule();
+          }}
+          className={`${control} max-w-xs`}
+        >
+          <option value="">—</option>
+          {GLASS_DELIVERIES.map((id) => (
+            <option key={id} value={id}>
+              {id === "WERF" ? p("glassDeliveryWerf") : p("glassDeliveryThielemans")}
             </option>
           ))}
         </select>
