@@ -7,18 +7,18 @@ import type { PhotoPoint } from "./werffoto-numbering";
 
 /**
  * One click, four corners, on this server.
- * X-AnyLabeling is a GPL desktop app and has no headless click API, so this
- * does not vendor that program. It runs the same kind of Segment Anything
- * click that program uses. The photo is already in Bestanden and is not sent
- * to another service. No API key.
+ * Meta SAM 2.1 Hiera tiny (Apache-2.0) runs here as ONNX on CPU. A click asks
+ * the segmenter for the shape under that point. It is not a trained window
+ * detector, and it does not number or measure openings. The photo is already
+ * in Bestanden and is not uploaded. Weights download once into the temp cache.
+ * No API key.
  */
-const MODEL_ID = "Xenova/slimsam-77-uniform";
-const MODEL_REVISION = "5850ab45f587c112167512ffef949107115e26a0";
+const MODEL_ID = "onnx-community/sam2.1-hiera-tiny-ONNX";
+const MODEL_REVISION = "814a066640debee5a91e70aa401fb8e17e030503";
 const MAX_SIDE = 1024;
 
 type EncodedImage = {
-  image_embeddings: unknown;
-  image_positional_embeddings: unknown;
+  embeddings: Record<string, unknown>;
   original_sizes: [number, number][];
   reshaped_input_sizes: [number, number][];
 };
@@ -26,7 +26,7 @@ type EncodedImage = {
 type SamBundle = {
   model: {
     (inputs: Record<string, unknown>): Promise<{ iou_scores: { data: ArrayLike<number> }; pred_masks: unknown }>;
-    get_image_embeddings(inputs: { pixel_values: unknown }): Promise<EncodedImage>;
+    get_image_embeddings(inputs: { pixel_values: unknown }): Promise<Record<string, unknown>>;
   };
   processor: {
     (image: unknown, options?: { input_points?: number[][][] }): Promise<Record<string, unknown>>;
@@ -55,11 +55,11 @@ function remember(key: string, value: EncodedImage) {
 async function bundle(): Promise<SamBundle> {
   if (!bundlePromise) {
     bundlePromise = (async () => {
-      const { AutoProcessor, SamModel, env } = await import("@huggingface/transformers");
+      const { Sam2Model, Sam2Processor, env } = await import("@huggingface/transformers");
       env.cacheDir = join(tmpdir(), "werffoto-sam");
       const options = { dtype: "q8" as const, revision: MODEL_REVISION, device: "cpu" as const };
-      const model = await SamModel.from_pretrained(MODEL_ID, options);
-      const processor = await AutoProcessor.from_pretrained(MODEL_ID, { revision: MODEL_REVISION });
+      const model = await Sam2Model.from_pretrained(MODEL_ID, options);
+      const processor = await Sam2Processor.from_pretrained(MODEL_ID, { revision: MODEL_REVISION });
       return { model, processor } as unknown as SamBundle;
     })().catch((error) => {
       bundlePromise = null;
@@ -113,8 +113,7 @@ export async function segmentOpening(bytes: Buffer, x: number, y: number): Promi
   if (!stored) {
     const embeddings = await model.get_image_embeddings({ pixel_values: inputs.pixel_values });
     stored = {
-      image_embeddings: embeddings.image_embeddings,
-      image_positional_embeddings: embeddings.image_positional_embeddings,
+      embeddings,
       original_sizes: inputs.original_sizes as [number, number][],
       reshaped_input_sizes: inputs.reshaped_input_sizes as [number, number][],
     };
@@ -122,8 +121,7 @@ export async function segmentOpening(bytes: Buffer, x: number, y: number): Promi
   }
   const outputs = await model({
     ...inputs,
-    image_embeddings: stored.image_embeddings,
-    image_positional_embeddings: stored.image_positional_embeddings,
+    ...stored.embeddings,
   });
   const masks = await processor.post_process_masks(
     outputs.pred_masks,

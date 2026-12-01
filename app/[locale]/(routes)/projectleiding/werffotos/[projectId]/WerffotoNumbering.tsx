@@ -21,7 +21,7 @@ import {
 } from "@/lib/projectleiding/werffoto-numbering";
 
 const INVALID_NUMBER = "Gebruik bijvoorbeeld 0.1, 0.2a, -1.3b of P0.1.";
-const MARK_ON = "Klik in het midden van het raam. Een lokaal Segment Anything-model zoekt de vier hoeken, dezelfde soort klik als in X-AnyLabeling. De foto blijft in Bestanden.";
+const MARK_ON = "Klik in het midden van het raam. Een lokaal segmentatiemodel (SAM 2) volgt de vorm onder je klik en zoekt de vier hoeken. De foto blijft in Bestanden.";
 const MARK_SEEK = "Opening zoeken. De foto blijft in Bestanden.";
 const MARK_OFF = "Aanduidingsmodus gestopt.";
 const DETECT_MISS = "De hoeken zijn niet gevonden. Klik nu zelf de vier hoeken aan, met de klok mee.";

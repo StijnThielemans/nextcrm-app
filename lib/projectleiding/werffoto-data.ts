@@ -122,7 +122,7 @@ export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): 
   };
 }
 
-/** One local Segment Anything click. The photo stays in Bestanden. */
+/** One local SAM 2 click on the shape under the point. The photo stays in Bestanden. */
 export async function suggestWerffotoOpening(
   user: AuthzUser,
   projectId: string,
