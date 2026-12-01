@@ -82,37 +82,25 @@ export async function GET(
   }
   if (!object.Body) return notFoundOrForbiddenResponse();
 
-  // Browsers do not draw HEIC. Every view of the file gets a JPEG. The stored
-  // object stays HEIC; ?original=1 is the raw file.
-  const original = request.nextUrl.searchParams.get("original") === "1";
-  if (!original && isHeicDocument(doc.document_name, doc.document_file_mimeType)) {
-    let raw: Uint8Array | null = null;
+  // The numbering page asks for a JPEG. Opening the stored HEIC itself keeps the original bytes.
+  const displayJpeg = request.nextUrl.searchParams.get("display") === "jpeg";
+  if (displayJpeg && isHeicDocument(doc.document_name, doc.document_file_mimeType)) {
     try {
-      raw = await readObjectBytes(object.Body);
+      const raw = await readObjectBytes(object.Body);
       const jpeg = await heicToJpeg(raw);
-      if (jpeg) {
-        const headers = new Headers({
-          "Content-Type": "image/jpeg",
-          "Content-Disposition": documentContentDisposition(jpegFileName(doc.document_name), true),
-          "Content-Length": String(jpeg.length),
-          "X-Content-Type-Options": "nosniff",
-          "Cache-Control": "private, no-store",
-        });
-        if (openedByToken) headers.set("Referrer-Policy", "no-referrer");
-        return new NextResponse(new Uint8Array(jpeg), { headers });
-      }
-    } catch (error) {
-      console.error("[documents] heic display", error);
-    }
-    if (raw) {
+      if (!jpeg) return NextResponse.json({ error: "Could not display photo" }, { status: 415 });
       const headers = new Headers({
-        "Content-Type": "application/octet-stream",
-        "Content-Disposition": documentContentDisposition(doc.document_name, false),
-        "Content-Length": String(raw.byteLength),
+        "Content-Type": "image/jpeg",
+        "Content-Disposition": documentContentDisposition(jpegFileName(doc.document_name), true),
+        "Content-Length": String(jpeg.length),
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",
       });
-      return new NextResponse(raw, { headers });
+      if (openedByToken) headers.set("Referrer-Policy", "no-referrer");
+      return new NextResponse(new Uint8Array(jpeg), { headers });
+    } catch (error) {
+      console.error("[documents] heic display", error);
+      return NextResponse.json({ error: "Could not display photo" }, { status: 415 });
     }
   }
 

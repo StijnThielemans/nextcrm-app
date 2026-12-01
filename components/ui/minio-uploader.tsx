@@ -36,19 +36,6 @@ export function MinioUploader({
         // Step 1: Get presigned URL from our server
         const contentType = canonicalUploadType(file.name, file.type);
         if (!contentType) throw new Error("Dit bestandstype is niet toegestaan.");
-        // Avatars and image uploads are shown from their storage URL. Store a JPEG.
-        if ((contentType === "image/heic" || contentType === "image/heif") && (folder === "avatars" || folder === "images")) {
-          setProgress("Foto omzetten...");
-          const form = new FormData();
-          form.set("file", file);
-          form.set("folder", folder);
-          const converted = await fetch("/api/upload/heic", { method: "POST", body: form });
-          if (!converted.ok) throw new Error("HEIC kon niet als foto gelezen worden");
-          const stored = (await converted.json()) as { fileUrl: string; key: string };
-          setProgress(null);
-          onUploadComplete(stored.fileUrl, stored.key);
-          return;
-        }
         const res = await fetch("/api/upload/presigned-url", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
