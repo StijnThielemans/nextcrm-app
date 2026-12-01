@@ -15,11 +15,10 @@ import {
   type WindowSeriesId,
 } from "@/lib/sales/project-overview";
 
-const fieldLabel = "text-sm leading-snug text-muted-foreground md:text-[11px] md:leading-tight";
+const fieldLabel = "text-sm text-muted-foreground md:text-[11px]";
 const control =
-  "mt-1 h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
-const cell = "min-w-0 border-b border-[hsl(215_14%_90%)] py-2.5";
-const span = "md:col-span-2 xl:col-span-3";
+  "h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
+const line = "grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2";
 
 function sameSeries(left: readonly WindowSeriesId[], right: readonly WindowSeriesId[]) {
   return left.join("\0") === right.join("\0");
@@ -113,9 +112,13 @@ export function ProjectSpecFields({
   }
 
   return (
-    <>
-      <h3 className={`${span} pb-1 pt-2 text-sm font-medium md:text-[13px]`} data-testid="project-joinery">{p("groupJoinery")}</h3>
-      <div className={cell} data-field="measurement-date" data-empty={date ? "false" : "true"}>
+    <section className="tilo-frame p-3" data-testid="project-joinery">
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+        <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+        {p("groupJoinery")}
+      </h3>
+      <div className="space-y-1">
+      <div className={line} data-field="measurement-date" data-empty={date ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-measurement-date">
           {p("measurementDate")}
         </label>
@@ -134,7 +137,7 @@ export function ProjectSpecFields({
           className={`${control} max-w-[12rem] tabular-nums`}
         />
       </div>
-      <div className={`${cell} ${span}`} data-field="series" data-empty={picked.length === 0 ? "true" : "false"}>
+      <div className={`${line} md:items-start`} data-field="series" data-empty={picked.length === 0 ? "true" : "false"}>
         <div className={fieldLabel} id="project-series-label">
           {p("series")}
         </div>
@@ -157,7 +160,7 @@ export function ProjectSpecFields({
           })}
         </div>
       </div>
-      <div className={cell} data-field="frame-color" data-empty={color.trim() ? "false" : "true"}>
+      <div className={line} data-field="frame-color" data-empty={color.trim() ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-frame-color">{p("frameColor")}</label>
         <input
           id="project-frame-color"
@@ -175,7 +178,7 @@ export function ProjectSpecFields({
           className={`${control} max-w-sm`}
         />
       </div>
-      <div className={cell} data-field="glass" data-empty={glassType ? "false" : "true"}>
+      <div className={line} data-field="glass" data-empty={glassType ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-glass">
           {p("glass")}
         </label>
@@ -216,11 +219,11 @@ export function ProjectSpecFields({
               setError(null);
             }}
             onBlur={schedule}
-            className={`${control} mt-2 max-w-sm`}
+            className={`${control} mt-1`}
           />
         )}
       </div>
-      <div className={cell} data-field="glass-delivery" data-empty={delivery ? "false" : "true"}>
+      <div className={line} data-field="glass-delivery" data-empty={delivery ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-glass-delivery">
           {p("glassDelivery")}
         </label>
@@ -247,11 +250,12 @@ export function ProjectSpecFields({
         </select>
       </div>
       {error && (
-        <p className={`${span} pb-2 text-[12px] text-destructive`} role="alert">
+        <p className="pt-1 text-[12px] text-destructive" role="alert">
           {error}
         </p>
       )}
-    </>
+      </div>
+    </section>
   );
 }
 
