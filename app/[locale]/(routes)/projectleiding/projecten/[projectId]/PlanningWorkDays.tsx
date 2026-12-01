@@ -94,7 +94,7 @@ export function PlanningWorkDays({
   }
 
   return (
-    <div data-testid="planning-work-days">
+    <div data-testid="planning-work-days" className="contents">
       <WorkDayField
         label={p("workDaysChassis")}
         field="work-days-chassis"
@@ -115,9 +115,9 @@ export function PlanningWorkDays({
         onChange={(value) => edit("glass", value)}
         onCommit={commit}
       />
-      <p className="border-t border-[hsl(215_14%_90%)] py-2 text-sm text-muted-foreground md:text-[12px]">{p("workDaysMeaning")}</p>
+      <p className="border-b border-[hsl(215_14%_90%)] py-2.5 text-sm text-muted-foreground md:col-span-2 md:text-[12px] xl:col-span-3">{p("workDaysMeaning")}</p>
       {error && (
-        <p className="pb-2 text-[12px] text-destructive" role="alert">
+        <p className="pb-2 text-[12px] text-destructive md:col-span-2 xl:col-span-3" role="alert">
           {error}
         </p>
       )}
@@ -145,8 +145,8 @@ function WorkDayField({
   onCommit: () => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-1 border-t border-[hsl(215_14%_90%)] py-2.5 md:grid-cols-[11rem_minmax(0,1fr)] md:items-start md:gap-4" data-field={field} data-empty={value === "" ? "true" : "false"}>
-      <label className="text-sm leading-snug text-muted-foreground md:pt-1.5 md:text-[11px] md:leading-tight" htmlFor={testId}>
+    <div className="min-w-0 border-b border-[hsl(215_14%_90%)] py-2.5" data-field={field} data-empty={value === "" ? "true" : "false"}>
+      <label className="text-sm leading-snug text-muted-foreground md:text-[11px] md:leading-tight" htmlFor={testId}>
         {label}
       </label>
       <input
