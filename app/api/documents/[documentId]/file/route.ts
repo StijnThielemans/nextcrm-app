@@ -17,6 +17,7 @@ import {
   isUploadThingUrl,
   keyFromUrl,
 } from "@/lib/documents/file-key";
+import { heicToJpeg, isHeicDocument, jpegFileName } from "@/lib/documents/heic";
 import { desktopOpenHeaders } from "@/lib/documents/open-file";
 import { verifyOpenToken } from "@/lib/documents/open-token";
 
@@ -80,6 +81,22 @@ export async function GET(
     return notFoundOrForbiddenResponse();
   }
   if (!object.Body) return notFoundOrForbiddenResponse();
+
+  if (isHeicDocument(doc.document_name, doc.document_file_mimeType)) {
+    const raw = Buffer.from(await object.Body.transformToByteArray());
+    const jpeg = await heicToJpeg(raw);
+    if (jpeg) {
+      const headers = new Headers({
+        "Content-Type": "image/jpeg",
+        "Content-Disposition": documentContentDisposition(jpegFileName(doc.document_name), true),
+        "Content-Length": String(jpeg.length),
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+      });
+      if (openedByToken) headers.set("Referrer-Policy", "no-referrer");
+      return new NextResponse(new Uint8Array(jpeg), { headers });
+    }
+  }
 
   const desktop = openedByToken
     ? desktopOpenHeaders(doc.document_name, doc.document_file_mimeType)

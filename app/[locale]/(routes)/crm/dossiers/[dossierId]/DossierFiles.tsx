@@ -369,7 +369,7 @@ export function DossierFiles({
             className="sr-only"
             type="file"
             multiple
-            accept="application/pdf,image/*,.doc,.docx,.txt"
+            accept="application/pdf,image/*,.heic,.heif,image/heic,image/heif,.doc,.docx,.txt"
             onChange={(event) => {
               queueFiles(event.target.files);
               event.target.value = "";

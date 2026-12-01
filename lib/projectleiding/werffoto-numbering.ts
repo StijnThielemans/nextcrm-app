@@ -6,7 +6,7 @@
 export const WERFFOTO_NUMBER_RE = /^[A-Za-z]?-?\d+\.\d+[a-zA-Z]?$/;
 
 /** Extensions from the desktop file dialog "Selecteer werffoto's". */
-const PHOTO_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"]);
+const PHOTO_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp", ".heic", ".heif"]);
 
 export const ZOOM_MIN = 0.08;
 export const ZOOM_MAX = 3;
@@ -49,6 +49,17 @@ export function isWerffotoFileName(name: string): boolean {
   const dot = name.lastIndexOf(".");
   if (dot < 0) return false;
   return PHOTO_EXTENSIONS.has(name.slice(dot).toLowerCase());
+}
+
+/** iPhone photos. The numbering page asks the file route for a JPEG of these. */
+export function isHeicWerffotoName(name: string): boolean {
+  const dot = name.lastIndexOf(".");
+  if (dot < 0) return false;
+  return HEIC_EXTENSIONS.has(name.slice(dot).toLowerCase());
+}
+
+export function werffotoDisplayQuery(name: string): string {
+  return isHeicWerffotoName(name) ? "?display=jpeg" : "";
 }
 
 /** MainWindow.next_number. The caller passes floor "0" when the floor field is empty. */
@@ -353,4 +364,29 @@ export function numberingToSave(input: unknown, allowedDocumentIds: readonly str
       annotations: byId.get(documentId) ?? [],
     })),
   };
+}
+
+function actionPayload(input: unknown): string | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const payload = (input as { payload?: unknown }).payload;
+  return typeof payload === "string" ? payload : null;
+}
+
+/**
+ * Server actions are decoded as one array. A long string in that array, or
+ * nested point arrays, hits the Flight size limit. The JSON sits on an object
+ * property, which is not counted there.
+ */
+export function parseWerffotoNumberingPayload(input: unknown): unknown {
+  const payload = actionPayload(input);
+  if (payload == null) return null;
+  try {
+    return JSON.parse(payload) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export function werffotoPdfPayload(input: unknown): string | null {
+  return actionPayload(input);
 }

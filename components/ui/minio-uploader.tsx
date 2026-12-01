@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
+import { canonicalUploadType } from "@/lib/upload-content-types";
 import { cn } from "@/lib/utils";
 import { UploadCloud, Loader2 } from "lucide-react";
 
@@ -33,18 +34,22 @@ export function MinioUploader({
 
       try {
         // Step 1: Get presigned URL from our server
+        const contentType = canonicalUploadType(file.name, file.type);
+        if (!contentType) throw new Error("Dit bestandstype is niet toegestaan.");
         const res = await fetch("/api/upload/presigned-url", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             filename: file.name,
-            contentType: file.type,
+            contentType,
             folder,
           }),
         });
 
         if (!res.ok) throw new Error("Failed to get upload URL");
-        const { presignedUrl, fileUrl, key } = await res.json();
+        const signed = (await res.json()) as { presignedUrl: string; fileUrl: string; key: string; contentType?: string };
+        const { presignedUrl, fileUrl, key } = signed;
+        const storedType = signed.contentType || contentType;
 
         setProgress("Uploading...");
 
@@ -52,7 +57,7 @@ export function MinioUploader({
         const uploadRes = await fetch(presignedUrl, {
           method: "PUT",
           body: file,
-          headers: { "Content-Type": file.type },
+          headers: { "Content-Type": storedType },
         });
 
         if (!uploadRes.ok) throw new Error("Upload to storage failed");

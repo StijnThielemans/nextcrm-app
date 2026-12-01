@@ -27,6 +27,8 @@ describe("werffoto file names", () => {
     expect(isWerffotoFileName("werf.tif")).toBe(true);
     expect(isWerffotoFileName("werf.tiff")).toBe(true);
     expect(isWerffotoFileName("werf.webp")).toBe(true);
+    expect(isWerffotoFileName("20260112_IOS.HEIC")).toBe(true);
+    expect(isWerffotoFileName("foto.heif")).toBe(true);
     expect(isWerffotoFileName("plan.pdf")).toBe(false);
     expect(isWerffotoFileName("foto.gif")).toBe(false);
     expect(isWerffotoFileName("RaamStudio.tc-raam")).toBe(false);
