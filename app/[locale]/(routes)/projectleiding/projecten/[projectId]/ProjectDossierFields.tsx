@@ -24,13 +24,19 @@ import {
 } from "@/lib/sales/project-overview";
 import type { ProjectScreenData } from "@/lib/sales/projects";
 
-const labelClass = "text-sm leading-snug text-muted-foreground md:text-[11px] md:leading-tight";
+const labelClass = "text-sm text-muted-foreground md:text-[11px]";
 const control =
-  "mt-1 h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
-const grid = "grid grid-cols-1 px-3 md:grid-cols-2 md:gap-x-8 xl:grid-cols-3";
-const cell = "min-w-0 border-b border-[hsl(215_14%_90%)] py-2.5";
-const span = "md:col-span-2 xl:col-span-3";
-const heading = `${span} pb-1 pt-3 text-sm font-medium md:text-[13px]`;
+  "h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
+const line = "grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2";
+
+function CardTitle({ children }: { children: ReactNode }) {
+  return (
+    <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+      <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+      {children}
+    </h3>
+  );
+}
 
 type Draft = {
   truck: TruckId | "";
@@ -202,14 +208,25 @@ export function ProjectDossierFields({
   }
 
   return (
-    <div className="space-y-3" data-testid="project-dossier-fields">
-      <section className="tilo-frame py-1" data-testid="project-product">
-        <div className={grid}>
-        {product}
-        <h3 className={heading}>{p("groupShading")}</h3>
-        <Flag label={p("screens")} field="has-screens" checked={draft.hasScreens} disabled={pending} onChange={(hasScreens) => edit({ hasScreens }, true)} />
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="project-dossier-fields">
+      {product}
+      <section className="tilo-frame p-3" data-testid="project-screens">
+        <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5 md:size-3.5"
+              checked={draft.hasScreens}
+              disabled={pending}
+              data-field="has-screens"
+              onChange={(event) => edit({ hasScreens: event.target.checked }, true)}
+            />
+            {p("screens")}
+          </label>
+        </h3>
         {draft.hasScreens && (
-          <>
+          <div className="space-y-1">
             <TextField label={p("screenFabric")} field="screen-fabric" value={draft.screenFabric} disabled={pending} onChange={(screenFabric) => edit({ screenFabric }, false)} onCommit={schedule} />
             <Choice label={p("motor")} field="screen-motor" value={draft.screenMotor} disabled={pending} onChange={(screenMotor) => edit({ screenMotor: screenMotor as MotorDriveId | "" }, true)}>
               {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
@@ -217,11 +234,26 @@ export function ProjectDossierFields({
             <Choice label={p("brand")} field="screen-brand" value={draft.screenBrand} disabled={pending} onChange={(screenBrand) => edit({ screenBrand: screenBrand as ShadingBrandId | "" }, true)}>
               {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
             </Choice>
-          </>
+          </div>
         )}
-        <Flag label={p("shutters")} field="has-shutters" checked={draft.hasShutters} disabled={pending} onChange={(hasShutters) => edit({ hasShutters }, true)} />
+      </section>
+      <section className="tilo-frame p-3" data-testid="project-shutters">
+        <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5 md:size-3.5"
+              checked={draft.hasShutters}
+              disabled={pending}
+              data-field="has-shutters"
+              onChange={(event) => edit({ hasShutters: event.target.checked }, true)}
+            />
+            {p("shutters")}
+          </label>
+        </h3>
         {draft.hasShutters && (
-          <>
+          <div className="space-y-1">
             <TextField label={p("shutterSlat")} field="shutter-slat" value={draft.shutterSlat} disabled={pending} onChange={(shutterSlat) => edit({ shutterSlat }, false)} onCommit={schedule} />
             <Choice label={p("motor")} field="shutter-motor" value={draft.shutterMotor} disabled={pending} onChange={(shutterMotor) => edit({ shutterMotor: shutterMotor as MotorDriveId | "" }, true)}>
               {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
@@ -229,9 +261,12 @@ export function ProjectDossierFields({
             <Choice label={p("brand")} field="shutter-brand" value={draft.shutterBrand} disabled={pending} onChange={(shutterBrand) => edit({ shutterBrand: shutterBrand as ShadingBrandId | "" }, true)}>
               {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
             </Choice>
-          </>
+          </div>
         )}
-        <h3 className={heading}>{p("groupHardware")}</h3>
+      </section>
+      <section className="tilo-frame p-3" data-testid="project-hardware">
+        <CardTitle>{p("groupHardware")}</CardTitle>
+        <div className="space-y-1">
         <Choice label={p("handles")} field="handle" value={draft.handle} disabled={pending} onChange={(handle) => edit({ handle: handle as HandleId | "", handleNote: handle === "OTHER" ? latest.current.handleNote : "" }, true)}>
           <option value="TOUCH">{p("handleTouch")}</option>
           <option value="HORIZON">{p("handleHorizon")}</option>
@@ -263,14 +298,14 @@ export function ProjectDossierFields({
         </div>
       </section>
 
-      <section className="tilo-frame py-1" data-testid="project-placement">
-        <div className={grid}>
-        <h3 className={heading}>{p("groupPlacement")}</h3>
-        <div className={cell} data-field="installation-date" data-empty={placed ? "false" : "true"}>
+      <section className="tilo-frame p-3" data-testid="project-placement">
+        <CardTitle>{p("groupPlacement")}</CardTitle>
+        <div className="space-y-1">
+        <div className={line} data-field="installation-date" data-empty={placed ? "false" : "true"}>
           <div className={labelClass}>{p("installationDate")}</div>
-          <div className="mt-1 text-base md:text-[13px]">{placed || "—"}</div>
+          <div className="min-w-0 text-base leading-snug md:text-[13px]">{placed || "—"}</div>
         </div>
-        <div className={`${cell} ${span}`} data-field="installation-crew" data-empty={crew.length === 0 ? "true" : "false"}>
+        <div className={`${line} md:items-start`} data-field="installation-crew" data-empty={crew.length === 0 ? "true" : "false"}>
           <div className={labelClass} id="installation-crew-label">{p("installationCrew")}</div>
           <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-labelledby="installation-crew-label">
             {INSTALLATION_CREW.map((person) => (
@@ -297,7 +332,7 @@ export function ProjectDossierFields({
         <TextField label={p("aerialPlatform")} field="aerial-platform" value={draft.aerialPlatform} disabled={pending} onChange={(aerialPlatform) => edit({ aerialPlatform }, false)} onCommit={schedule} />
         <TextField label={p("spider")} field="spider" value={draft.spider} disabled={pending} onChange={(spider) => edit({ spider }, false)} onCommit={schedule} />
         <TextField label={p("movingLift")} field="moving-lift" value={draft.movingLift} disabled={pending} onChange={(movingLift) => edit({ movingLift }, false)} onCommit={schedule} />
-        <div className={`${cell} ${span}`} data-field="finishes" data-empty={draft.finishes.length === 0 ? "true" : "false"}>
+        <div className={`${line} md:items-start`} data-field="finishes" data-empty={draft.finishes.length === 0 ? "true" : "false"}>
           <div className={labelClass}>{p("finishes")}</div>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {FINISHES.map((item) => (
@@ -315,14 +350,19 @@ export function ProjectDossierFields({
           </div>
         </div>
         <Flag label={p("trafficSigns")} field="traffic-signs" checked={draft.trafficSigns} disabled={pending} onChange={(trafficSigns) => edit({ trafficSigns }, true)} />
-        <h3 className={heading}>{p("tabs.planning")}</h3>
-        {planning}
         </div>
       </section>
 
-      <section className="tilo-frame py-1" data-testid="project-technical">
-        <div className={grid}>
-        <h3 className={heading}>{p("technical")}</h3>
+      <section className="tilo-frame p-3" data-testid="project-planning">
+        <CardTitle>{p("tabs.planning")}</CardTitle>
+        <div className="space-y-1">
+          {planning}
+        </div>
+      </section>
+
+      <section className="tilo-frame p-3" data-testid="project-technical">
+        <CardTitle>{p("technical")}</CardTitle>
+        <div className="space-y-1">
         <TextField label={p("techEpb")} field="tech-epb" value={draft.techEpb} maxLength={TECH_MAX} disabled={pending} onChange={(techEpb) => edit({ techEpb }, false)} onCommit={schedule} />
         <TextField label={p("techAcoustics")} field="tech-acoustics" value={draft.techAcoustics} maxLength={TECH_MAX} disabled={pending} onChange={(techAcoustics) => edit({ techAcoustics }, false)} onCommit={schedule} />
         <TextField label={p("techSpec")} field="tech-spec" value={draft.techSpec} maxLength={TECH_MAX} disabled={pending} onChange={(techSpec) => edit({ techSpec }, false)} onCommit={schedule} />
@@ -349,7 +389,7 @@ function Choice({
   children: ReactNode;
 }) {
   return (
-    <div className={cell} data-field={field} data-empty={value ? "false" : "true"}>
+    <div className={line} data-field={field} data-empty={value ? "false" : "true"}>
       <label className={labelClass} htmlFor={`project-${field}`}>{label}</label>
       <select id={`project-${field}`} data-testid={`project-${field}`} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} className={control}>
         <option value="">—</option>
@@ -377,7 +417,7 @@ function TextField({
   onCommit: () => void;
 }) {
   return (
-    <div className={cell} data-field={field} data-empty={value.trim() ? "false" : "true"}>
+    <div className={line} data-field={field} data-empty={value.trim() ? "false" : "true"}>
       <label className={labelClass} htmlFor={`project-${field}`}>{label}</label>
       <input
         id={`project-${field}`}
@@ -408,9 +448,9 @@ function Flag({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <label className={`${cell} flex items-center gap-2 text-base md:text-[13px]`} data-field={field} data-empty={checked ? "false" : "true"}>
+    <label className={`${line} text-base md:text-[13px]`} data-field={field} data-empty={checked ? "false" : "true"}>
+      <span className={labelClass}>{label}</span>
       <input type="checkbox" className="size-5 md:size-3.5" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
-      {label}
     </label>
   );
 }

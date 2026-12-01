@@ -7,6 +7,7 @@ import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
 import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-tasks";
 import type { ProjectFollowUpLine, ProjectScreenAddress, ProjectScreenData } from "@/lib/sales/projects";
+import { DossierFiles } from "../../../crm/dossiers/[dossierId]/DossierFiles";
 import { ProjectDossierFields } from "./ProjectDossierFields";
 import { CheckInField, ProjectSpecFields } from "./ProjectOverviewFields";
 import { PlanningWorkDays } from "./PlanningWorkDays";
@@ -128,9 +129,9 @@ function FollowUps({ events, nextStep, t }: { events: ProjectFollowUpLine[]; nex
 function GridValue({ label, field, value, testId }: { label: string; field: string; value?: string | null; testId?: string }) {
   const shown = text(value);
   return (
-    <div className="min-w-0 border-b border-[hsl(215_14%_90%)] py-2.5" data-field={field} data-empty={shown ? "false" : "true"} data-testid={testId}>
+    <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2" data-field={field} data-empty={shown ? "false" : "true"} data-testid={testId}>
       <div className="text-sm text-muted-foreground md:text-[11px]">{label}</div>
-      <div className="mt-1 text-base leading-snug md:text-[13px]">{shown || "—"}</div>
+      <div className="min-w-0 text-base leading-snug md:text-[13px]">{shown || "—"}</div>
     </div>
   );
 }
@@ -373,31 +374,13 @@ export async function ProjectScreen({
             id: "bestanden",
             label: p("tabs.files"),
             content: (
-              <section className="tilo-frame p-3" data-testid="project-files">
-                <BlockTitle>{p("files")}</BlockTitle>
-                {project.documents.length === 0 ? (
-                  <p className="text-base text-muted-foreground md:text-[13px]">{t("noDocuments")}</p>
-                ) : (
-                  <ul className="tilo-rows text-base md:text-[13px]">
-                    {project.documents.map((document) => (
-                      <li key={document.id} className="flex items-baseline justify-between gap-3 py-1.5" data-file={document.name}>
-                        {document.name.toLowerCase().endsWith(".tc-raam") ? (
-                          <Link href={`/crm/raamstudio?dossier=${project.id}`} className="min-w-0 break-all underline">
-                            {document.name}
-                          </Link>
-                        ) : (
-                          <OpenStoredFile kind="document" id={document.id} name={document.name} className="min-w-0 break-all underline">
-                            {document.name}
-                          </OpenStoredFile>
-                        )}
-                        {document.category && t.has(`folders.${document.category}`) && (
-                          <span className="shrink-0 text-sm text-muted-foreground md:text-[11px]">{t(`folders.${document.category}`)}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+              <div data-testid="project-files">
+                <DossierFiles
+                  dossierId={project.id}
+                  documents={project.documents}
+                  locked={project.status === "VERLOREN"}
+                />
+              </div>
             ),
           },
           {
