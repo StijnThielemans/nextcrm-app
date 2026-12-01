@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { saveWerffotoNumberingAction, saveWerffotoPdfAction } from "@/actions/crm/projectleiding/werffotos";
+import { saveWerffotoNumberingAction, saveWerffotoPdfAction, suggestWerffotoOpeningAction } from "@/actions/crm/projectleiding/werffotos";
 import { detectOpening } from "@/lib/projectleiding/opening-detect";
 import { buildNumberedPhotoPdf } from "@/lib/projectleiding/werffoto-pdf";
 import {
@@ -21,7 +21,8 @@ import {
 } from "@/lib/projectleiding/werffoto-numbering";
 
 const INVALID_NUMBER = "Gebruik bijvoorbeeld 0.1, 0.2a, -1.3b of P0.1.";
-const MARK_ON = "Klik in het midden van het raam. De vier hoeken worden zelf gezocht.";
+const MARK_ON = "Klik in het midden van het raam. Een lokaal Segment Anything-model zoekt de vier hoeken, dezelfde soort klik als in X-AnyLabeling. De foto blijft in Bestanden.";
+const MARK_SEEK = "Opening zoeken. De foto blijft in Bestanden.";
 const MARK_OFF = "Aanduidingsmodus gestopt.";
 const DETECT_MISS = "De hoeken zijn niet gevonden. Klik nu zelf de vier hoeken aan, met de klok mee.";
 const NO_PHOTOS = "Geen foto's in Bestanden van dit project.";
@@ -285,6 +286,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   const images = useRef(new Map<string, HTMLImageElement>());
   const dragRef = useRef<{ index: number; lastX: number; lastY: number; moved: boolean } | null>(null);
   const polygonRef = useRef<PhotoPoint[]>([]);
+  const seekingRef = useRef(false);
 
   const manual = shape === "polygon" || manualFallback;
   const active = photos[photoIndex] ?? null;
@@ -368,18 +370,42 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
       return;
     }
     if (markMode && !manual) {
-      const raster = rasterOf(image);
-      const found = raster ? detectOpening(raster, pos.x / sx, pos.y / sy) : null;
-      if (found) {
-        placeOpening(index, image, found);
-        return;
-      }
-      setManualFallback(true);
-      polygonRef.current = [];
-      setPolygon([]);
-      setHover(null);
-      setNotice(DETECT_MISS);
-      setStatus(DETECT_MISS);
+      if (seekingRef.current) return;
+      seekingRef.current = true;
+      setStatus(MARK_SEEK);
+      const photoX = pos.x / sx;
+      const photoY = pos.y / sy;
+      const placeFromEdges = () => {
+        const raster = rasterOf(image);
+        const found = raster ? detectOpening(raster, photoX, photoY) : null;
+        if (found) {
+          placeOpening(index, image, found);
+          return;
+        }
+        setManualFallback(true);
+        polygonRef.current = [];
+        setPolygon([]);
+        setHover(null);
+        setNotice(DETECT_MISS);
+        setStatus(DETECT_MISS);
+      };
+      void suggestWerffotoOpeningAction(workspace.id, photo.documentId, photoX, photoY)
+        .then((suggested) => {
+          const points = suggested.points?.filter((point): point is PhotoPoint => (
+            Array.isArray(point) && point.length >= 2 && Number.isFinite(point[0]) && Number.isFinite(point[1])
+          )).slice(0, 4);
+          if (points && points.length === 4) {
+            placeOpening(index, image, points);
+            return;
+          }
+          placeFromEdges();
+        })
+        .catch(() => {
+          placeFromEdges();
+        })
+        .finally(() => {
+          seekingRef.current = false;
+        });
       return;
     }
     const labelHit = hitLabel(annotations, pos, sx, sy);

@@ -26,6 +26,7 @@ import {
   numberingToSave,
   parseStoredPhotos,
   type PhotoAnnotation,
+  type PhotoPoint,
   type WerffotoSaveInput,
 } from "./werffoto-numbering";
 
@@ -118,6 +119,38 @@ export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): 
     nextNumber: row.werffoto_numbering?.next_number ?? "0.1",
     photos,
   };
+}
+
+/** One local Segment Anything click. The photo stays in Bestanden. */
+export async function suggestWerffotoOpening(
+  user: AuthzUser,
+  projectId: string,
+  documentId: string,
+  x: number,
+  y: number,
+): Promise<PhotoPoint[] | null> {
+  denyPartner(user);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const row = await prismadb.crm_Opportunities.findFirst({
+    where: {
+      id: projectId,
+      is_dossier: true,
+      execution_project_number: { not: null },
+      ...projectReadWhere(user),
+    },
+    select: {
+      documents: {
+        where: { document: { id: documentId, deletedAt: null } },
+        select: { document: { select: { id: true, document_name: true } } },
+      },
+    },
+  });
+  const name = row?.documents[0]?.document.document_name;
+  if (!name || !isWerffotoFileName(name)) return null;
+  const bytes = await readDocumentBytesById(documentId);
+  if (!bytes || bytes.length > PHOTO_BYTE_LIMIT) return null;
+  const { segmentOpening } = await import("./opening-sam");
+  return segmentOpening(bytes, x, y);
 }
 
 export async function saveWerffotoNumbering(

@@ -3,9 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
 import { SalesError } from "@/lib/sales/errors";
-import { saveWerffotoNumbering, saveWerffotoPdf } from "@/lib/projectleiding/werffoto-data";
+import { saveWerffotoNumbering, saveWerffotoPdf, suggestWerffotoOpening } from "@/lib/projectleiding/werffoto-data";
 
 const INVALID_NUMBER = "Gebruik bijvoorbeeld 0.1, 0.2a, -1.3b of P0.1.";
+
+export async function suggestWerffotoOpeningAction(projectId: string, documentId: string, x: number, y: number) {
+  try {
+    const user = await requireAuthenticated();
+    const points = await suggestWerffotoOpening(user, projectId, documentId, x, y);
+    return { points };
+  } catch (error) {
+    console.error("[werffoto] segment", error);
+    return { points: null };
+  }
+}
 
 export async function saveWerffotoNumberingAction(projectId: string, input: unknown) {
   try {

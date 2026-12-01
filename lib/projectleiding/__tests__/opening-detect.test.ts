@@ -1,5 +1,5 @@
 import { inflateRawSync } from "node:zlib";
-import { detectOpening, type Raster } from "../opening-detect";
+import { detectOpening, openingFromMask, type Raster } from "../opening-detect";
 import { photoAssetName, photoProjectArchive } from "../werffoto-archive";
 import { numberedPdfName, pdfProjectLabel, photoPageBox } from "../werffoto-pdf";
 
@@ -49,6 +49,19 @@ describe("opening from one click", () => {
       x >= 40 && x <= 160 && y >= 30 && y <= 120 ? [18, 22, 28] : [236, 236, 232]
     ));
     expect(detectOpening(raster, 10, 10)).toBeNull();
+  });
+});
+
+describe("opening from a segmentation mask", () => {
+  it("uses the box of the mask when the click is inside", () => {
+    const width = 220;
+    const height = 160;
+    const mask = new Uint8Array(width * height);
+    for (let y = 30; y <= 120; y += 1) {
+      for (let x = 40; x <= 160; x += 1) mask[y * width + x] = 1;
+    }
+    near(openingFromMask(mask, width, height, 100, 75), [[40, 30], [160, 30], [160, 120], [40, 120]], 0);
+    expect(openingFromMask(mask, width, height, 10, 10)).toBeNull();
   });
 });
 

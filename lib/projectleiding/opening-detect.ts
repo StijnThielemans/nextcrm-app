@@ -132,6 +132,26 @@ function cornersFromMask(mask: Uint8Array, width: number, height: number, px: nu
   return accept(extrema(points), width, height, px, py);
 }
 
+/** Four corners of a segmentation mask. The click has to land inside the opening. */
+export function openingFromMask(mask: Uint8Array, width: number, height: number, x: number, y: number): PhotoPoint[] | null {
+  if (mask.length !== width * height || width < 8 || height < 8) return null;
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let index = 0; index < mask.length; index += 1) {
+    if (!mask[index]) continue;
+    const px = index % width;
+    const py = (index - px) / width;
+    if (px < minX) minX = px;
+    if (py < minY) minY = py;
+    if (px > maxX) maxX = px;
+    if (py > maxY) maxY = py;
+  }
+  if (maxX < 0) return null;
+  return accept([[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]], width, height, Math.round(x), Math.round(y));
+}
+
 function extrema(points: PhotoPoint[]): PhotoPoint[] | null {
   if (points.length < 4) return null;
   let minSum = Number.POSITIVE_INFINITY;
