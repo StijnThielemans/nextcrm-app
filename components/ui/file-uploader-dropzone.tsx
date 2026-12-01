@@ -16,7 +16,7 @@ const UPLOADER_CONFIG: Record<
   UploaderEndpoint,
   { folder: "avatars" | "images" | "documents"; accept: Record<string, string[]>; maxSizeMB: number }
 > = {
-  profilePhotoUploader: { folder: "avatars", accept: { "image/*": [] }, maxSizeMB: 4 },
+  profilePhotoUploader: { folder: "avatars", accept: { "image/*": [], "image/heic": [".heic"], "image/heif": [".heif"] }, maxSizeMB: 4 },
   imageUploader: { folder: "images", accept: { "image/*": [], "image/heic": [".heic"], "image/heif": [".heif"] }, maxSizeMB: 4 },
   pdfUploader: { folder: "documents", accept: { "application/pdf": [".pdf"] }, maxSizeMB: 64 },
   docUploader: {

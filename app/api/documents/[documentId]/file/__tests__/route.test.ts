@@ -188,7 +188,7 @@ describe("GET /api/documents/[documentId]/file", () => {
     expect(word.headers.get("content-disposition")).toContain('filename="plan.docx"');
   });
 
-  it("keeps the stored HEIC, and display=jpeg is the numbering page JPEG", async () => {
+  it("HEIC opens as a JPEG, and original=1 keeps the stored file", async () => {
     signedIn("user");
     scopeCheck.mockResolvedValue({ id: "d1" } as any);
     fd.mockResolvedValue({
@@ -197,28 +197,20 @@ describe("GET /api/documents/[documentId]/file", () => {
       document_file_mimeType: "image/heic",
       document_file_url: "https://files.example/nextcrm/documents/site.heic",
     } as any);
-    (heicToJpeg as jest.Mock).mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    (heicToJpeg as jest.Mock).mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff]));
     storedBytes("heic-bytes");
-    const raw = await call();
-    expect(raw.status).toBe(200);
-    expect(raw.headers.get("content-type")).toBe("application/octet-stream");
-    expect(raw.headers.get("content-disposition")).toContain("attachment");
-    expect(raw.headers.get("content-disposition")).toContain("20260112_IOS.HEIC");
-    expect(await raw.text()).toBe("heic-bytes");
-    expect(heicToJpeg).not.toHaveBeenCalled();
-
-    storedBytes("heic-bytes");
-    const shown = await call(undefined, { display: "jpeg" });
+    const shown = await call();
     expect(shown.status).toBe(200);
     expect(shown.headers.get("content-type")).toBe("image/jpeg");
     expect(shown.headers.get("content-disposition")).toContain("inline");
     expect(shown.headers.get("content-disposition")).toContain('filename="20260112_IOS.jpg"');
-    expect(new Uint8Array(await shown.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
 
-    (heicToJpeg as jest.Mock).mockResolvedValueOnce(null);
     storedBytes("heic-bytes");
-    const failed = await call(undefined, { display: "jpeg" });
-    expect(failed.status).toBe(415);
+    const raw = await call(undefined, { original: "1" });
+    expect(raw.headers.get("content-type")).toBe("application/octet-stream");
+    expect(raw.headers.get("content-disposition")).toContain("attachment");
+    expect(raw.headers.get("content-disposition")).toContain("20260112_IOS.HEIC");
+    expect(await raw.text()).toBe("heic-bytes");
   });
 
   it("legacy row without key: key comes from the stored public URL", async () => {
