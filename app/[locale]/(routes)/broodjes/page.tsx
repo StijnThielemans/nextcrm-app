@@ -11,19 +11,20 @@ export const metadata = {
 };
 
 export default async function BroodjesPage() {
+  let viewerId: string;
   try {
-    await requireAuthenticated();
+    viewerId = (await requireAuthenticated()).id;
   } catch (error) {
     if (error instanceof AuthenticationError) redirect("/");
     throw error;
   }
 
-  const board = await getBroodjesBoard();
+  const board = await getBroodjesBoard(viewerId);
 
   return (
     <Container
       title="Broodjes"
-      description="Duid aan wie er is. Het rad kiest wie de broodjes haalt, en onthoudt dat per vrijdag."
+      description="Kies wie er is en vul het broodje in. Het rad kiest wie de bestelling haalt."
     >
       <BroodjesBoard initial={board} />
     </Container>

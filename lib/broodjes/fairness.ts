@@ -8,16 +8,34 @@ export const BROODJES_TIME_ZONE = "Europe/Brussels";
 /** Hoeveel vrijdagen het rad terugkijkt. Daarna weegt iedereen even zwaar. */
 export const BROODJES_MEMORY_WEEKS = 8;
 
-export const BUILTIN_BROODJES_NAMES = ["Jelle", "Robbe", "Jens", "Nicolas", "Uwee", "Stijn", "Aaron"] as const;
-
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
-const NAME_PATTERN = /^(?=.{1,40}$)[\p{L}](?:[\p{L}\p{M}'’.\- ]*[\p{L}\p{M}.])?$/u;
+const USER_KEY = /^user:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const NAME_PATTERN = /^(?=.{1,40}$)[A-Za-zÀ-ÖØ-öø-ÿ](?:[A-Za-zÀ-ÖØ-öø-ÿ'’.\- ]*[A-Za-zÀ-ÖØ-öø-ÿ.])?$/;
 
 export type FridayPick = {
   friday: string;
-  name: string;
+  personKey: string;
 };
+
+/** Sleutel van een gebruiker. Het rad weegt daarop, niet op de getoonde naam. */
+export function userPersonKey(userId: string): string {
+  return `user:${userId}`;
+}
+
+/** Sleutel van een zelf toegevoegde naam. */
+export function namePersonKey(name: string): string {
+  return `name:${broodjesNameKey(name)}`;
+}
+
+export function isUserPersonKey(value: string): boolean {
+  return USER_KEY.test(value);
+}
+
+export function normalizeSandwich(raw: string): string {
+  return raw.replace(/\s+/g, " ").trim().slice(0, 80);
+}
 
 export function normalizeBroodjesName(raw: string): string {
   return raw.trim().replace(/\s+/g, " ");
@@ -97,10 +115,9 @@ export function formatFriday(iso: string, style: "long" | "short" = "long"): str
  */
 export function weightsFor(present: readonly string[], history: readonly FridayPick[], currentFriday: string): number[] {
   const past = history.filter((pick) => pick.friday < currentFriday);
-  return present.map((name) => {
-    const key = broodjesNameKey(name);
+  return present.map((personKey) => {
     const last = past.reduce<string | null>((latest, pick) => {
-      if (broodjesNameKey(pick.name) !== key) return latest;
+      if (pick.personKey !== personKey) return latest;
       if (latest == null || pick.friday > latest) return pick.friday;
       return latest;
     }, null);
@@ -110,16 +127,15 @@ export function weightsFor(present: readonly string[], history: readonly FridayP
   });
 }
 
-/** Aanwezigen in de volgorde van het rad. Onbekende namen vallen weg. */
+/** Gekozen sleutels in de volgorde van het rad. Onbekende sleutels vallen weg. */
 export function rosterOrder(roster: readonly string[], selected: readonly string[]): string[] {
-  const wanted = new Set(selected.map((name) => broodjesNameKey(normalizeBroodjesName(name))));
+  const wanted = new Set(selected);
   const seen = new Set<string>();
   const ordered: string[] = [];
-  for (const name of roster) {
-    const key = broodjesNameKey(name);
+  for (const key of roster) {
     if (!wanted.has(key) || seen.has(key)) continue;
     seen.add(key);
-    ordered.push(name);
+    ordered.push(key);
   }
   return ordered;
 }
@@ -139,21 +155,12 @@ export function pickWeighted(names: readonly string[], weights: readonly number[
 }
 
 /**
- * Hoek van het label, met de klok mee vanaf 12 uur.
- * Eén schijf heeft geen naad: de naam blijft bovenaan, onder de wijzer.
- */
-export function wheelSegmentAngle(count: number, index: number): number {
-  if (count < 1 || index < 0 || index >= count) throw new Error("Segment buiten het rad.");
-  if (count === 1) return 0;
-  return (index + 0.5) * (360 / count);
-}
-
-/**
  * Rotatie in graden rechtsom zodat het midden van het segment onder de wijzer
  * bovenaan valt. Telt minstens `turns` volle toeren vanaf `current`.
  */
 export function wheelLandingRotation(current: number, count: number, index: number, turns = 5): number {
-  const center = wheelSegmentAngle(count, index);
+  if (count < 1 || index < 0 || index >= count) throw new Error("Segment buiten het rad.");
+  const center = (index + 0.5) * (360 / count);
   const landing = (360 - center) % 360;
   const currentMod = ((current % 360) + 360) % 360;
   let delta = landing - currentMod;

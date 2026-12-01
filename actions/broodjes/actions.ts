@@ -2,12 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
-import { BroodjesError, addBroodjesPerson, removeBroodjesPerson, spinBroodjes } from "@/lib/broodjes/data";
-import type { BroodjesBoard, BroodjesSpin } from "@/lib/broodjes/types";
+import {
+  BroodjesError,
+  addBroodjesPerson,
+  removeBroodjesPerson,
+  saveBroodjesSandwich,
+  spinBroodjes,
+} from "@/lib/broodjes/data";
+import type { BroodjesBoard, BroodjesSpin, BroodjesSpinEntry } from "@/lib/broodjes/types";
 
 const TEXT: Record<BroodjesError["code"], string> = {
-  empty: "Duid minstens één iemand aan.",
-  unknown: "Die naam staat niet op het rad.",
+  empty: "Kies eerst wie er is.",
+  unknown: "Die gebruiker staat niet op het rad.",
   duplicate: "Die naam staat er al bij.",
   invalid: "Geef een gewone naam, zonder extra tekens.",
   missing: "Die naam staat er niet meer bij.",
@@ -26,8 +32,8 @@ function refresh() {
 
 export async function addBroodjesNameAction(name: string): Promise<{ error: string } | { board: BroodjesBoard; name: string }> {
   try {
-    await requireAuthenticated();
-    const added = await addBroodjesPerson(name);
+    const user = await requireAuthenticated();
+    const added = await addBroodjesPerson(user.id, name);
     refresh();
     return added;
   } catch (error) {
@@ -37,8 +43,8 @@ export async function addBroodjesNameAction(name: string): Promise<{ error: stri
 
 export async function removeBroodjesNameAction(id: string): Promise<{ error: string } | { board: BroodjesBoard }> {
   try {
-    await requireAuthenticated();
-    const board = await removeBroodjesPerson(id);
+    const user = await requireAuthenticated();
+    const board = await removeBroodjesPerson(user.id, id);
     refresh();
     return { board };
   } catch (error) {
@@ -46,10 +52,24 @@ export async function removeBroodjesNameAction(id: string): Promise<{ error: str
   }
 }
 
-export async function spinBroodjesAction(selected: string[]): Promise<{ error: string } | BroodjesSpin> {
+export async function saveBroodjesSandwichAction(
+  personKey: string,
+  sandwich: string,
+): Promise<{ error: string } | { board: BroodjesBoard }> {
   try {
-    await requireAuthenticated();
-    const spun = await spinBroodjes(selected);
+    const user = await requireAuthenticated();
+    const board = await saveBroodjesSandwich(user.id, personKey, sandwich);
+    refresh();
+    return { board };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function spinBroodjesAction(entries: BroodjesSpinEntry[]): Promise<{ error: string } | BroodjesSpin> {
+  try {
+    const user = await requireAuthenticated();
+    const spun = await spinBroodjes(user.id, entries);
     refresh();
     return spun;
   } catch (error) {

@@ -4,43 +4,50 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { addBroodjesNameAction, removeBroodjesNameAction, spinBroodjesAction } from "@/actions/broodjes/actions";
-import { rosterOrder, wheelLandingRotation, wheelSegmentAngle } from "@/lib/broodjes/fairness";
-import type { BroodjesBoard } from "@/lib/broodjes/types";
+import { addBroodjesNameAction, removeBroodjesNameAction, saveBroodjesSandwichAction, spinBroodjesAction } from "@/actions/broodjes/actions";
+import { rosterOrder, wheelLandingRotation } from "@/lib/broodjes/fairness";
+import type { BroodjesBoard as Board, BroodjesLine } from "@/lib/broodjes/types";
 import { cn } from "@/lib/utils";
 
 const SEGMENT_COLORS = ["#f0c36a", "#e07a5f", "#81b29a", "#f2cc8f", "#e6a07c", "#c9d4a3", "#efb8b2", "#d4a373"];
 const SPIN_MS = 4200;
 const CRY_MS = 3400;
 
-function personId(name: string) {
-  return `broodjes-${encodeURIComponent(name)}`;
+function personId(key: string) {
+  return `broodjes-${encodeURIComponent(key)}`;
+}
+
+function presentFrom(board: Board): Record<string, boolean> {
+  const chosen = new Set(board.lineup.map((line) => line.key));
+  return Object.fromEntries(board.people.map((person) => [person.key, chosen.has(person.key)]));
 }
 
 type Phase = "idle" | "spinning" | "cry" | "winner";
 
-export function BroodjesBoard({ initial }: { initial: BroodjesBoard }) {
+export function BroodjesBoard({ initial }: { initial: Board }) {
   const [board, setBoard] = useState(initial);
-  const [present, setPresent] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(initial.people.map((person) => [person.name, true])),
+  const [present, setPresent] = useState<Record<string, boolean>>(() => presentFrom(initial));
+  const [sandwiches, setSandwiches] = useState<Record<string, string>>(() =>
+    Object.fromEntries(initial.people.map((person) => [person.key, person.sandwich])),
   );
   const [phase, setPhase] = useState<Phase>("idle");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [winner, setWinner] = useState<string | null>(initial.currentPick);
+  const [winner, setWinner] = useState<{ key: string; name: string } | null>(initial.currentPick);
+  const [orderLines, setOrderLines] = useState<BroodjesLine[]>(initial.lineup);
   const [frozen, setFrozen] = useState<string[] | null>(null);
   const [rotation, setRotation] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
   const wheelRef = useRef<HTMLDivElement>(null);
 
   const locked = pending || phase === "spinning" || phase === "cry";
-  const spinLabel = pending
-    ? "Het rad telt de vrijdagen…"
-    : board.currentPick || phase === "winner"
-      ? "Opnieuw draaien"
-      : "Draai het rad";
-  const selected = board.people.filter((person) => present[person.name]).map((person) => person.name);
-  const shown = frozen ?? rosterOrder(board.people.map((person) => person.name), selected);
+  const spinLabel = pending ? "Het rad telt de vrijdagen…" : board.currentPick || phase === "winner" ? "Opnieuw draaien" : "Draai het rad";
+  const selected = board.people.filter((person) => present[person.key]);
+  const shownKeys = frozen ?? rosterOrder(
+    board.people.map((person) => person.key),
+    selected.map((person) => person.key),
+  );
+  const shown = shownKeys.map((key) => board.people.find((person) => person.key === key)?.name ?? key);
 
   useEffect(() => {
     const node = wheelRef.current;
@@ -67,20 +74,27 @@ export function BroodjesBoard({ initial }: { initial: BroodjesBoard }) {
     return () => window.clearTimeout(timer);
   }, [phase, reduceMotion]);
 
-  function absorb(next: BroodjesBoard) {
+  function absorb(next: Board, checkKey?: string) {
     setBoard(next);
+    setOrderLines(next.lineup);
     setPresent((prev) => {
       const kept: Record<string, boolean> = {};
-      for (const person of next.people) kept[person.name] = prev[person.name] ?? true;
+      for (const person of next.people) kept[person.key] = prev[person.key] ?? false;
+      if (checkKey) kept[checkKey] = true;
+      return kept;
+    });
+    setSandwiches((prev) => {
+      const kept: Record<string, string> = {};
+      for (const person of next.people) kept[person.key] = prev[person.key] ?? person.sandwich;
       return kept;
     });
   }
 
-  function toggle(name: string, checked: boolean) {
+  function toggle(key: string, checked: boolean) {
     if (locked) return;
     setFrozen(null);
     setPhase("idle");
-    setPresent((prev) => ({ ...prev, [name]: checked }));
+    setPresent((prev) => ({ ...prev, [key]: checked }));
   }
 
   async function onAdd(event: React.FormEvent<HTMLFormElement>) {
@@ -97,7 +111,20 @@ export function BroodjesBoard({ initial }: { initial: BroodjesBoard }) {
     }
     setError(null);
     form.reset();
-    absorb(result.board);
+    const added = result.board.people.find((person) => person.custom && person.name === result.name);
+    absorb(result.board, added?.key);
+  }
+
+  async function onSandwichBlur(key: string) {
+    if (locked) return;
+    const result = await saveBroodjesSandwichAction(key, sandwiches[key] ?? "");
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    setError(null);
+    setBoard(result.board);
+    setOrderLines(result.board.lineup);
   }
 
   async function onRemove(id: string) {
@@ -121,20 +148,23 @@ export function BroodjesBoard({ initial }: { initial: BroodjesBoard }) {
     setError(null);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setReduceMotion(reduce);
-    const result = await spinBroodjesAction(selected);
+    const result = await spinBroodjesAction(
+      selected.map((person) => ({ key: person.key, sandwich: sandwiches[person.key] ?? "" })),
+    );
     setPending(false);
     if ("error" in result) {
       setError(result.error);
       return;
     }
-    const index = result.order.indexOf(result.name);
+    const index = result.order.indexOf(result.key);
     if (index < 0) {
       setError("Het rad hapert. Probeer nog eens.");
       return;
     }
     setBoard(result.board);
+    setOrderLines(result.lines);
     setFrozen(result.order);
-    setWinner(result.name);
+    setWinner({ key: result.key, name: result.name });
     setRotation((current) => wheelLandingRotation(current, result.order.length, index));
     setPhase(reduce ? "cry" : "spinning");
   }
@@ -146,30 +176,51 @@ export function BroodjesBoard({ initial }: { initial: BroodjesBoard }) {
           <h2 id="broodjes-aanwezig" className="text-lg font-semibold">
             Wie is er?
           </h2>
-          <p className="text-sm text-muted-foreground">{board.fridayLabel}. Alleen de aanwezigen komen op het rad.</p>
+          <p className="text-sm text-muted-foreground">
+            {board.fridayLabel}. Kies eerst de gebruikers. Alleen zij komen op het rad, en ieder vult zijn broodje in.
+          </p>
         </div>
+        {board.people.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Er zijn nog geen actieve gebruikers.</p>
+        ) : null}
         <ul className="flex flex-col gap-2">
           {board.people.map((person) => (
-            <li key={person.id ?? person.name} className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2">
-              <Checkbox
-                id={personId(person.name)}
-                checked={present[person.name] ?? false}
-                disabled={locked}
-                onCheckedChange={(checked) => toggle(person.name, checked === true)}
-              />
-              <label htmlFor={personId(person.name)} className="min-w-0 flex-1 truncate text-sm font-medium">
-                {person.name}
-              </label>
-              {person.custom && person.id ? (
-                <button
-                  type="button"
-                  className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50"
+            <li key={person.key} className="rounded-xl border bg-card px-3 py-2">
+              <div className="flex items-center gap-3">
+                <Checkbox
+                  id={personId(person.key)}
+                  checked={present[person.key] ?? false}
                   disabled={locked}
-                  onClick={() => onRemove(person.id as string)}
-                >
-                  <span className="sr-only">Verwijder {person.name}</span>
-                  <span aria-hidden>Weg</span>
-                </button>
+                  onCheckedChange={(checked) => toggle(person.key, checked === true)}
+                />
+                <label htmlFor={personId(person.key)} className="min-w-0 flex-1 truncate text-sm font-medium">
+                  {person.name}
+                  {person.key === board.viewerKey ? <span className="ml-2 text-xs font-normal text-muted-foreground">jij</span> : null}
+                </label>
+                {person.custom && person.customId ? (
+                  <button
+                    type="button"
+                    className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50"
+                    disabled={locked}
+                    onClick={() => onRemove(person.customId as string)}
+                  >
+                    <span className="sr-only">Verwijder {person.name}</span>
+                    <span aria-hidden>Weg</span>
+                  </button>
+                ) : null}
+              </div>
+              {present[person.key] ? (
+                <Input
+                  className="mt-2"
+                  value={sandwiches[person.key] ?? ""}
+                  maxLength={80}
+                  placeholder={person.key === board.viewerKey ? "Jouw broodje" : "Broodje"}
+                  aria-label={`Broodje van ${person.name}`}
+                  autoComplete="off"
+                  disabled={locked}
+                  onChange={(event) => setSandwiches((prev) => ({ ...prev, [person.key]: event.target.value }))}
+                  onBlur={() => onSandwichBlur(person.key)}
+                />
               ) : null}
             </li>
           ))}
@@ -192,7 +243,7 @@ export function BroodjesBoard({ initial }: { initial: BroodjesBoard }) {
               Toevoegen
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">Alleen de naam. Die komt op het rad en telt mee op vrijdag.</p>
+          <p className="text-xs text-muted-foreground">Alleen een naam, naast de gebruikers. Die komt op het rad en telt mee op vrijdag.</p>
         </form>
       </section>
 
@@ -234,10 +285,13 @@ export function BroodjesBoard({ initial }: { initial: BroodjesBoard }) {
           ) : null}
 
           {phase === "winner" && winner ? (
-            <div className="px-4 text-center">
+            <div className="w-full max-w-md px-4 text-center">
               <p className="text-sm font-medium uppercase tracking-[0.2em] text-muted-foreground">Deze vrijdag</p>
-              <p className="mt-2 text-5xl font-black tracking-tight text-balance sm:text-7xl">{winner}</p>
-              <p className="mt-3 text-lg">haalt de broodjes.</p>
+              <p className="mt-2 text-5xl font-black tracking-tight text-balance sm:text-7xl">{winner.name}</p>
+              <p className="mt-3 text-lg">
+                {winner.key === board.viewerKey ? "Jij haalt de bestelling." : "haalt de bestelling."}
+              </p>
+              <OrderList lines={orderLines} />
             </div>
           ) : null}
         </div>
@@ -246,11 +300,16 @@ export function BroodjesBoard({ initial }: { initial: BroodjesBoard }) {
           {spinLabel}
         </Button>
         {phase === "idle" && board.currentPick ? (
-          <p className="text-center text-sm">
-            Deze vrijdag haalt <span className="font-semibold">{board.currentPick}</span> de broodjes. Opnieuw draaien vervangt die keuze.
+          <div className="w-full max-w-md text-center text-sm">
+            <p>
+              Deze vrijdag haalt <span className="font-semibold">{board.currentPick.name}</span> de bestelling. Opnieuw draaien vervangt die keuze.
+            </p>
+            <OrderList lines={orderLines} />
+          </div>
+        ) : phase === "winner" ? null : (
+          <p className="text-center text-sm text-muted-foreground">
+            {selected.length === 0 ? "Kies eerst wie er is." : "Wie de vorige vrijdagen al ging, heeft minder kans."}
           </p>
-        ) : (
-          <p className="text-center text-sm text-muted-foreground">Wie de vorige vrijdagen al ging, heeft minder kans.</p>
         )}
         {error ? (
           <p role="alert" className="text-sm text-destructive">
@@ -282,7 +341,7 @@ function Wheel({ names }: { names: string[] }) {
   if (names.length === 0) {
     return (
       <div className="grid aspect-square place-items-center rounded-full border-4 border-dashed border-amber-700/30 px-8 text-center text-sm text-muted-foreground">
-        Duid aan wie er is
+        Kies eerst wie er is
       </div>
     );
   }
@@ -301,25 +360,17 @@ function Wheel({ names }: { names: string[] }) {
         names.map((name, index) => {
           const start = index * slice;
           const end = start + slice;
-          return (
-            <path
-              key={name}
-              d={slicePath(center, radius, start, end)}
-              fill={SEGMENT_COLORS[index % SEGMENT_COLORS.length]}
-              stroke="#fffaf3"
-              strokeWidth="2"
-            />
-          );
+          return <path key={index} d={slicePath(center, radius, start, end)} fill={SEGMENT_COLORS[index % SEGMENT_COLORS.length]} stroke="#fffaf3" strokeWidth="2" />;
         })
       )}
       <circle cx={center} cy={center} r={radius} fill="none" stroke="#3b2718" strokeWidth="8" />
       {names.map((name, index) => {
-        const mid = wheelSegmentAngle(names.length, index);
+        const mid = names.length === 1 ? 0 : (index + 0.5) * slice;
         const flip = mid > 90 && mid < 270;
         const outward = radius * 0.62;
         const y = center - outward;
         return (
-          <g key={name} transform={`rotate(${mid} ${center} ${center})`}>
+          <g key={`${name}-${index}`} transform={`rotate(${mid} ${center} ${center})`}>
             <text
               x={center}
               y={y}
@@ -338,6 +389,20 @@ function Wheel({ names }: { names: string[] }) {
       })}
       <circle cx={center} cy={center} r={26} fill="#fffaf3" stroke="#3b2718" strokeWidth="4" />
     </svg>
+  );
+}
+
+function OrderList({ lines }: { lines: BroodjesLine[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <ul className="mt-4 divide-y text-left text-sm">
+      {lines.map((line) => (
+        <li key={line.key} className="flex items-baseline justify-between gap-4 py-2">
+          <span className="font-medium">{line.name}</span>
+          <span className={line.sandwich ? "" : "text-muted-foreground"}>{line.sandwich || "geen broodje ingevuld"}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
