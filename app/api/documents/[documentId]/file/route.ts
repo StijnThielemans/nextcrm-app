@@ -17,6 +17,7 @@ import {
   isUploadThingUrl,
   keyFromUrl,
 } from "@/lib/documents/file-key";
+import { heicToJpeg, isHeicDocument, jpegFileName } from "@/lib/documents/heic";
 import { desktopOpenHeaders } from "@/lib/documents/open-file";
 import { verifyOpenToken } from "@/lib/documents/open-token";
 
@@ -81,6 +82,40 @@ export async function GET(
   }
   if (!object.Body) return notFoundOrForbiddenResponse();
 
+  // Browsers do not draw HEIC. Every view of the file gets a JPEG. The stored
+  // object stays HEIC; ?original=1 is the raw file.
+  const original = request.nextUrl.searchParams.get("original") === "1";
+  if (!original && isHeicDocument(doc.document_name, doc.document_file_mimeType)) {
+    let raw: Uint8Array | null = null;
+    try {
+      raw = await readObjectBytes(object.Body);
+      const jpeg = await heicToJpeg(raw);
+      if (jpeg) {
+        const headers = new Headers({
+          "Content-Type": "image/jpeg",
+          "Content-Disposition": documentContentDisposition(jpegFileName(doc.document_name), true),
+          "Content-Length": String(jpeg.length),
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "private, no-store",
+        });
+        if (openedByToken) headers.set("Referrer-Policy", "no-referrer");
+        return new NextResponse(new Uint8Array(jpeg), { headers });
+      }
+    } catch (error) {
+      console.error("[documents] heic display", error);
+    }
+    if (raw) {
+      const headers = new Headers({
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": documentContentDisposition(doc.document_name, false),
+        "Content-Length": String(raw.byteLength),
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+      });
+      return new NextResponse(raw, { headers });
+    }
+  }
+
   const desktop = openedByToken
     ? desktopOpenHeaders(doc.document_name, doc.document_file_mimeType)
     : null;
@@ -95,4 +130,30 @@ export async function GET(
   if (object.ContentLength != null) headers.set("Content-Length", String(object.ContentLength));
 
   return new NextResponse(object.Body.transformToWebStream(), { headers });
+}
+
+async function readObjectBytes(body: {
+  transformToByteArray?: () => Promise<Uint8Array>;
+  transformToWebStream?: () => ReadableStream<Uint8Array>;
+}): Promise<Uint8Array> {
+  if (typeof body.transformToByteArray === "function") return body.transformToByteArray();
+  if (typeof body.transformToWebStream !== "function") throw new Error("empty body");
+  const reader = body.transformToWebStream().getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const step = await reader.read();
+    if (step.done) break;
+    if (step.value) {
+      chunks.push(step.value);
+      total += step.value.byteLength;
+    }
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
 }

@@ -39,6 +39,7 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    "types/heic-convert.d.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],

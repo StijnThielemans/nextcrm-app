@@ -30,6 +30,8 @@ const EXTENSION_LAUNCH: Record<string, FileLaunch> = {
   jpeg: "image",
   gif: "image",
   webp: "image",
+  heic: "image",
+  heif: "image",
 };
 
 const MIME_LAUNCH: Record<string, FileLaunch> = {
@@ -47,6 +49,10 @@ const MIME_LAUNCH: Record<string, FileLaunch> = {
   "image/png": "image",
   "image/gif": "image",
   "image/webp": "image",
+  "image/heic": "image",
+  "image/heif": "image",
+  "image/heic-sequence": "image",
+  "image/heif-sequence": "image",
 };
 
 const MIME_BY_EXTENSION: Record<string, string> = {

@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { createDocument } from "@/actions/documents/create-document";
+import { canonicalUploadType } from "@/lib/upload-content-types";
 import { checkDuplicate } from "@/actions/documents/check-duplicate";
 import { Plus } from "lucide-react";
 
@@ -21,6 +22,8 @@ const ACCEPTED_TYPES: Record<string, string[]> = {
   "image/png": [".png"],
   "image/gif": [".gif"],
   "image/webp": [".webp"],
+  "image/heic": [".heic"],
+  "image/heif": [".heif"],
   "application/msword": [".doc"],
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
   "text/plain": [".txt"],
@@ -80,26 +83,30 @@ export function BulkUploadModal({ accountId }: BulkUploadModalProps) {
     updateFile(index, { status: "uploading", progress: 10 });
 
     try {
-      const folder = item.file.type.startsWith("image/") ? "images" : "documents";
+      const contentType = canonicalUploadType(item.file.name, item.file.type);
+      if (!contentType) throw new Error("Dit bestandstype is niet toegestaan.");
+      const folder = contentType.startsWith("image/") ? "images" : "documents";
       const res = await fetch("/api/upload/presigned-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           filename: item.file.name,
-          contentType: item.file.type,
+          contentType,
           folder,
         }),
       });
 
       if (!res.ok) throw new Error("Failed to get presigned URL");
-      const { presignedUrl, key } = await res.json();
+      const signed = (await res.json()) as { presignedUrl: string; key: string; contentType?: string };
+      const { presignedUrl, key } = signed;
+      const storedType = signed.contentType || contentType;
 
       updateFile(index, { progress: 30 });
 
       const uploadRes = await fetch(presignedUrl, {
         method: "PUT",
         body: item.file,
-        headers: { "Content-Type": item.file.type },
+        headers: { "Content-Type": storedType },
       });
       if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`);
 
@@ -109,7 +116,7 @@ export function BulkUploadModal({ accountId }: BulkUploadModalProps) {
         name: item.file.name,
         key,
         size: item.file.size,
-        mimeType: item.file.type,
+        mimeType: storedType,
         contentHash: item.hash,
         accountId,
       });

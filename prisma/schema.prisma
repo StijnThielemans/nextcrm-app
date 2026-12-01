@@ -373,6 +373,8 @@ model crm_Opportunities {
   accepted_quote       crm_ExternalQuotes?             @relation("AcceptedQuote", fields: [accepted_quote_id], references: [id], onDelete: Restrict)
   planning_items       crm_PlanningItems[]
   planning_assignments crm_PlanningAssignments[]
+  /// Raamnummers op de werffoto's. De fotobestanden blijven de documenten van het dossier.
+  werffoto_numbering   crm_WerffotoNumbering?
 
   deletedAt            DateTime?
   deletedBy            String?   @db.Uuid
@@ -394,6 +396,19 @@ model crm_Opportunities {
   @@index([is_dossier, follow_up_date])
   @@index([is_dossier, request_date])
   @@index([accepted_quote_id])
+}
+
+/// Numbering on the dossier's existing site photos. Photo bytes stay on Documents.
+model crm_WerffotoNumbering {
+  id             String   @id @default(uuid()) @db.Uuid
+  opportunity_id String   @unique @db.Uuid
+  floor_code     String   @default("0")
+  next_number    String   @default("0.1")
+  photos         Json     @default("[]")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  opportunity crm_Opportunities @relation(fields: [opportunity_id], references: [id], onDelete: Cascade)
 }
 
 enum crm_Approval_Status {

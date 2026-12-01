@@ -9,6 +9,13 @@ jest.mock("@/lib/prisma", () => ({
 jest.mock("@/lib/prisma-base", () => ({
   prismaBase: { documents: { findUnique: jest.fn() } },
 }));
+jest.mock("@/lib/documents/heic", () => {
+  const actual = jest.requireActual("@/lib/documents/heic");
+  return {
+    ...actual,
+    heicToJpeg: jest.fn(async () => Buffer.from([0xff, 0xd8, 0xff, 0xd9])),
+  };
+});
 jest.mock("@/lib/minio", () => ({
   MINIO_BUCKET: "nextcrm",
   MINIO_PUBLIC_URL: "https://files.example",
@@ -21,6 +28,7 @@ import { getSession } from "@/lib/auth-server";
 import { prismadb } from "@/lib/prisma";
 import { prismaBase } from "@/lib/prisma-base";
 import { minioClient } from "@/lib/minio";
+import { heicToJpeg } from "@/lib/documents/heic";
 import { GET } from "../route";
 import { signOpenToken } from "@/lib/documents/open-token";
 
@@ -40,13 +48,15 @@ function fetchedKey() {
 }
 
 function storedBytes(bytes: string) {
+  const buffer = Buffer.from(bytes);
   (minioClient.send as jest.Mock).mockResolvedValue({
-    ContentLength: Buffer.byteLength(bytes),
+    ContentLength: buffer.length,
     Body: {
+      transformToByteArray: async () => Uint8Array.from(buffer),
       transformToWebStream: () =>
         new ReadableStream({
           start(controller) {
-            controller.enqueue(Buffer.from(bytes));
+            controller.enqueue(buffer);
             controller.close();
           },
         }),
@@ -54,9 +64,10 @@ function storedBytes(bytes: string) {
   });
 }
 
-function call(open?: string) {
+function call(open?: string, query?: Record<string, string>) {
   const url = new URL("http://localhost/api/documents/d1/file");
   if (open) url.searchParams.set("open", open);
+  for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
   return GET(new NextRequest(url), {
     params: Promise.resolve({ documentId: "d1" }),
   });
@@ -177,6 +188,31 @@ describe("GET /api/documents/[documentId]/file", () => {
     expect(word.headers.get("content-disposition")).toContain('filename="plan.docx"');
   });
 
+  it("HEIC opens as a JPEG, and original=1 keeps the stored file", async () => {
+    signedIn("user");
+    scopeCheck.mockResolvedValue({ id: "d1" } as any);
+    fd.mockResolvedValue({
+      key: "documents/site.heic",
+      document_name: "20260112_IOS.HEIC",
+      document_file_mimeType: "image/heic",
+      document_file_url: "https://files.example/nextcrm/documents/site.heic",
+    } as any);
+    (heicToJpeg as jest.Mock).mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff]));
+    storedBytes("heic-bytes");
+    const shown = await call();
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("content-type")).toBe("image/jpeg");
+    expect(shown.headers.get("content-disposition")).toContain("inline");
+    expect(shown.headers.get("content-disposition")).toContain('filename="20260112_IOS.jpg"');
+
+    storedBytes("heic-bytes");
+    const raw = await call(undefined, { original: "1" });
+    expect(raw.headers.get("content-type")).toBe("application/octet-stream");
+    expect(raw.headers.get("content-disposition")).toContain("attachment");
+    expect(raw.headers.get("content-disposition")).toContain("20260112_IOS.HEIC");
+    expect(await raw.text()).toBe("heic-bytes");
+  });
+
   it("legacy row without key: key comes from the stored public URL", async () => {
     signedIn("user");
     scopeCheck.mockResolvedValue({ id: "d1" } as any);
@@ -258,4 +294,5 @@ describe("GET /api/documents/[documentId]/file", () => {
     expect(res.status).toBe(404);
     expect(minioClient.send).not.toHaveBeenCalled();
   });
+
 });

@@ -12,6 +12,9 @@ describe("file open target", () => {
     expect(fileLaunch("deck.ppt", "application/vnd.ms-powerpoint")).toBe("powerpoint");
     expect(fileLaunch("foto.png", "image/png")).toBe("image");
     expect(fileLaunch("foto.jpg", "image/jpeg; charset=binary")).toBe("image");
+    expect(fileLaunch("20260112_IOS.HEIC", "")).toBe("image");
+    expect(fileLaunch("foto.heif", "application/octet-stream")).toBe("image");
+    expect(fileLaunch("foto", "image/heic")).toBe("image");
     expect(fileLaunch("scan", "application/pdf")).toBe("pdf");
     expect(fileLaunch("logo.svg", "image/svg+xml")).toBe("download");
     expect(fileLaunch("notities.txt", "text/plain")).toBe("download");

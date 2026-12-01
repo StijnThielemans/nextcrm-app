@@ -1,6 +1,7 @@
 import MsgReader, { type FieldsData } from "@kenjiuno/msgreader";
 import { simpleParser, type Attachment, type ParsedMail } from "mailparser";
 import sanitizeHtml from "sanitize-html";
+import { looksLikeHeic } from "@/lib/documents/heic";
 import { isDocumentKey } from "@/lib/documents/file-key";
 import { SalesError } from "./errors";
 
@@ -68,7 +69,7 @@ export function attachmentDisposition(fileName: string, inline: boolean): string
 }
 
 /** Raster images only. SVG and HTML are never treated as a preview. */
-export function imageContentType(bytes: Buffer): "image/png" | "image/jpeg" | "image/gif" | "image/webp" | null {
+export function imageContentType(bytes: Buffer): "image/png" | "image/jpeg" | "image/gif" | "image/webp" | "image/heic" | null {
   if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   if (bytes.length >= 6) {
@@ -82,6 +83,7 @@ export function imageContentType(bytes: Buffer): "image/png" | "image/jpeg" | "i
   ) {
     return "image/webp";
   }
+  if (looksLikeHeic(bytes)) return "image/heic";
   return null;
 }
 
