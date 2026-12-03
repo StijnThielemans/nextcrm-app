@@ -10,6 +10,16 @@ import { SalesError } from "./errors";
 import { formatProjectNumber, projectCreationAllowed, projectNumberYear } from "./project-number";
 import { asDate, dateKey, workDaySpanUpdate } from "./planning";
 import { applyWorkDaySpanCrew } from "./planning-data";
+import {
+  knownGlassType,
+  knownSeries,
+  parseCheckIn,
+  parseGlassType,
+  parseMeasurementDate,
+  parseSeries,
+  type GlassTypeId,
+  type WindowSeriesId,
+} from "./project-overview";
 import { parseWorkDays } from "./work-days";
 
 type RawClient = { $queryRaw: <T = unknown>(query: Prisma.Sql) => Promise<T> };
@@ -376,7 +386,7 @@ export type ProjectScreenAddress = {
   role: string | null;
 };
 
-/** One project page. New photo fields have no column yet and stay off this object. */
+/** One project page. Cells without a column stay off this object. */
 export type ProjectScreenData = {
   id: string;
   projectNumber: string;
@@ -385,6 +395,10 @@ export type ProjectScreenData = {
   status: string;
   seller: string | null;
   projectLeader: string | null;
+  series: WindowSeriesId[];
+  glassType: GlassTypeId | null;
+  measurementDate: string | null;
+  checkIn: string | null;
   /** Whole days for later planning. Empty until someone fills them in. */
   chassisWorkDays: number | null;
   glassWorkDays: number | null;
@@ -430,6 +444,10 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       dossier_status: true,
       seller_name: true,
       project_leader: true,
+      series_choices: true,
+      glass_type: true,
+      measurement_date: true,
+      check_in_at_work: true,
       chassis_work_days: true,
       glass_work_days: true,
       chassis_plan_start: true,
@@ -535,6 +553,10 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
     }),
     seller: row.seller_name ?? row.assigned_to_user?.name ?? null,
     projectLeader: row.project_leader,
+    series: knownSeries(row.series_choices),
+    glassType: knownGlassType(row.glass_type),
+    measurementDate: dateKey(row.measurement_date),
+    checkIn: row.check_in_at_work?.trim() ? row.check_in_at_work.trim() : null,
     chassisWorkDays: row.chassis_work_days,
     glassWorkDays: row.glass_work_days,
     chassisPlanStart: dateKey(row.chassis_plan_start),
@@ -637,6 +659,82 @@ export async function setPlanningWorkDays(
       { field: "chassis_work_days", old: row.chassis_work_days, new: chassis },
       { field: "glass_work_days", old: row.glass_work_days, new: glass },
     ].filter((change) => change.old !== change.new),
+    userId: user.id,
+  });
+}
+
+/**
+ * Stores series, glass type, survey date and check-in from the project overview.
+ * Only keys present on the input are written. Office planning and projectleiding stay as they are.
+ */
+export async function setProjectOverview(
+  user: AuthzUser,
+  projectId: string,
+  input: {
+    series?: unknown;
+    glass?: unknown;
+    measurementDate?: unknown;
+    checkIn?: unknown;
+  },
+) {
+  denyPartner(user);
+  const series = "series" in input ? parseSeries(input.series) : undefined;
+  const glass = "glass" in input ? parseGlassType(input.glass) : undefined;
+  const measurementDate = "measurementDate" in input ? parseMeasurementDate(input.measurementDate) : undefined;
+  const checkIn = "checkIn" in input ? parseCheckIn(input.checkIn) : undefined;
+  if (series === undefined && glass === undefined && measurementDate === undefined && checkIn === undefined) return;
+  if (!projectLeaderNameForUser(user)) await guardProjectWrite(user, projectId);
+  const row = await prismadb.crm_Opportunities.findFirst({
+    where: {
+      id: projectId,
+      is_dossier: true,
+      execution_project_number: { not: null },
+      ...projectReadWhere(user),
+    },
+    select: {
+      id: true,
+      series_choices: true,
+      glass_type: true,
+      measurement_date: true,
+      check_in_at_work: true,
+    },
+  });
+  if (!row) throw new SalesError("notFound");
+  const data: Prisma.crm_OpportunitiesUpdateInput = {};
+  const changes: { field: string; old: unknown; new: unknown }[] = [];
+  if (series !== undefined) {
+    const current = knownSeries(row.series_choices);
+    if (current.join("\0") !== series.join("\0")) {
+      data.series_choices = { set: [...series] };
+      changes.push({ field: "series_choices", old: current, new: series });
+    }
+  }
+  if (glass !== undefined && row.glass_type !== glass) {
+    data.glass_type = glass;
+    changes.push({ field: "glass_type", old: row.glass_type, new: glass });
+  }
+  if (measurementDate !== undefined) {
+    const current = dateKey(row.measurement_date);
+    if (current !== measurementDate) {
+      data.measurement_date = measurementDate ? asDate(measurementDate) : null;
+      changes.push({ field: "measurement_date", old: current, new: measurementDate });
+    }
+  }
+  if (checkIn !== undefined && (row.check_in_at_work ?? null) !== checkIn) {
+    data.check_in_at_work = checkIn;
+    changes.push({ field: "check_in_at_work", old: row.check_in_at_work ?? null, new: checkIn });
+  }
+  if (changes.length === 0) return;
+  data.updatedBy = user.id;
+  await prismadb.crm_Opportunities.update({
+    where: { id: projectId },
+    data,
+  });
+  await writeAuditLog({
+    entityType: "opportunity",
+    entityId: projectId,
+    action: "updated",
+    changes,
     userId: user.id,
   });
 }

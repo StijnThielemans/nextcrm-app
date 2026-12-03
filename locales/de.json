@@ -1291,7 +1291,10 @@
       "projectNotWon": "Only a won dossier can become a project.",
       "projectLeaderInvalid": "Choose a project leader from the list.",
       "projectLeaderNeedsBox": "Assign a project leader from Projectbox.",
-      "workDaysInvalid": "Enter a whole number, or leave the field empty."
+      "workDaysInvalid": "Enter a whole number, or leave the field empty.",
+      "seriesInvalid": "Choose a series from the list.",
+      "glassTypeInvalid": "Choose double, triple, both or other.",
+      "checkInInvalid": "Check-in at work can be 200 characters at most."
     },
     "executionProjectNumber": "Project number",
     "makeProject": "Create project",
@@ -1317,11 +1320,18 @@
       "title": "Project",
       "type": "Type",
       "projectLeader": "Project leader",
-      "series": "Series {n}",
+      "series": "Series",
       "colorOutside": "Exterior colour",
       "colorInside": "Interior colour",
       "preAno": "Pré-ano",
-      "glass": "Glass type {n}",
+      "glass": "Glass",
+      "glassTypes": {
+        "DUBBEL": "Double",
+        "TRIEPEL": "Triple",
+        "BEIDE": "Both",
+        "ANDERE": "Other"
+      },
+      "measurementDate": "Measurement date",
       "onHold": "On hold",
       "fileLocation": "Physical file location",
       "inCabinet": "In the cabinet",

@@ -307,8 +307,17 @@ model crm_Opportunities {
   glass_plan_start     DateTime? @db.Date
   glass_plan_end       DateTime? @db.Date
   /// Binnendienst, alleen zolang chassis en glas nog leeg zijn.
+  /// Het projectoverzicht toont deze datums niet.
   office_plan_start    DateTime? @db.Date
   office_plan_end      DateTime? @db.Date
+  /// Profielreeksen op het projectoverzicht. Meerdere tegelijk. Leeg tot iemand kiest.
+  series_choices       String[]  @default([])
+  /// Type glas op het projectoverzicht. Leeg mag.
+  glass_type           crm_Glass_Type?
+  /// Opmetingsdatum. Leeg mag.
+  measurement_date     DateTime? @db.Date
+  /// Vrije tekst voor Check-in at work. Leeg mag.
+  check_in_at_work     String?
 
   assigned_type        crm_Opportunities_Type?         @relation(fields: [type], references: [id])
   assigned_sales_stage crm_Opportunities_Sales_Stages? @relation("assinged_sales_stage", fields: [sales_stage], references: [id])
@@ -410,6 +419,14 @@ enum crm_Project_Group {
   NIEUWBOUW
   PROJECT
   RENOVATIE
+}
+
+/// Type glas op het projectoverzicht. Eén keuze.
+enum crm_Glass_Type {
+  DUBBEL
+  TRIEPEL
+  BEIDE
+  ANDERE
 }
 
 enum crm_ExternalQuote_Status {

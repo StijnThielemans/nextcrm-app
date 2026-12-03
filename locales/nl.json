@@ -1395,7 +1395,10 @@
       "projectNotWon": "Alleen een gewonnen dossier kan een project worden.",
       "projectLeaderInvalid": "Kies een projectleider uit de lijst.",
       "projectLeaderNeedsBox": "Een projectleider wijs je toe vanuit Projectbox.",
-      "workDaysInvalid": "Vul een geheel getal in, of laat het veld leeg."
+      "workDaysInvalid": "Vul een geheel getal in, of laat het veld leeg.",
+      "seriesInvalid": "Kies een reeks uit de lijst.",
+      "glassTypeInvalid": "Kies Dubbel, Tripel, Beide of Andere.",
+      "checkInInvalid": "Check-in at work mag maximaal 200 tekens zijn."
     },
     "executionProjectNumber": "Projectnummer",
     "makeProject": "Project maken",
@@ -1421,11 +1424,18 @@
       "title": "Project",
       "type": "Type",
       "projectLeader": "Projectleider",
-      "series": "Reeks {n}",
+      "series": "Reeks",
       "colorOutside": "Kleur buiten",
       "colorInside": "Kleur binnen",
       "preAno": "Pré-ano",
-      "glass": "Type glas {n}",
+      "glass": "Glas",
+      "glassTypes": {
+        "DUBBEL": "Dubbel",
+        "TRIEPEL": "Tripel",
+        "BEIDE": "Beide",
+        "ANDERE": "Andere"
+      },
+      "measurementDate": "Opmetingsdatum",
       "onHold": "On hold",
       "fileLocation": "Locatie fysiek dossier",
       "inCabinet": "In de kast",
