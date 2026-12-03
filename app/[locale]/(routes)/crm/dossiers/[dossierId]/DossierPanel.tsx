@@ -424,7 +424,7 @@ export function DossierPanel({
         </DialogContent>
       </Dialog>
       <section className="grid items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-        <div className="@container tilo-frame p-3 text-sm">
+        <div className="tilo-frame p-3 text-sm xl:col-span-2">
           <div className="mb-2 flex items-center justify-between gap-2">
             <SectionTitle>{t("customerAndDossier")}</SectionTitle>
             {!dossier.terminal && (
@@ -440,7 +440,7 @@ export function DossierPanel({
               </Button>
             )}
           </div>
-          <div className="grid gap-x-6 gap-y-1 @sm:grid-cols-2">
+          <div className="grid gap-x-12 gap-y-1 lg:grid-cols-2">
           <div className="space-y-1">
           <Fact label={t("customer")}><Link className="underline-offset-4 hover:underline" href={`/crm/accounts/${dossier.customer.id}`}>{dossier.customer.name}</Link></Fact>
           <Fact label={t("contactType")}>{dossier.customer.role && t.has(`roles.${dossier.customer.role}`) ? t(`roles.${dossier.customer.role}`) : "—"}</Fact>
