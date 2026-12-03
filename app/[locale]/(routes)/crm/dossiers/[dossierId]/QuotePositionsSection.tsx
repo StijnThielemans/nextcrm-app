@@ -53,7 +53,7 @@ export function QuotePositionsSection({ dossierId, quotes }: { dossierId: string
   }, [dossierId, pdfId]);
 
   return (
-    <section className="tilo-frame space-y-3 p-4" aria-label={t("positions.title")} data-quote-positions="">
+    <section className="tilo-frame min-w-0 space-y-4 p-5 text-sm" aria-label={t("positions.title")} data-quote-positions="">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-sm font-medium">
