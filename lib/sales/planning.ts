@@ -111,6 +111,19 @@ export function spanDays(start: string, end: string): string[] {
   return days;
 }
 
+/** A person dropped on one day fills every scheduled day of that job. A truck stays on the dropped day. Days already taken are skipped. */
+export function crewDropDays(input: {
+  span: readonly string[];
+  day: string;
+  kind: "person" | "truck";
+  taken: readonly string[];
+}): string[] {
+  if (!input.span.includes(input.day)) return [];
+  const targets = input.kind === "person" ? input.span : [input.day];
+  const taken = new Set(input.taken);
+  return targets.filter((day) => !taken.has(day));
+}
+
 export function mondayOf(iso: string): string {
   const day = weekdayIndex(iso);
   const delta = day === 0 ? -6 : 1 - day;
@@ -557,7 +570,8 @@ export function assignJobColors(jobs: readonly { id: string; days: readonly stri
   return new Map([...chosen.entries()].map(([id, index]) => [id, PLANNING_PALETTE[index]]));
 }
 
-export const PLANNING_CREW = [
+/** Al opgeslagen ploeg. Blijft zichtbaar, staat niet meer in de keuzelijst. */
+const LEGACY_PLANNING_CREW = [
   { id: "albert-einstein", name: "Albert Einstein", image: "/planning/albert-einstein.jpg?v=4", kind: "person" },
   { id: "marie-curie", name: "Marie Curie", image: "/planning/marie-curie.jpg?v=4", kind: "person" },
   { id: "nelson-mandela", name: "Nelson Mandela", image: "/planning/nelson-mandela.jpg?v=4", kind: "person" },
@@ -570,14 +584,31 @@ export const PLANNING_CREW = [
   { id: "serena-williams", name: "Serena Williams", image: "/planning/serena-williams.jpg?v=4", kind: "person" },
   { id: "bruce-lee", name: "Bruce Lee", image: "/planning/bruce-lee.jpg?v=4", kind: "person" },
   { id: "ada-lovelace", name: "Ada Lovelace", image: "/planning/ada-lovelace.jpg?v=4", kind: "person" },
-  { id: "vrachtwagen-1", name: "Vrachtwagen 1", image: "/planning/vrachtwagen-1.svg?v=4", kind: "truck" },
-  { id: "vrachtwagen-2", name: "Vrachtwagen 2", image: "/planning/vrachtwagen-2.svg?v=4", kind: "truck" },
+] as const;
+
+/** Plaatsers op het project en onderaan Planning buitendienst. De hoofden zijn een test. */
+export const PLANNING_CREW = [
+  { id: "micha", name: "MICHA", image: "/planning/hoofd-01.png", kind: "person" },
+  { id: "yves-dn", name: "YVES DN", image: "/planning/hoofd-02.png", kind: "person" },
+  { id: "glasploeg", name: "GLASPLOEG", image: "/planning/hoofd-03.png", kind: "person" },
+  { id: "yves-vb", name: "YVES VB", image: "/planning/hoofd-04.png", kind: "person" },
+  { id: "rafal", name: "RAFAL", image: "/planning/hoofd-05.png", kind: "person" },
+  { id: "rafrol", name: "RAFROL", image: "/planning/hoofd-06.png", kind: "person" },
+  { id: "davy", name: "DAVY", image: "/planning/hoofd-07.png", kind: "person" },
+  { id: "ion-f", name: "ION F", image: "/planning/hoofd-08.png", kind: "person" },
+  { id: "ion-g", name: "ION G", image: "/planning/hoofd-09.png", kind: "person" },
+  { id: "ion-s", name: "ION S", image: "/planning/hoofd-10.png", kind: "person" },
+  { id: "kristof-de-pauw", name: "KRISTOF DE PAUW", image: "/planning/hoofd-11.png", kind: "person" },
+  { id: "niculai", name: "NICULAI", image: "/planning/hoofd-12.png", kind: "person" },
+  { id: "vladi-c", name: "VLADI C", image: "/planning/hoofd-13.png", kind: "person" },
+  { id: "vrachtwagen-1", name: "DAF", image: "/planning/vrachtwagen-1.svg?v=4", kind: "truck" },
+  { id: "vrachtwagen-2", name: "VOLVO", image: "/planning/vrachtwagen-2.svg?v=4", kind: "truck" },
 ] as const;
 
 export type PlanningCrewId = (typeof PLANNING_CREW)[number]["id"];
 
 export function planningCrewById(id: string) {
-  return PLANNING_CREW.find((person) => person.id === id) ?? null;
+  return PLANNING_CREW.find((person) => person.id === id) ?? LEGACY_PLANNING_CREW.find((person) => person.id === id) ?? null;
 }
 
 export type PlanningJobView = PlanningJobDraft & { color: PlanningColor };

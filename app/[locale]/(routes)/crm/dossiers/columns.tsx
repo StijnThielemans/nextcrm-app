@@ -5,6 +5,7 @@ import "@/components/crm/table-column-meta";
 import { useTranslations } from "next-intl";
 
 import { Link } from "@/i18n/navigation";
+import { linkedProjectHref } from "@/lib/sales/dossier-project-link";
 import { stepMessageKey } from "@/lib/sales/step-text";
 import { DataTableColumnHeader } from "../accounts/table-components/data-table-column-header";
 import {
@@ -69,11 +70,20 @@ export const columns: ColumnDef<DossierSearchRow>[] = [
     accessorFn: (row) => row.executionProjectNumber ?? "",
     header: ({ column }) => <SalesHeader column={column} label="executionProjectNumber" />,
     enableHiding: false,
-    cell: ({ row }) => (
-      <span className="tabular-nums" data-testid="execution-project-number">
-        {row.original.executionProjectNumber?.trim() ?? ""}
-      </span>
-    ),
+    cell: ({ row }) => {
+      const number = row.original.executionProjectNumber?.trim() ?? "";
+      const href = linkedProjectHref(row.original.id, number);
+      if (!href) return null;
+      return (
+        <Link
+          className="tabular-nums font-medium underline-offset-4 hover:underline"
+          href={href}
+          data-testid="execution-project-number"
+        >
+          {number}
+        </Link>
+      );
+    },
     meta: { labelKey: "executionProjectNumber" },
   },
   {

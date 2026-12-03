@@ -42,7 +42,6 @@ import {
   type GlassDeliveryId,
   type GlassTypeId,
   type HandleId,
-  type InstallationCrewId,
   type MotorDriveId,
   type PullId,
   type ShadingBrandId,
@@ -443,7 +442,7 @@ export type ProjectScreenData = {
   measurementDate: string | null;
   checkIn: string | null;
   contactName: string | null;
-  installationCrew: InstallationCrewId[];
+  installationCrew: string[];
   truck: TruckId | null;
   parkingBan: string | null;
   aerialPlatform: string | null;

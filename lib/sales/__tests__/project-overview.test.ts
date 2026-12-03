@@ -1,12 +1,17 @@
 import { SalesError } from "../errors";
-import { officeJobOpen } from "../planning";
+import { PLANNING_CREW, officeJobOpen } from "../planning";
 import {
   GLASS_TYPES,
+  INSTALLATION_CREW,
+  TRUCK_LABELS,
+  TRUCKS,
   WINDOW_SERIES,
   cylinderKeyedFor,
   glassNoteFor,
   handleNoteFor,
+  installationCrewLabel,
   installationCrewPlan,
+  knownInstallationCrew,
   knownSeries,
   parseCheckIn,
   parseProjectNotes,
@@ -109,25 +114,81 @@ describe("project overview choices", () => {
     expect(officeJobOpen({ ...open, projectleidingAction: false })).toBe(false);
   });
 
-  it("rewrites the same planning people and leaves the calendar trucks", () => {
+  it("lists the installation crew in the given order", () => {
+    expect(INSTALLATION_CREW.map((row) => row.name)).toEqual([
+      "MICHA",
+      "YVES DN",
+      "GLASPLOEG",
+      "YVES VB",
+      "RAFAL",
+      "RAFROL",
+      "DAVY",
+      "ION F",
+      "ION G",
+      "ION S",
+      "KRISTOF DE PAUW",
+      "NICULAI",
+      "VLADI C",
+    ]);
+    expect(TRUCKS).toEqual(["DAF", "VOLVO"]);
+    expect(TRUCK_LABELS).toEqual({ DAF: "DAF", VOLVO: "VOLVO" });
+    const people = PLANNING_CREW.filter((row) => row.kind === "person");
+    expect(people.map((row) => row.name)).toEqual(INSTALLATION_CREW.map((row) => row.name));
+    expect(people.map((row) => row.image)).toEqual([
+      "/planning/hoofd-01.png",
+      "/planning/hoofd-02.png",
+      "/planning/hoofd-03.png",
+      "/planning/hoofd-04.png",
+      "/planning/hoofd-05.png",
+      "/planning/hoofd-06.png",
+      "/planning/hoofd-07.png",
+      "/planning/hoofd-08.png",
+      "/planning/hoofd-09.png",
+      "/planning/hoofd-10.png",
+      "/planning/hoofd-11.png",
+      "/planning/hoofd-12.png",
+      "/planning/hoofd-13.png",
+    ]);
+    expect(PLANNING_CREW.filter((row) => row.kind === "truck").map((row) => [row.id, row.name])).toEqual([
+      ["vrachtwagen-1", "DAF"],
+      ["vrachtwagen-2", "VOLVO"],
+    ]);
+  });
+
+  it("keeps a stored name outside the list and leaves the trucks out", () => {
+    expect(knownInstallationCrew(["vladi-c", "albert-einstein", "vrachtwagen-1", "micha", "albert-einstein"])).toEqual([
+      "micha",
+      "vladi-c",
+      "albert-einstein",
+    ]);
+    expect(installationCrewLabel("micha")).toBe("MICHA");
+    expect(installationCrewLabel("albert-einstein")).toBe("Albert Einstein");
+    expect(installationCrewLabel("vrachtwagen-1")).toBe("DAF");
+    expect(installationCrewLabel("vrachtwagen-2")).toBe("VOLVO");
+    expect(installationCrewLabel("bewaarde-naam")).toBe("bewaarde-naam");
+  });
+
+  it("rewrites the chosen crew and leaves trucks and stored names outside the list", () => {
     const plan = installationCrewPlan({
       days: ["2026-12-01", "2026-12-02"],
-      wanted: ["marie-curie"],
+      wanted: ["yves-dn"],
       existing: [
-        { id: "a", resource: "albert-einstein", day: "2026-12-01" },
+        { id: "a", resource: "micha", day: "2026-12-01" },
+        { id: "old", resource: "albert-einstein", day: "2026-12-01" },
         { id: "truck", resource: "vrachtwagen-1", day: "2026-12-01" },
       ],
     });
     expect(plan.deleteIds).toEqual(["a"]);
     expect(plan.create).toEqual([
-      { resource: "marie-curie", day: "2026-12-01" },
-      { resource: "marie-curie", day: "2026-12-02" },
+      { resource: "yves-dn", day: "2026-12-01" },
+      { resource: "yves-dn", day: "2026-12-02" },
     ]);
   });
 
-  it("only accepts people who already exist on the planning crew", () => {
-    expect(parseInstallationCrew(["marie-curie", "marie-curie"])).toEqual(["marie-curie"]);
+  it("only accepts people from the installation crew", () => {
+    expect(parseInstallationCrew(["yves-dn", "yves-dn", "micha"])).toEqual(["micha", "yves-dn"]);
     expect(() => parseInstallationCrew(["vrachtwagen-1"])).toThrow(SalesError);
     expect(() => parseInstallationCrew(["onbekend"])).toThrow(SalesError);
+    expect(() => parseInstallationCrew(["albert-einstein"])).toThrow(SalesError);
   });
 });

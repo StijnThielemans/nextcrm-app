@@ -69,7 +69,7 @@ Eén `DndContext` in `PlanningCalendar`. Een sleep van 6 pixels activeert. `pref
 
 ### Personen en vrachtwagens
 
-Bron: `PLANNING_CREW` in `lib/sales/planning.ts` (twaalf personen en Vrachtwagen 1 en 2). De strook (`CrewStrip`) maakt elke kaart `type: "crew"`. Loslaten mag alleen op een slot (`type: "slot"`) van een blok: job plus die dag.
+Bron: `PLANNING_CREW` in `lib/sales/planning.ts` (MICHA, YVES DN, GLASPLOEG, YVES VB, RAFAL, RAFROL, DAVY, ION F, ION G, ION S, KRISTOF DE PAUW, NICULAI, VLADI C, en de vrachtwagens DAF en VOLVO). De strook (`CrewStrip`) maakt elke kaart `type: "crew"`. Loslaten mag alleen op een slot (`type: "slot"`) van een blok: job plus die dag.
 
 `assignPlanningCrew` (`lib/sales/planning-data.ts`):
 
