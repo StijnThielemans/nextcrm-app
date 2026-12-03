@@ -423,7 +423,7 @@ export function DossierPanel({
           </form>
         </DialogContent>
       </Dialog>
-      <section className="grid items-start gap-4 xl:grid-cols-2">
+      <section className="grid items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
         <div className="tilo-frame p-3 text-sm xl:col-span-2">
           <div className="mb-2 flex items-center justify-between gap-2">
             <SectionTitle>{t("customerAndDossier")}</SectionTitle>
@@ -738,18 +738,16 @@ export function DossierPanel({
         </div>
 
         {currentUserId && (
-          <div className="xl:col-span-2">
-            <FollowUpTasks
-              key={taskQuoteId ?? "dossier"}
-              dossierId={dossier.id}
-              tasks={tasks}
-              assignees={assignees}
-              quotes={versions.map((quote) => ({ id: quote.id, name: quote.pdfName }))}
-              currentUserId={currentUserId}
-              canWrite={!dossier.terminal}
-              presetQuoteId={taskQuoteId}
-            />
-          </div>
+          <FollowUpTasks
+            key={taskQuoteId ?? "dossier"}
+            dossierId={dossier.id}
+            tasks={tasks}
+            assignees={assignees}
+            quotes={versions.map((quote) => ({ id: quote.id, name: quote.pdfName }))}
+            currentUserId={currentUserId}
+            canWrite={!dossier.terminal}
+            presetQuoteId={taskQuoteId}
+          />
         )}
 
         <DossierFiles
@@ -760,7 +758,10 @@ export function DossierPanel({
           promptAttachments={promptAttachments}
         />
 
-
+        <QuotePositionsSection
+          dossierId={dossier.id}
+          quotes={quoteRows.map((quote) => ({ pdfId: quote.pdfId, pdfName: quote.pdfName, date: quote.date, addedAt: quote.addedAt }))}
+        />
       </section>
 
       <section className="tilo-frame space-y-4 p-5" aria-label={t("followUp")}>
@@ -801,11 +802,6 @@ export function DossierPanel({
           </form>
         )}
       </section>
-
-      <QuotePositionsSection
-        dossierId={dossier.id}
-        quotes={quoteRows.map((quote) => ({ pdfId: quote.pdfId, pdfName: quote.pdfName, date: quote.date, addedAt: quote.addedAt }))}
-      />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>

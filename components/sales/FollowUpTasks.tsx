@@ -77,13 +77,13 @@ export function FollowUpTasks({
   }
 
   return (
-    <section className={bare ? "space-y-3 text-sm" : "tilo-frame space-y-3 p-3 text-sm"} data-testid={mine ? "my-follow-up-tasks" : "follow-up-tasks"}>
+    <section className={`@container min-w-0 ${bare ? "space-y-3 text-sm" : mine ? "tilo-frame space-y-3 p-3 text-sm" : "tilo-frame space-y-4 p-5 text-sm"}`} data-testid={mine ? "my-follow-up-tasks" : "follow-up-tasks"}>
       <h2 className={bare ? "mb-0 flex items-center gap-2 text-xs font-medium" : "flex items-center gap-2 text-sm font-medium"}>
         <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
         {mine ? t("myFollowUpTasks") : t("followUpTasks")}
       </h2>
       {canWrite && !mine && dossierId && (
-        <form className="grid gap-2 md:grid-cols-[1.4fr_1fr_auto_auto_auto]" onSubmit={(event) => void add(event)}>
+        <form className="grid gap-2 @lg:grid-cols-2 @5xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_minmax(0,1fr)_auto]" onSubmit={(event) => void add(event)}>
           <Input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -92,9 +92,10 @@ export function FollowUpTasks({
             required
             aria-label={t("followUpTaskTitle")}
             data-testid="follow-up-task-title"
+            className="min-w-0 @lg:col-span-2 @5xl:col-span-1"
           />
           <select
-            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+            className="h-9 min-w-0 w-full rounded-md border border-input bg-background px-2 text-sm"
             value={assigneeId}
             onChange={(event) => setAssigneeId(event.target.value)}
             aria-label={t("followUpTaskAssignee")}
@@ -106,7 +107,7 @@ export function FollowUpTasks({
           </select>
           <StatusSelect value={status} label={t("followUpTaskStatus")} onChange={setStatus} />
           <select
-            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+            className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
             value={quoteId}
             onChange={(event) => setQuoteId(event.target.value)}
             aria-label={t("quote")}
@@ -117,7 +118,7 @@ export function FollowUpTasks({
               <option key={quote.id} value={quote.id}>{quote.name}</option>
             ))}
           </select>
-          <Button type="submit" size="sm" disabled={busy} data-testid="follow-up-task-add">{t("followUpTaskAdd")}</Button>
+          <Button type="submit" size="sm" disabled={busy} className="w-fit justify-self-start" data-testid="follow-up-task-add">{t("followUpTaskAdd")}</Button>
         </form>
       )}
       {tasks.length === 0 ? (
