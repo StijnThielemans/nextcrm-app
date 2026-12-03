@@ -30,10 +30,10 @@ export const PLANNING_DAY_END = 16 * 60;
 export const PLANNING_HOUR_PX = 48;
 
 /**
- * Dossier, customer, place and the chassis/glass label, plus the crew row.
+ * Dossier, customer, place, the maps link and the chassis/glass label, plus the crew row.
  * A stacked block is at least this tall, unless the hour cap is already reached.
  */
-export const PLANNING_STACK_MIN_PX = 100;
+export const PLANNING_STACK_MIN_PX = 116;
 
 /** Shared hour height stops here so one crowded hour cannot stretch the week without limit. */
 export const PLANNING_HOUR_PX_CAP = 180;
