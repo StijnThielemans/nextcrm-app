@@ -14,6 +14,12 @@ import {
   workWeekDays,
   jobsFromProject,
   layoutOverlapLanes,
+  layoutPlanningBlocks,
+  PLANNING_HOUR_PX,
+  PLANNING_HOUR_PX_CAP,
+  PLANNING_STACK_MIN_PX,
+  planningGridPx,
+  planningHourPx,
   crewDropDays,
   freePlacersForDay,
   planSpan,
@@ -181,6 +187,74 @@ describe("outlook week grid", () => {
       { id: "b", column: 1, columns: 2 },
       { id: "c", column: 1, columns: 2 },
     ]);
+  });
+
+  it("stacks overlapping dossiers in separate rows that do not cover each other", () => {
+    const day = [
+      { id: "a", start: 8 * 60, end: 16 * 60 },
+      { id: "b", start: 8 * 60, end: 16 * 60 },
+      { id: "c", start: 8 * 60, end: 16 * 60 },
+    ];
+    const hourPx = planningHourPx([day]);
+    const boxes = layoutPlanningBlocks(day, hourPx);
+    expect(boxes.map((box) => box.id)).toEqual(["a", "b", "c"]);
+    for (const box of boxes) {
+      expect(box.left).toBe(0);
+      expect(box.width).toBe(1);
+      expect(box.height).toBeGreaterThanOrEqual(PLANNING_STACK_MIN_PX - 2);
+    }
+    for (let index = 0; index < boxes.length; index += 1) {
+      for (let other = index + 1; other < boxes.length; other += 1) {
+        const first = boxes[index];
+        const second = boxes[other];
+        const separated = first.top + first.height <= second.top || second.top + second.height <= first.top;
+        expect(separated).toBe(true);
+      }
+    }
+    expect(boxes[0].top + boxes[0].height).toBeLessThanOrEqual(boxes[1].top);
+  });
+
+  it("keeps a dossier that has the day to itself on its own hours", () => {
+    const day = [
+      { id: "morning", start: 8 * 60, end: 12 * 60 },
+      { id: "afternoon", start: 12 * 60, end: 16 * 60 },
+    ];
+    expect(planningHourPx([day])).toBe(PLANNING_HOUR_PX);
+    const boxes = layoutPlanningBlocks(day, PLANNING_HOUR_PX);
+    expect(boxes).toEqual([
+      { id: "morning", top: 2 * PLANNING_HOUR_PX, height: 4 * PLANNING_HOUR_PX, left: 0, width: 1 },
+      { id: "afternoon", top: 6 * PLANNING_HOUR_PX, height: 4 * PLANNING_HOUR_PX, left: 0, width: 1 },
+    ]);
+  });
+
+  it("grows the shared hour until stacked rows fit, and then stops", () => {
+    const crowded = Array.from({ length: 40 }, (_, index) => ({
+      id: `job-${index}`,
+      start: 8 * 60,
+      end: 16 * 60,
+    }));
+    expect(planningHourPx([crowded])).toBe(PLANNING_HOUR_PX_CAP);
+    const hourPx = planningHourPx([
+      [{ id: "a", start: 8 * 60, end: 16 * 60 }],
+      [
+        { id: "b", start: 8 * 60, end: 16 * 60 },
+        { id: "c", start: 8 * 60, end: 16 * 60 },
+        { id: "d", start: 8 * 60, end: 16 * 60 },
+        { id: "e", start: 8 * 60, end: 16 * 60 },
+      ],
+    ]);
+    expect(hourPx).toBeGreaterThan(PLANNING_HOUR_PX);
+    expect(planningGridPx(hourPx)).toBe((13 * hourPx));
+    const boxes = layoutPlanningBlocks(
+      [
+        { id: "b", start: 8 * 60, end: 16 * 60 },
+        { id: "c", start: 8 * 60, end: 16 * 60 },
+        { id: "d", start: 8 * 60, end: 16 * 60 },
+        { id: "e", start: 8 * 60, end: 16 * 60 },
+      ],
+      hourPx,
+    );
+    expect(Math.min(...boxes.map((box) => box.height))).toBeGreaterThanOrEqual(PLANNING_STACK_MIN_PX - 2);
   });
 
   it("shows the city and the chassis or glass label", () => {

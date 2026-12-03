@@ -35,7 +35,7 @@ import {
   formatPlanningClock,
   formatWeekTitle,
   formatWorkWeekTitle,
-  layoutOverlapLanes,
+  layoutPlanningBlocks,
   mondayOf,
   monthGridDays,
   PLANNING_APPOINTMENT_CHOICES,
@@ -43,6 +43,8 @@ import {
   planningBlockTitle,
   planningCrewById,
   planningDisplaySpan,
+  planningGridPx,
+  planningHourPx,
   planningPlace,
   weekdayIndex,
   workWeekDays,
@@ -106,6 +108,16 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
   const unscheduled = data.jobs.filter((job) => job.days.length === 0);
   const shownDay = data.days.includes(focusDay) ? focusDay : data.days.includes(data.today) ? data.today : data.weekStart;
   const shownDays = view === "day" ? [shownDay] : view === "workweek" ? workWeekDays(data.weekStart) : data.days;
+  const timedSpans = shownDays.map((day) =>
+    data.jobs.flatMap((job) => {
+      if (!job.days.includes(day)) return [];
+      const span = planningDisplaySpan(job);
+      if (span.allDay) return [];
+      return [{ id: job.id, start: span.start, end: span.end }];
+    }),
+  );
+  const hourPx = planningHourPx(timedSpans);
+  const gridPx = planningGridPx(hourPx);
   const range = view === "day"
     ? formatOutlookDayTitle(shownDay)
     : view === "workweek"
@@ -293,32 +305,45 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
                 />
                 </div>
               ) : (
-                <div className="min-h-0 min-w-0 flex-1 overflow-auto" data-testid="planning-scroll">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-auto overflow-y-hidden" data-testid="planning-scroll">
                   <div
-                    className="grid h-full min-w-full"
+                    className="flex h-full min-h-0 flex-col"
                     style={{
                       width: shownDays.length > 1
                         ? `max(100%, calc(3.25rem + var(--planning-day, 0px) * ${shownDays.length}))`
                         : "100%",
-                      gridTemplateColumns: `3.25rem repeat(${shownDays.length}, minmax(var(--planning-day, 0px), 1fr))`,
                     }}
                   >
-                    <TimeGutter />
-                    {shownDays.map((day) => (
-                      <DayColumn
-                        key={day}
-                        day={day}
-                        today={data.today}
-                        jobs={data.jobs.filter((job) => job.days.includes(day))}
-                        assignments={data.assignments}
-                        onRemoveCrew={(id) => run(() => removePlanningCrewAction(id))}
-                        onDelete={(jobId) => run(() => deletePlanningItemAction(jobId))}
-                      />
-                    ))}
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                      <div
+                        className="grid w-full shrink-0"
+                        data-hour-px={hourPx}
+                        style={{
+                          height: CHROME_PX + gridPx,
+                          gridTemplateColumns: `3.25rem repeat(${shownDays.length}, minmax(var(--planning-day, 0px), 1fr))`,
+                        }}
+                      >
+                        <TimeGutter gridPx={gridPx} />
+                        {shownDays.map((day, index) => (
+                          <DayColumn
+                            key={day}
+                            day={day}
+                            today={data.today}
+                            jobs={data.jobs.filter((job) => job.days.includes(day))}
+                            spans={timedSpans[index] ?? []}
+                            hourPx={hourPx}
+                            gridPx={gridPx}
+                            assignments={data.assignments}
+                            onRemoveCrew={(id) => run(() => removePlanningCrewAction(id))}
+                            onDelete={(jobId) => run(() => deletePlanningItemAction(jobId))}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    {data.board === "buitendienst" && (
+                      <FreeCrewRow days={shownDays} assignments={data.assignments} />
+                    )}
                   </div>
-                  {data.board === "buitendienst" && (
-                    <FreeCrewRow days={shownDays} assignments={data.assignments} />
-                  )}
                 </div>
               )}
             </section>
@@ -536,7 +561,7 @@ function MonthChip({
   );
 }
 
-function TimeGutter() {
+function TimeGutter({ gridPx }: { gridPx: number }) {
   const hours: number[] = [];
   for (let hour = PLANNING_GRID_START / 60; hour <= PLANNING_GRID_END / 60; hour += 1) hours.push(hour);
   return (
@@ -545,7 +570,7 @@ function TimeGutter() {
         className="shrink-0 border-b border-[hsl(214_18%_84%)] bg-white dark:border-[hsl(210_8%_28%)] dark:bg-[hsl(210_8%_11%)]"
         style={{ height: CHROME_PX }}
       />
-      <div className="relative min-h-0 flex-1 border-b border-[hsl(214_18%_84%)] dark:border-[hsl(210_8%_28%)]">
+      <div className="relative shrink-0 border-b border-[hsl(214_18%_84%)] dark:border-[hsl(210_8%_28%)]" style={{ height: gridPx }}>
         {hours.map((hour) => {
           const atEnd = hour === PLANNING_GRID_END / 60;
           return (
@@ -570,6 +595,9 @@ function DayColumn({
   day,
   today,
   jobs,
+  spans,
+  hourPx,
+  gridPx,
   assignments,
   onRemoveCrew,
   onDelete,
@@ -577,6 +605,9 @@ function DayColumn({
   day: string;
   today: string;
   jobs: PlanningJobView[];
+  spans: { id: string; start: number; end: number }[];
+  hourPx: number;
+  gridPx: number;
   assignments: PlanningBoardView["assignments"];
   onRemoveCrew: (id: string) => void;
   onDelete: (jobId: string) => void;
@@ -587,14 +618,7 @@ function DayColumn({
   const isToday = day === today;
   const allDay = jobs.filter((job) => planningDisplaySpan(job).allDay);
   const timed = jobs.filter((job) => !planningDisplaySpan(job).allDay);
-  const lanes = new Map(
-    layoutOverlapLanes(
-      timed.map((job) => {
-        const span = planningDisplaySpan(job);
-        return { id: job.id, start: span.start, end: span.end };
-      }),
-    ).map((lane) => [lane.id, lane]),
-  );
+  const boxes = new Map(layoutPlanningBlocks(spans, hourPx).map((box) => [box.id, box]));
   const paper = weekend
     ? "bg-[hsl(210_16%_94%)] dark:bg-[hsl(210_8%_15%)]"
     : "bg-white dark:bg-[hsl(210_8%_11%)]";
@@ -641,14 +665,14 @@ function DayColumn({
           ))}
         </div>
       </div>
-      <div className="relative min-h-0 flex-1 overflow-hidden border-b border-[hsl(214_18%_84%)] dark:border-[hsl(210_8%_28%)]">
+      <div className="relative shrink-0 overflow-hidden border-b border-[hsl(214_18%_84%)] dark:border-[hsl(210_8%_28%)]" style={{ height: gridPx }}>
         <HourLines />
         {timed.map((job) => (
           <TimeBlock
             key={job.id}
             job={job}
             day={day}
-            lane={lanes.get(job.id) ?? { column: 0, columns: 1 }}
+            box={boxes.get(job.id) ?? { id: job.id, top: 0, height: hourPx, left: 0, width: 1 }}
             assignments={assignments.filter((item) => item.jobId === job.id && item.day === day)}
             onRemoveCrew={onRemoveCrew}
             onDelete={onDelete}
@@ -688,19 +712,18 @@ function HourLines() {
 function TimeBlock({
   job,
   day,
-  lane,
+  box,
   assignments,
   onRemoveCrew,
   onDelete,
 }: {
   job: PlanningJobView;
   day: string;
-  lane: { column: number; columns: number };
+  box: { top: number; height: number; left: number; width: number };
   assignments: PlanningBoardView["assignments"];
   onRemoveCrew: (id: string) => void;
   onDelete: (jobId: string) => void;
 }) {
-  const span = planningDisplaySpan(job);
   const drag = useDraggable({
     id: `drag:${job.id}:${day}`,
     data: { type: "job", jobId: job.id },
@@ -709,9 +732,10 @@ function TimeBlock({
     id: `slot:${job.id}:${day}`,
     data: { type: "slot", jobId: job.id, day },
   });
-  const spanMinutes = PLANNING_GRID_END - PLANNING_GRID_START;
-  const top = ((span.start - PLANNING_GRID_START) / spanMinutes) * 100;
-  const height = ((span.end - span.start) / spanMinutes) * 100;
+  const place = planningPlace(job.place, job.address);
+  const caption = [job.projectNumber, job.customer, place, planningBlockTitle(job.kind, job.workDays, job.text)]
+    .filter((line): line is string => Boolean(line))
+    .join("\n");
   return (
     <article
       ref={(node) => {
@@ -721,27 +745,26 @@ function TimeBlock({
       {...drag.listeners}
       {...drag.attributes}
       role="group"
+      title={caption}
       data-testid={`planning-job-${job.id}`}
       data-kind={job.kind}
       data-color={job.color.id}
-      data-lane={lane.column}
-      data-lanes={lane.columns}
       className={cn(
-        "absolute z-10 flex cursor-grab flex-col overflow-visible rounded-[2px] border border-l-[3px] px-1 py-0.5 text-[13px] leading-[1.25]",
+        "absolute z-10 flex cursor-grab flex-col overflow-hidden rounded-[2px] border border-l-[3px] px-1 py-0.5 text-[11px] leading-[13px]",
         drag.isDragging && "opacity-40",
         drop.isOver && "ring-2 ring-[#008080]",
       )}
       style={{
-        top: `${top}%`,
-        height: `${height}%`,
-        left: `calc(${(lane.column / lane.columns) * 100}% + 1px)`,
-        width: `calc(${100 / lane.columns}% - 3px)`,
+        top: box.top,
+        height: box.height,
+        left: `calc(${box.left * 100}% + 1px)`,
+        width: `calc(${box.width * 100}% - 3px)`,
         background: job.color.background,
         borderColor: job.color.border,
         color: job.color.color,
       }}
     >
-      <BlockText job={job} wrap onDelete={onDelete} />
+      <BlockText job={job} onDelete={onDelete} />
       <CrewInBlock assignments={assignments} onRemoveCrew={onRemoveCrew} />
     </article>
   );
@@ -762,7 +785,7 @@ function BlockText({
   const suppressClick = useContext(SuppressClick);
   const clip = wrap ? "whitespace-normal break-normal" : "truncate";
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 shrink-0">
       {job.projectId && job.projectNumber && (
         <Link
           href={`/projectleiding/projecten/${job.projectId}`}
@@ -1094,9 +1117,8 @@ function FreeCrewRow({
 }) {
   return (
     <div
-      className="sticky bottom-0 z-20 grid max-h-36 overflow-y-auto border-t border-[hsl(214_16%_78%)] bg-[hsl(210_20%_98%)] shadow-[0_-1px_0_hsl(214_16%_78%)] dark:border-[hsl(210_8%_28%)] dark:bg-[hsl(210_8%_13%)]"
+      className="grid max-h-36 shrink-0 overflow-y-auto border-t border-[hsl(214_16%_78%)] bg-[hsl(210_20%_98%)] dark:border-[hsl(210_8%_28%)] dark:bg-[hsl(210_8%_13%)]"
       style={{
-        width: days.length > 1 ? `max(100%, calc(3.25rem + var(--planning-day, 0px) * ${days.length}))` : "100%",
         gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(var(--planning-day, 0px), 1fr))`,
       }}
       data-testid="planning-free"

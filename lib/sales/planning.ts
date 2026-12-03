@@ -29,6 +29,15 @@ export const PLANNING_DAY_START = 8 * 60;
 export const PLANNING_DAY_END = 16 * 60;
 export const PLANNING_HOUR_PX = 48;
 
+/**
+ * Dossier, customer, place, the maps link and the chassis/glass label, plus the crew row.
+ * A stacked block is at least this tall, unless the hour cap is already reached.
+ */
+export const PLANNING_STACK_MIN_PX = 116;
+
+/** Shared hour height stops here so one crowded hour cannot stretch the week without limit. */
+export const PLANNING_HOUR_PX_CAP = 180;
+
 export function boardForChassis(): PlanningBoardId {
   return "buitendienst";
 }
@@ -257,8 +266,8 @@ export function formatPlanningClock(minutes: number): string {
   return `${hour}:${String(minute).padStart(2, "0")}`;
 }
 
-export function planningGridPx(): number {
-  return ((PLANNING_GRID_END - PLANNING_GRID_START) / 60) * PLANNING_HOUR_PX;
+export function planningGridPx(hourPx = PLANNING_HOUR_PX): number {
+  return ((PLANNING_GRID_END - PLANNING_GRID_START) / 60) * hourPx;
 }
 
 /**
@@ -352,6 +361,94 @@ export function layoutOverlapLanes(items: readonly { id: string; start: number; 
   }
   flush();
   return placed;
+}
+
+export type PlanningBlockBox = {
+  id: string;
+  /** Pixels from the top of the 06:00 grid. */
+  top: number;
+  height: number;
+  /** Fraction of the day column. */
+  left: number;
+  width: number;
+};
+
+type PlanningSpan = { id: string; start: number; end: number };
+
+type PlanningCluster = { start: number; end: number; items: PlanningSpan[] };
+
+const STACK_GAP_PX = 2;
+
+function planningClusters(items: readonly PlanningSpan[]): PlanningCluster[] {
+  const sorted = [...items].sort((a, b) => a.start - b.start || b.end - a.end || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const clusters: PlanningCluster[] = [];
+  let current: PlanningSpan[] = [];
+  let start = 0;
+  let end = Number.NEGATIVE_INFINITY;
+  const flush = () => {
+    if (!current.length) return;
+    clusters.push({ start, end, items: current });
+    current = [];
+    end = Number.NEGATIVE_INFINITY;
+  };
+  for (const item of sorted) {
+    if (current.length && item.start >= end) flush();
+    if (!current.length) start = item.start;
+    current.push(item);
+    end = Math.max(end, item.end);
+  }
+  flush();
+  return clusters;
+}
+
+/**
+ * One hour height for every visible day, so the gutter stays aligned.
+ * Overlapping dossiers stack. The hour grows until each row fits, then stops at the cap.
+ */
+export function planningHourPx(
+  days: readonly (readonly PlanningSpan[])[],
+  minBlockPx = PLANNING_STACK_MIN_PX,
+): number {
+  let hourPx = PLANNING_HOUR_PX;
+  for (const day of days) {
+    for (const cluster of planningClusters(day)) {
+      if (cluster.items.length <= 1) continue;
+      const minutes = Math.max(cluster.end - cluster.start, 30);
+      const needed = (cluster.items.length * minBlockPx) / (minutes / 60);
+      hourPx = Math.max(hourPx, needed);
+    }
+  }
+  return Math.min(PLANNING_HOUR_PX_CAP, hourPx);
+}
+
+/**
+ * Jobs that share a clock sit in separate rows across the day column.
+ * A job with the column to itself keeps its own hours. Rows do not cover each other.
+ */
+export function layoutPlanningBlocks(items: readonly PlanningSpan[], hourPx: number): PlanningBlockBox[] {
+  const boxes: PlanningBlockBox[] = [];
+  for (const cluster of planningClusters(items)) {
+    const top = ((cluster.start - PLANNING_GRID_START) / 60) * hourPx;
+    const band = Math.max(((cluster.end - cluster.start) / 60) * hourPx, 1);
+    if (cluster.items.length <= 1) {
+      const item = cluster.items[0];
+      if (!item) continue;
+      boxes.push({ id: item.id, top, height: band, left: 0, width: 1 });
+      continue;
+    }
+    const row = band / cluster.items.length;
+    const gap = Math.min(STACK_GAP_PX, Math.max(row - 1, 0));
+    cluster.items.forEach((item, index) => {
+      boxes.push({
+        id: item.id,
+        top: top + index * row + gap / 2,
+        height: Math.max(row - gap, 1),
+        left: 0,
+        width: 1,
+      });
+    });
+  }
+  return boxes;
 }
 
 export function positiveWorkDays(value: number | null | undefined): number | null {
