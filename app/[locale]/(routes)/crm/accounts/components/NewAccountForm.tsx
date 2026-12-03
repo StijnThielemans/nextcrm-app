@@ -9,10 +9,14 @@ import type { CustomerHit } from "@/lib/sales/service";
 
 export function NewAccountForm({
   onFinish,
+  onCancel,
   initial,
+  layout = "overview",
 }: {
   onFinish: (customer?: CustomerHit) => void;
+  onCancel?: () => void;
   initial?: Partial<CustomerDraft>;
+  layout?: "overview" | "dossier";
 }) {
   const t = useTranslations("Sales");
   async function onSubmit(draft: CustomerDraft) {
@@ -51,5 +55,13 @@ export function NewAccountForm({
     return null;
   }
 
-  return <CustomerFields layout="overview" submitLabel={t("createCustomer")} onSubmit={onSubmit} initial={initial} />;
+  return (
+    <CustomerFields
+      layout={layout}
+      submitLabel={t("createCustomer")}
+      onSubmit={onSubmit}
+      onCancel={onCancel}
+      initial={initial}
+    />
+  );
 }

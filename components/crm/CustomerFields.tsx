@@ -29,12 +29,14 @@ export function CustomerFields({
   initial,
   submitLabel,
   onSubmit,
+  onCancel,
   layout = "stack",
 }: {
   initial?: Partial<CustomerDraft>;
   submitLabel: string;
   onSubmit: (draft: CustomerDraft) => Promise<string | null>;
-  layout?: "stack" | "overview";
+  onCancel?: () => void;
+  layout?: "stack" | "overview" | "dossier";
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [role, setRole] = useState<AccountRole | "">(initial?.role ?? "");
@@ -65,22 +67,24 @@ export function CustomerFields({
     if (message) setError(message);
   }
 
-  const overview = layout === "overview";
+  const card = layout === "overview" || layout === "dossier";
   const field = "space-y-1 block";
   const factControl = "h-9 text-base md:h-8 md:text-[0.95rem]";
 
-  if (overview) {
+  if (card) {
+    const dossier = layout === "dossier";
     return (
-      <form onSubmit={submit} className="max-w-3xl space-y-4" data-testid="new-customer-form">
-        <section className="tilo-frame p-3 text-sm">
+      <form onSubmit={submit} className={dossier ? "space-y-4" : "max-w-3xl space-y-4"} data-testid="new-customer-form">
+        <section className="tilo-frame p-3 text-sm" data-testid={dossier ? "new-customer-screen" : undefined}>
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-medium">
               <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
               {t("newCustomer")}
             </h2>
           </div>
-          <p className="mb-3 text-sm text-muted-foreground">{t("customerFieldsDescription")}</p>
-          <div className="space-y-3">
+          {dossier ? null : <p className="mb-3 text-sm text-muted-foreground">{t("customerFieldsDescription")}</p>}
+          <div className={dossier ? "grid gap-x-12 gap-y-1 lg:grid-cols-2" : "space-y-3"}>
+            <div className={dossier ? "space-y-1" : "space-y-3"}>
             <FactField label={t("customer")}>
               <Input className={factControl} value={name} onChange={(event) => setName(event.target.value)} required />
             </FactField>
@@ -122,12 +126,20 @@ export function CustomerFields({
               </select>
             </FactField>
             <AddressBox label={t("address")} value={address} onChange={setAddress} required />
+            </div>
           </div>
         </section>
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-        <Button type="submit" className="rounded-full px-5" disabled={pending}>
-          {pending ? t("saving") : submitLabel}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" className="rounded-full px-5" disabled={pending}>
+            {pending ? t("saving") : submitLabel}
+          </Button>
+          {dossier && onCancel ? (
+            <Button type="button" variant="outline" className="rounded-full px-5" onClick={onCancel}>
+              {t("cancel")}
+            </Button>
+          ) : null}
+        </div>
       </form>
     );
   }
