@@ -338,7 +338,7 @@ section:has(> [data-testid="raamstudio-dossiers"]) {
     font-size: 1rem;
   }
 
-  [data-testid="planning-scroll"] {
+  [data-testid="planning-calendar"] {
     --planning-day: 17rem;
   }
 

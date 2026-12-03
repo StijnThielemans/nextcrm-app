@@ -611,6 +611,38 @@ export function planningCrewById(id: string) {
   return PLANNING_CREW.find((person) => person.id === id) ?? LEGACY_PLANNING_CREW.find((person) => person.id === id) ?? null;
 }
 
+/** Placers who are not on a job that day. */
+export function freePlacersForDay(
+  day: string,
+  assignments: readonly { resource: string; day: string }[],
+) {
+  const busy = new Set(assignments.filter((row) => row.day === day).map((row) => row.resource));
+  return PLANNING_CREW.filter((person) => person.kind === "person" && !busy.has(person.id));
+}
+
+const TRUCK_ON_PLANNING = { DAF: "vrachtwagen-1", VOLVO: "vrachtwagen-2" } as const;
+
+/** The truck chosen on the project, on each scheduled chassis day, unless that figure is already there. */
+export function projectTruckFigures(input: {
+  jobs: readonly { id: string; kind: string; projectId: string | null; days: readonly string[] }[];
+  assignments: readonly { resource: string; day: string; jobId: string }[];
+  truckByProject: Readonly<Record<string, "DAF" | "VOLVO" | null | undefined>>;
+}): { id: string; resource: string; day: string; jobId: string }[] {
+  const have = new Set(input.assignments.map((row) => `${row.jobId}|${row.day}|${row.resource}`));
+  const extra: { id: string; resource: string; day: string; jobId: string }[] = [];
+  for (const job of input.jobs) {
+    if (job.kind !== "chassis" || !job.projectId) continue;
+    const truck = input.truckByProject[job.projectId];
+    if (truck !== "DAF" && truck !== "VOLVO") continue;
+    const resource = TRUCK_ON_PLANNING[truck];
+    for (const day of job.days) {
+      if (have.has(`${job.id}|${day}|${resource}`)) continue;
+      extra.push({ id: `project-truck:${job.projectId}:${day}`, resource, day, jobId: job.id });
+    }
+  }
+  return extra;
+}
+
 export type PlanningJobView = PlanningJobDraft & { color: PlanningColor };
 
 export type PlanningAssignmentView = {

@@ -29,6 +29,7 @@ import {
   firstOfMonth,
   formatDayLong,
   formatDayParts,
+  freePlacersForDay,
   formatMonthTitle,
   formatOutlookDayTitle,
   formatPlanningClock,
@@ -275,8 +276,9 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
               {data.board === "buitendienst" && <CrewStrip />}
             </div>
             <section
-              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-sm border border-[hsl(214_16%_78%)] bg-white text-foreground dark:border-[hsl(210_8%_28%)] dark:bg-[hsl(210_8%_11%)]"
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-sm border border-[hsl(214_16%_78%)] bg-white text-foreground dark:border-[hsl(210_8%_28%)] dark:bg-[hsl(210_8%_11%)]"
               aria-label={title}
+              data-testid="planning-calendar"
             >
               {view === "month" ? (
                 <div className="min-w-[48rem] md:min-w-0">
@@ -312,6 +314,9 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
                       />
                     ))}
                   </div>
+                  {data.board === "buitendienst" && (
+                    <FreeCrewRow days={shownDays} assignments={data.assignments} />
+                  )}
                 </div>
               )}
             </section>
@@ -1013,21 +1018,76 @@ function CrewInBlock({
   if (people.length === 0) return null;
   return (
     <div className="mt-0.5 flex shrink-0 flex-wrap gap-x-1 gap-y-0.5" data-testid="planning-heads">
-      {people.map(({ item, person }) => (
-        <button
-          key={item.id}
-          type="button"
-          data-testid={`planning-assignment-${item.id}`}
-          title={person.name}
-          aria-label={`Haal ${person.name} van deze dag`}
-          className="flex w-9 flex-col items-center text-center"
-          onPointerDown={holdClick}
-          onClick={() => onRemoveCrew(item.id)}
-        >
-          <CrewPortrait person={person} size={20} />
-          <span className="line-clamp-2 w-full text-[9px] font-semibold leading-none">{person.name}</span>
-        </button>
-      ))}
+      {people.map(({ item, person }) => {
+        const fromProject = item.id.startsWith("project-truck:");
+        const className = "flex w-9 flex-col items-center text-center";
+        const body = (
+          <>
+            <CrewPortrait person={person} size={20} />
+            <span className="line-clamp-2 w-full text-[9px] font-semibold leading-none">{person.name}</span>
+          </>
+        );
+        if (fromProject) {
+          return (
+            <div key={item.id} data-testid={`planning-assignment-${item.id}`} title={person.name} className={className}>
+              {body}
+            </div>
+          );
+        }
+        return (
+          <button
+            key={item.id}
+            type="button"
+            data-testid={`planning-assignment-${item.id}`}
+            title={person.name}
+            aria-label={`Haal ${person.name} van deze dag`}
+            className={className}
+            onPointerDown={holdClick}
+            onClick={() => onRemoveCrew(item.id)}
+          >
+            {body}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function FreeCrewRow({
+  days,
+  assignments,
+}: {
+  days: string[];
+  assignments: PlanningBoardView["assignments"];
+}) {
+  return (
+    <div
+      className="sticky bottom-0 z-20 grid max-h-36 overflow-y-auto border-t border-[hsl(214_16%_78%)] bg-[hsl(210_20%_98%)] shadow-[0_-1px_0_hsl(214_16%_78%)] dark:border-[hsl(210_8%_28%)] dark:bg-[hsl(210_8%_13%)]"
+      style={{
+        width: days.length > 1 ? `max(100%, calc(3.25rem + var(--planning-day, 0px) * ${days.length}))` : "100%",
+        gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(var(--planning-day, 0px), 1fr))`,
+      }}
+      data-testid="planning-free"
+    >
+      <div className="px-1 py-1 text-[10px] leading-tight text-muted-foreground">Vrij</div>
+      {days.map((day) => {
+        const free = freePlacersForDay(day, assignments);
+        const parts = formatDayParts(day);
+        return (
+          <div key={day} className="min-w-0 border-l border-[hsl(214_18%_90%)] px-1 py-1 dark:border-[hsl(210_8%_22%)]" data-testid={`planning-free-${day}`}>
+            <div className="text-[10px] leading-none text-muted-foreground">{parts.weekday} {parts.day}</div>
+            {free.length === 0 ? (
+              <p className="mt-1 text-[10px] text-muted-foreground">Niemand vrij</p>
+            ) : (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {free.map((person) => (
+                  <CrewToken key={`${day}:${person.id}`} person={person} day={day} />
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -1047,9 +1107,9 @@ function CrewStrip() {
   );
 }
 
-function CrewToken({ person }: { person: (typeof PLANNING_CREW)[number] }) {
+function CrewToken({ person, day }: { person: (typeof PLANNING_CREW)[number]; day?: string }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `crew:${person.id}`,
+    id: day ? `crew:${person.id}:${day}` : `crew:${person.id}`,
     data: { type: "crew", resource: person.id },
   });
   return (
