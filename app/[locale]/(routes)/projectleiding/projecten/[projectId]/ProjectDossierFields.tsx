@@ -119,15 +119,27 @@ function placementLabel(start: string | null, end: string | null) {
   return `${from} – ${to}`;
 }
 
+type FieldBlock = "algemeen" | "plaatsing";
+
+function Block({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2" data-testid={`project-section-${id}`} aria-labelledby={`project-heading-${id}`}>
+      <h2 id={`project-heading-${id}`} className="flex items-center gap-2 text-xs font-medium">
+        <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+        {label}
+      </h2>
+      <div data-testid={`project-panel-${id}`}>{children}</div>
+    </section>
+  );
+}
+
 export function ProjectDossierFields({
   project,
   product,
-  planning,
   extra,
 }: {
   project: ProjectScreenData;
   product: ReactNode;
-  planning: ReactNode;
   extra?: ReactNode;
 }) {
   const p = useTranslations("Sales.projectScreen");
@@ -136,6 +148,7 @@ export function ProjectDossierFields({
   const [draft, setDraft] = useState(initial);
   const [crew, setCrew] = useState(project.installationCrew);
   const [error, setError] = useState<string | null>(null);
+  const [errorAt, setErrorAt] = useState<FieldBlock | null>(null);
   const [pending, setPending] = useState(false);
   const latest = useRef(initial);
   const saved = useRef(initial);
@@ -144,15 +157,25 @@ export function ProjectDossierFields({
   const queue = useRef(Promise.resolve());
   const placed = placementLabel(project.chassisPlanStart, project.chassisPlanEnd);
 
-  function schedule() {
-    const run = queue.current.then(() => persist());
+  function schedule(at: FieldBlock) {
+    const run = queue.current.then(() => persist(at));
     queue.current = run.then(
       () => undefined,
       () => undefined,
     );
   }
 
-  async function persist() {
+  function fail(at: FieldBlock, message: string) {
+    setError(message);
+    setErrorAt(at);
+  }
+
+  function clearError() {
+    setError(null);
+    setErrorAt(null);
+  }
+
+  async function persist(at: FieldBlock) {
     const snapshot: Draft = {
       ...latest.current,
       finishes: [...latest.current.finishes],
@@ -165,22 +188,22 @@ export function ProjectDossierFields({
     const result = await setProjectOverviewAction(project.id, snapshot);
     setPending(false);
     if ("error" in result && result.error) {
-      setError(result.error);
+      fail(at, result.error);
       return;
     }
     saved.current = snapshot;
     latest.current = snapshot;
     setDraft(snapshot);
-    setError(null);
+    clearError();
     router.refresh();
   }
 
-  function edit(patch: Partial<Draft>, saveNow: boolean) {
+  function edit(patch: Partial<Draft>, saveNow: boolean, at: FieldBlock) {
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setDraft(next);
-    setError(null);
-    if (saveNow) schedule();
+    clearError();
+    if (saveNow) schedule(at);
   }
 
   async function saveCrew(choice: InstallationCrewId[]) {
@@ -190,7 +213,7 @@ export function ProjectDossierFields({
     if ("error" in result && result.error) {
       crewLatest.current = savedCrew.current;
       setCrew(savedCrew.current);
-      setError(result.error);
+      fail("plaatsing", result.error);
       return;
     }
     const kept = crewLatest.current.filter((item) => !INSTALLATION_CREW.some((row) => row.id === item));
@@ -198,7 +221,7 @@ export function ProjectDossierFields({
     savedCrew.current = next;
     crewLatest.current = next;
     setCrew(next);
-    setError(null);
+    clearError();
     router.refresh();
   }
 
@@ -208,187 +231,188 @@ export function ProjectDossierFields({
     const next = [...choice, ...kept];
     crewLatest.current = next;
     setCrew(next);
-    setError(null);
+    clearError();
     void saveCrew(choice);
   }
 
   function toggleFinish(id: FinishId, on: boolean) {
     const next = FINISHES.map((row) => row.id).filter((item) => (item === id ? on : draft.finishes.includes(item)));
-    edit({ finishes: next }, true);
+    edit({ finishes: next }, true, "plaatsing");
+  }
+
+  function blockError(at: FieldBlock) {
+    if (!error || errorAt !== at) return null;
+    return <p className="text-[12px] text-destructive" role="alert">{error}</p>;
   }
 
   return (
-    <section className="tilo-frame overflow-hidden" data-testid="project-dossier-fields">
-      <div className={sheet}>
-      <div className={cell}>{product}</div>
-      <section className={cell} data-testid="project-screens">
-        <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
-          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              className="size-5 md:size-3.5"
-              checked={draft.hasScreens}
-              disabled={pending}
-              data-field="has-screens"
-              onChange={(event) => edit({ hasScreens: event.target.checked }, true)}
-            />
-            {p("screens")}
-          </label>
-        </h3>
-        {draft.hasScreens && (
-          <div className="space-y-1">
-            <TextField label={p("screenFabric")} field="screen-fabric" value={draft.screenFabric} disabled={pending} onChange={(screenFabric) => edit({ screenFabric }, false)} onCommit={schedule} />
-            <Choice label={p("motor")} field="screen-motor" value={draft.screenMotor} disabled={pending} onChange={(screenMotor) => edit({ screenMotor: screenMotor as MotorDriveId | "" }, true)}>
-              {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
-            </Choice>
-            <Choice label={p("brand")} field="screen-brand" value={draft.screenBrand} disabled={pending} onChange={(screenBrand) => edit({ screenBrand: screenBrand as ShadingBrandId | "" }, true)}>
-              {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
-            </Choice>
+    <>
+      <Block id="algemeen" label={p("tabs.algemeen")}>
+        <section className="tilo-frame overflow-hidden" data-testid="project-dossier-fields">
+          <div className={sheet}>
+            <div className={cell}>{product}</div>
+            <section className={cell} data-testid="project-screens">
+              <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+                <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="size-5 md:size-3.5"
+                    checked={draft.hasScreens}
+                    disabled={pending}
+                    data-field="has-screens"
+                    onChange={(event) => edit({ hasScreens: event.target.checked }, true, "algemeen")}
+                  />
+                  {p("screens")}
+                </label>
+              </h3>
+              {draft.hasScreens && (
+                <div className="space-y-1">
+                  <TextField label={p("screenFabric")} field="screen-fabric" value={draft.screenFabric} disabled={pending} onChange={(screenFabric) => edit({ screenFabric }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
+                  <Choice label={p("motor")} field="screen-motor" value={draft.screenMotor} disabled={pending} onChange={(screenMotor) => edit({ screenMotor: screenMotor as MotorDriveId | "" }, true, "algemeen")}>
+                    {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
+                  </Choice>
+                  <Choice label={p("brand")} field="screen-brand" value={draft.screenBrand} disabled={pending} onChange={(screenBrand) => edit({ screenBrand: screenBrand as ShadingBrandId | "" }, true, "algemeen")}>
+                    {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
+                  </Choice>
+                </div>
+              )}
+            </section>
+            <section className={cell} data-testid="project-shutters">
+              <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+                <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="size-5 md:size-3.5"
+                    checked={draft.hasShutters}
+                    disabled={pending}
+                    data-field="has-shutters"
+                    onChange={(event) => edit({ hasShutters: event.target.checked }, true, "algemeen")}
+                  />
+                  {p("shutters")}
+                </label>
+              </h3>
+              {draft.hasShutters && (
+                <div className="space-y-1">
+                  <TextField label={p("shutterSlat")} field="shutter-slat" value={draft.shutterSlat} disabled={pending} onChange={(shutterSlat) => edit({ shutterSlat }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
+                  <Choice label={p("motor")} field="shutter-motor" value={draft.shutterMotor} disabled={pending} onChange={(shutterMotor) => edit({ shutterMotor: shutterMotor as MotorDriveId | "" }, true, "algemeen")}>
+                    {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
+                  </Choice>
+                  <Choice label={p("brand")} field="shutter-brand" value={draft.shutterBrand} disabled={pending} onChange={(shutterBrand) => edit({ shutterBrand: shutterBrand as ShadingBrandId | "" }, true, "algemeen")}>
+                    {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
+                  </Choice>
+                </div>
+              )}
+            </section>
+            <section className={cell} data-testid="project-hardware">
+              <CardTitle>{p("groupHardware")}</CardTitle>
+              <div className="space-y-1">
+                <Choice label={p("handles")} field="handle" value={draft.handle} disabled={pending} onChange={(handle) => edit({ handle: handle as HandleId | "", handleNote: handle === "OTHER" ? latest.current.handleNote : "" }, true, "algemeen")}>
+                  <option value="TOUCH">{p("handleTouch")}</option>
+                  <option value="HORIZON">{p("handleHorizon")}</option>
+                  <option value="OTHER">{p("handleOther")}</option>
+                </Choice>
+                {draft.handle === "OTHER" && (
+                  <TextField label={p("handleNote")} field="handle-note" value={draft.handleNote} disabled={pending} onChange={(handleNote) => edit({ handleNote }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
+                )}
+                <Choice label={p("pulls")} field="pull" value={draft.pull} disabled={pending} onChange={(pull) => edit({ pull: pull as PullId | "", pullNote: pull === "PUSH_PULL" || pull === "FENEKO" ? latest.current.pullNote : "" }, true, "algemeen")}>
+                  <option value="REYNAERS">{p("pullReynaers")}</option>
+                  <option value="PUSH_PULL">{p("pullPush")}</option>
+                  <option value="FENEKO">{p("pullFeneko")}</option>
+                </Choice>
+                {(draft.pull === "PUSH_PULL" || draft.pull === "FENEKO") && (
+                  <TextField label={p("pullNote")} field="pull-note" value={draft.pullNote} disabled={pending} onChange={(pullNote) => edit({ pullNote }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
+                )}
+                <Choice label={p("cylinder")} field="cylinder" value={draft.cylinder} disabled={pending} onChange={(cylinder) => edit({ cylinder: cylinder as CylinderId | "", cylinderKeyedAlike: cylinder === "SECURITY" ? latest.current.cylinderKeyedAlike : false }, true, "algemeen")}>
+                  <option value="STANDARD">{p("cylinderStandard")}</option>
+                  <option value="SECURITY">{p("cylinderSecurity")}</option>
+                </Choice>
+                {draft.cylinder === "SECURITY" && (
+                  <Flag label={p("cylinderKeyed")} field="cylinder-keyed" checked={draft.cylinderKeyedAlike} disabled={pending} onChange={(cylinderKeyedAlike) => edit({ cylinderKeyedAlike }, true, "algemeen")} />
+                )}
+                <Choice label={p("slidingHandle")} field="sliding-handle" value={draft.slidingHandle} disabled={pending} onChange={(slidingHandle) => edit({ slidingHandle: slidingHandle as SlidingHandleId | "" }, true, "algemeen")}>
+                  <option value="CUP">{p("slidingCup")}</option>
+                  <option value="INSIDE_OUTSIDE">{p("slidingBoth")}</option>
+                </Choice>
+                <Flag label={p("slidingButton")} field="sliding-button" checked={draft.slidingHandleButton} disabled={pending} onChange={(slidingHandleButton) => edit({ slidingHandleButton }, true, "algemeen")} />
+              </div>
+            </section>
+            <section className={cell} data-testid="project-technical">
+              <CardTitle>{p("technical")}</CardTitle>
+              <div className="space-y-1">
+                <TextField label={p("techEpb")} field="tech-epb" value={draft.techEpb} maxLength={TECH_MAX} disabled={pending} onChange={(techEpb) => edit({ techEpb }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
+                <TextField label={p("techAcoustics")} field="tech-acoustics" value={draft.techAcoustics} maxLength={TECH_MAX} disabled={pending} onChange={(techAcoustics) => edit({ techAcoustics }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
+                <TextField label={p("techSpec")} field="tech-spec" value={draft.techSpec} maxLength={TECH_MAX} disabled={pending} onChange={(techSpec) => edit({ techSpec }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
+              </div>
+            </section>
+            {extra ? <div className={cell}>{extra}</div> : null}
           </div>
-        )}
-      </section>
-      <section className={cell} data-testid="project-shutters">
-        <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
-          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              className="size-5 md:size-3.5"
-              checked={draft.hasShutters}
-              disabled={pending}
-              data-field="has-shutters"
-              onChange={(event) => edit({ hasShutters: event.target.checked }, true)}
-            />
-            {p("shutters")}
-          </label>
-        </h3>
-        {draft.hasShutters && (
-          <div className="space-y-1">
-            <TextField label={p("shutterSlat")} field="shutter-slat" value={draft.shutterSlat} disabled={pending} onChange={(shutterSlat) => edit({ shutterSlat }, false)} onCommit={schedule} />
-            <Choice label={p("motor")} field="shutter-motor" value={draft.shutterMotor} disabled={pending} onChange={(shutterMotor) => edit({ shutterMotor: shutterMotor as MotorDriveId | "" }, true)}>
-              {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
-            </Choice>
-            <Choice label={p("brand")} field="shutter-brand" value={draft.shutterBrand} disabled={pending} onChange={(shutterBrand) => edit({ shutterBrand: shutterBrand as ShadingBrandId | "" }, true)}>
-              {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
-            </Choice>
-          </div>
-        )}
-      </section>
-      <section className={cell} data-testid="project-hardware">
-        <CardTitle>{p("groupHardware")}</CardTitle>
-        <div className="space-y-1">
-        <Choice label={p("handles")} field="handle" value={draft.handle} disabled={pending} onChange={(handle) => edit({ handle: handle as HandleId | "", handleNote: handle === "OTHER" ? latest.current.handleNote : "" }, true)}>
-          <option value="TOUCH">{p("handleTouch")}</option>
-          <option value="HORIZON">{p("handleHorizon")}</option>
-          <option value="OTHER">{p("handleOther")}</option>
-        </Choice>
-        {draft.handle === "OTHER" && (
-          <TextField label={p("handleNote")} field="handle-note" value={draft.handleNote} disabled={pending} onChange={(handleNote) => edit({ handleNote }, false)} onCommit={schedule} />
-        )}
-        <Choice label={p("pulls")} field="pull" value={draft.pull} disabled={pending} onChange={(pull) => edit({ pull: pull as PullId | "", pullNote: pull === "PUSH_PULL" || pull === "FENEKO" ? latest.current.pullNote : "" }, true)}>
-          <option value="REYNAERS">{p("pullReynaers")}</option>
-          <option value="PUSH_PULL">{p("pullPush")}</option>
-          <option value="FENEKO">{p("pullFeneko")}</option>
-        </Choice>
-        {(draft.pull === "PUSH_PULL" || draft.pull === "FENEKO") && (
-          <TextField label={p("pullNote")} field="pull-note" value={draft.pullNote} disabled={pending} onChange={(pullNote) => edit({ pullNote }, false)} onCommit={schedule} />
-        )}
-        <Choice label={p("cylinder")} field="cylinder" value={draft.cylinder} disabled={pending} onChange={(cylinder) => edit({ cylinder: cylinder as CylinderId | "", cylinderKeyedAlike: cylinder === "SECURITY" ? latest.current.cylinderKeyedAlike : false }, true)}>
-          <option value="STANDARD">{p("cylinderStandard")}</option>
-          <option value="SECURITY">{p("cylinderSecurity")}</option>
-        </Choice>
-        {draft.cylinder === "SECURITY" && (
-          <Flag label={p("cylinderKeyed")} field="cylinder-keyed" checked={draft.cylinderKeyedAlike} disabled={pending} onChange={(cylinderKeyedAlike) => edit({ cylinderKeyedAlike }, true)} />
-        )}
-        <Choice label={p("slidingHandle")} field="sliding-handle" value={draft.slidingHandle} disabled={pending} onChange={(slidingHandle) => edit({ slidingHandle: slidingHandle as SlidingHandleId | "" }, true)}>
-          <option value="CUP">{p("slidingCup")}</option>
-          <option value="INSIDE_OUTSIDE">{p("slidingBoth")}</option>
-        </Choice>
-        <Flag label={p("slidingButton")} field="sliding-button" checked={draft.slidingHandleButton} disabled={pending} onChange={(slidingHandleButton) => edit({ slidingHandleButton }, true)} />
-        </div>
-      </section>
+          {errorAt === "algemeen" && error ? <div className="px-3 py-2">{blockError("algemeen")}</div> : null}
+        </section>
+      </Block>
 
-      <section className={cell} data-testid="project-placement">
-        <CardTitle>{p("groupPlacement")}</CardTitle>
-        <div className="space-y-1">
-        <div className={line} data-field="installation-date" data-empty={placed ? "false" : "true"}>
-          <div className={labelClass}>{p("installationDate")}</div>
-          <div className="min-w-0 text-base leading-snug md:text-[13px]">{placed || "—"}</div>
-        </div>
-        <div className={`${line} md:items-start`} data-field="installation-crew" data-empty={crew.length === 0 ? "true" : "false"}>
-          <div className={labelClass} id="installation-crew-label">{p("installationCrew")}</div>
-          <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-labelledby="installation-crew-label">
-            {INSTALLATION_CREW.map((person) => (
-              <label key={person.id} className="flex items-center gap-2 text-base md:text-[13px]">
-                <input
-                  type="checkbox"
-                  className="size-5 md:size-3.5"
-                  checked={crew.includes(person.id)}
-                  disabled={pending}
-                  data-crew={person.id}
-                  onChange={(event) => toggleCrew(person.id, event.target.checked)}
-                />
-                {person.name}
-              </label>
-            ))}
-            {crew.filter((id) => !INSTALLATION_CREW.some((row) => row.id === id)).map((id) => (
-              <label key={id} className="flex items-center gap-2 text-base md:text-[13px]">
-                <input type="checkbox" className="size-5 md:size-3.5" checked disabled data-crew={id} data-kept="true" />
-                {installationCrewLabel(id)}
-              </label>
-            ))}
+      <Block id="plaatsing" label={p("groupPlacement")}>
+        <section className="tilo-frame space-y-1 p-3" data-testid="project-placement">
+          <div className={line} data-field="installation-date" data-empty={placed ? "false" : "true"}>
+            <div className={labelClass}>{p("installationDate")}</div>
+            <div className="min-w-0 text-base leading-snug md:text-[13px]">{placed || "—"}</div>
           </div>
-        </div>
-        <Choice label={p("truck")} field="truck" value={draft.truck} disabled={pending} onChange={(truck) => edit({ truck: truck as TruckId | "" }, true)}>
-          {TRUCKS.map((id) => (
-            <option key={id} value={id}>{TRUCK_LABELS[id]}</option>
-          ))}
-        </Choice>
-        <TextField label={p("parkingBan")} field="parking-ban" value={draft.parkingBan} disabled={pending} onChange={(parkingBan) => edit({ parkingBan }, false)} onCommit={schedule} />
-        <TextField label={p("aerialPlatform")} field="aerial-platform" value={draft.aerialPlatform} disabled={pending} onChange={(aerialPlatform) => edit({ aerialPlatform }, false)} onCommit={schedule} />
-        <TextField label={p("spider")} field="spider" value={draft.spider} disabled={pending} onChange={(spider) => edit({ spider }, false)} onCommit={schedule} />
-        <TextField label={p("movingLift")} field="moving-lift" value={draft.movingLift} disabled={pending} onChange={(movingLift) => edit({ movingLift }, false)} onCommit={schedule} />
-        <div className={`${line} md:items-start`} data-field="finishes" data-empty={draft.finishes.length === 0 ? "true" : "false"}>
-          <div className={labelClass}>{p("finishes")}</div>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {FINISHES.map((item) => (
-              <label key={item.id} className="flex items-center gap-2 text-base md:text-[13px]">
-                <input
-                  type="checkbox"
-                  className="size-5 md:size-3.5"
-                  checked={draft.finishes.includes(item.id)}
-                  disabled={pending}
-                  onChange={(event) => toggleFinish(item.id, event.target.checked)}
-                />
-                {item.label}
-              </label>
-            ))}
+          <div className={`${line} md:items-start`} data-field="installation-crew" data-empty={crew.length === 0 ? "true" : "false"}>
+            <div className={labelClass} id="installation-crew-label">{p("installationCrew")}</div>
+            <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-labelledby="installation-crew-label">
+              {INSTALLATION_CREW.map((person) => (
+                <label key={person.id} className="flex items-center gap-2 text-base md:text-[13px]">
+                  <input
+                    type="checkbox"
+                    className="size-5 md:size-3.5"
+                    checked={crew.includes(person.id)}
+                    disabled={pending}
+                    data-crew={person.id}
+                    onChange={(event) => toggleCrew(person.id, event.target.checked)}
+                  />
+                  {person.name}
+                </label>
+              ))}
+              {crew.filter((id) => !INSTALLATION_CREW.some((row) => row.id === id)).map((id) => (
+                <label key={id} className="flex items-center gap-2 text-base md:text-[13px]">
+                  <input type="checkbox" className="size-5 md:size-3.5" checked disabled data-crew={id} data-kept="true" />
+                  {installationCrewLabel(id)}
+                </label>
+              ))}
+            </div>
           </div>
-        </div>
-        <Flag label={p("trafficSigns")} field="traffic-signs" checked={draft.trafficSigns} disabled={pending} onChange={(trafficSigns) => edit({ trafficSigns }, true)} />
-        </div>
-      </section>
-
-      <section className={cell} data-testid="project-planning">
-        <CardTitle>{p("tabs.planning")}</CardTitle>
-        <div className="space-y-1">
-          {planning}
-        </div>
-      </section>
-
-      <section className={cell} data-testid="project-technical">
-        <CardTitle>{p("technical")}</CardTitle>
-        <div className="space-y-1">
-        <TextField label={p("techEpb")} field="tech-epb" value={draft.techEpb} maxLength={TECH_MAX} disabled={pending} onChange={(techEpb) => edit({ techEpb }, false)} onCommit={schedule} />
-        <TextField label={p("techAcoustics")} field="tech-acoustics" value={draft.techAcoustics} maxLength={TECH_MAX} disabled={pending} onChange={(techAcoustics) => edit({ techAcoustics }, false)} onCommit={schedule} />
-        <TextField label={p("techSpec")} field="tech-spec" value={draft.techSpec} maxLength={TECH_MAX} disabled={pending} onChange={(techSpec) => edit({ techSpec }, false)} onCommit={schedule} />
-        </div>
-      </section>
-      {extra ? <div className={cell}>{extra}</div> : null}
-      </div>
-      {error && <p className="px-3 py-2 text-[12px] text-destructive" role="alert">{error}</p>}
-    </section>
+          <Choice label={p("truck")} field="truck" value={draft.truck} disabled={pending} onChange={(truck) => edit({ truck: truck as TruckId | "" }, true, "plaatsing")}>
+            {TRUCKS.map((id) => (
+              <option key={id} value={id}>{TRUCK_LABELS[id]}</option>
+            ))}
+          </Choice>
+          <TextField label={p("parkingBan")} field="parking-ban" value={draft.parkingBan} disabled={pending} onChange={(parkingBan) => edit({ parkingBan }, false, "plaatsing")} onCommit={() => schedule("plaatsing")} />
+          <TextField label={p("aerialPlatform")} field="aerial-platform" value={draft.aerialPlatform} disabled={pending} onChange={(aerialPlatform) => edit({ aerialPlatform }, false, "plaatsing")} onCommit={() => schedule("plaatsing")} />
+          <TextField label={p("spider")} field="spider" value={draft.spider} disabled={pending} onChange={(spider) => edit({ spider }, false, "plaatsing")} onCommit={() => schedule("plaatsing")} />
+          <TextField label={p("movingLift")} field="moving-lift" value={draft.movingLift} disabled={pending} onChange={(movingLift) => edit({ movingLift }, false, "plaatsing")} onCommit={() => schedule("plaatsing")} />
+          <div className={`${line} md:items-start`} data-field="finishes" data-empty={draft.finishes.length === 0 ? "true" : "false"}>
+            <div className={labelClass}>{p("finishes")}</div>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {FINISHES.map((item) => (
+                <label key={item.id} className="flex items-center gap-2 text-base md:text-[13px]">
+                  <input
+                    type="checkbox"
+                    className="size-5 md:size-3.5"
+                    checked={draft.finishes.includes(item.id)}
+                    disabled={pending}
+                    onChange={(event) => toggleFinish(item.id, event.target.checked)}
+                  />
+                  {item.label}
+                </label>
+              ))}
+            </div>
+          </div>
+          <Flag label={p("trafficSigns")} field="traffic-signs" checked={draft.trafficSigns} disabled={pending} onChange={(trafficSigns) => edit({ trafficSigns }, true, "plaatsing")} />
+          {blockError("plaatsing")}
+        </section>
+      </Block>
+    </>
   );
 }
 
