@@ -799,9 +799,9 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   })));
 
   return (
-    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[28rem] lg:overflow-hidden" data-testid="werffoto-numbering">
-      <header className="tilo-frame shrink-0">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[28rem]" data-testid="werffoto-numbering">
+      <header className="tilo-frame shrink-0 space-y-2 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium md:text-sm">
             <span aria-hidden className="h-3 w-[3px] self-center rounded-full bg-[hsl(var(--tilo))]" />
             <span>{"Werffoto's nummeren"}</span>
@@ -810,45 +810,82 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
             </Link>
             {workspace.dossierNumber && <span className="font-normal text-muted-foreground">{workspace.dossierNumber}</span>}
             {text(workspace.customer) && <span className="font-normal">{workspace.customer}</span>}
+            {text(workspace.name) && <span className="font-normal text-muted-foreground">{workspace.name}</span>}
           </h1>
-          <Link href="/projectleiding/werffotos" className="ml-auto text-sm underline-offset-4 hover:underline">
-            Ander project
-          </Link>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="werffoto-save"
+              disabled={pending}
+              onClick={() => void save()}
+              className="inline-flex h-8 items-center rounded-full bg-[hsl(var(--tilo))] px-3 text-sm text-[hsl(190_28%_14%)] disabled:opacity-60"
+            >
+              Opslaan bij Fotos
+            </button>
+            <button
+              type="button"
+              data-testid="werffoto-pdf"
+              disabled={pending}
+              onClick={() => void openPreview()}
+              className="inline-flex h-8 items-center rounded-full border border-border px-3 text-sm disabled:opacity-60"
+            >
+              Eerst de PDF bekijken
+            </button>
+            <span className="text-sm text-muted-foreground" data-testid="werffoto-dirty">
+              {dirty ? "Nog niet opgeslagen" : "Opgeslagen"}
+            </span>
+            <Link href="/projectleiding/werffotos" className="text-sm underline-offset-4 hover:underline">
+              Ander project
+            </Link>
+          </div>
         </div>
-        {text(workspace.name) && (
-          <p className="border-t border-[hsl(215_14%_84%)] px-3 py-2 text-base md:text-[13px]">{workspace.name}</p>
-        )}
-      </header>
-
-      <div className="tilo-frame flex shrink-0 flex-wrap items-center gap-2 px-3 py-2">
-        <button
-          type="button"
-          data-testid="werffoto-save"
-          disabled={pending}
-          onClick={() => void save()}
-          className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo))] px-4 text-sm text-[hsl(190_28%_14%)] disabled:opacity-60"
-        >
-          Opslaan bij Fotos
-        </button>
-        <button
-          type="button"
-          data-testid="werffoto-pdf"
-          disabled={pending}
-          onClick={() => void openPreview()}
-          className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm disabled:opacity-60"
-        >
-          Eerst de PDF bekijken
-        </button>
-        <span className="text-sm text-muted-foreground" data-testid="werffoto-dirty">
-          {dirty ? "Nog niet opgeslagen" : "Opgeslagen"}
-        </span>
-        <p className="w-full text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Opslaan zet het fotobestand bij Fotos. De PDF zie je eerst. Daarna kan je die bij de bestanden zetten.
         </p>
-      </div>
+        <div>
+          <h2 className="text-xs font-medium">Raamnummers</h2>
+          {placed.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Nog geen ramen aangeduid.</p>
+          ) : (
+            <ul className="mt-1 flex flex-wrap gap-1" data-testid="werffoto-markers">
+              {placed.map((item) => {
+                const current = item.photoRow === photoIndex && item.marker === selected;
+                return (
+                  <li key={`${item.photoRow}-${item.marker}`} className="flex max-w-full items-center gap-1 rounded-full border border-border py-0.5 pl-2 pr-0.5">
+                    <button
+                      type="button"
+                      title={`${item.number} · ${item.photoName}`}
+                      className={`max-w-[8.5rem] truncate text-left text-xs ${current ? "font-medium" : ""}`}
+                      onClick={() => {
+                        setPhotoIndex(item.photoRow);
+                        setSelected(item.marker);
+                        setNumberDraft(item.number);
+                        setZoomFocus(photos[item.photoRow]?.documentId ?? null);
+                      }}
+                    >
+                      {item.number}
+                    </button>
+                    <button
+                      type="button"
+                      className="shrink-0 rounded-full px-1.5 text-xs text-muted-foreground"
+                      onClick={() => removeMarker(item.photoRow, item.marker)}
+                    >
+                      Weg
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        {notice && previewUrl == null && (
+          <p className="whitespace-pre-wrap text-sm text-destructive" role="alert" data-testid="werffoto-notice">{notice}</p>
+        )}
+        <p className="text-xs text-muted-foreground" data-testid="werffoto-status">{status}</p>
+      </header>
 
-      <div className="flex min-h-0 w-full flex-1 flex-col items-start gap-3 lg:flex-row">
-        <section className="tilo-frame flex w-full shrink-0 flex-col gap-2 overflow-y-auto p-2.5 text-sm leading-snug lg:sticky lg:top-3 lg:z-20 lg:max-h-full lg:w-80 lg:self-start">
+      <div className="flex min-h-0 w-full flex-1 flex-col items-stretch gap-3 lg:flex-row">
+        <section className="tilo-frame flex w-full shrink-0 flex-col gap-2 overflow-visible p-2.5 text-sm leading-snug lg:w-80 lg:self-start">
           <div>
             <h2 className="text-sm font-medium">1. Volgend nummer</h2>
             <p className="text-xs text-muted-foreground">Dit nummer komt op het volgende raam.</p>
@@ -975,42 +1012,6 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
               </button>
             </div>
           </div>
-          <div className="border-t border-[hsl(215_14%_84%)] pt-2">
-            <h2 className="text-sm font-medium">Alle raamnummers</h2>
-            {placed.length === 0 ? (
-              <p className="mt-0.5 text-xs text-muted-foreground">Nog geen ramen aangeduid.</p>
-            ) : (
-              <ul className="mt-1 flex flex-wrap gap-1" data-testid="werffoto-markers">
-                {placed.map((item) => {
-                  const current = item.photoRow === photoIndex && item.marker === selected;
-                  return (
-                    <li key={`${item.photoRow}-${item.marker}`} className="flex max-w-full items-center gap-1 rounded-full border border-border py-0.5 pl-2 pr-0.5">
-                      <button
-                        type="button"
-                        title={`${item.number} · ${item.photoName}`}
-                        className={`max-w-[8.5rem] truncate text-left text-xs ${current ? "font-medium" : ""}`}
-                        onClick={() => {
-                          setPhotoIndex(item.photoRow);
-                          setSelected(item.marker);
-                          setNumberDraft(item.number);
-                          setZoomFocus(photos[item.photoRow]?.documentId ?? null);
-                        }}
-                      >
-                        {item.number}
-                      </button>
-                      <button
-                        type="button"
-                        className="shrink-0 rounded-full px-1.5 text-xs text-muted-foreground"
-                        onClick={() => removeMarker(item.photoRow, item.marker)}
-                      >
-                        Weg
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
         </section>
 
         <div ref={stackRef} className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 lg:h-full lg:overflow-y-auto" data-testid="werffoto-photos">
@@ -1072,10 +1073,6 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
         </DialogContent>
       </Dialog>
 
-      {notice && previewUrl == null && (
-        <p className="shrink-0 whitespace-pre-wrap text-sm text-destructive" role="alert" data-testid="werffoto-notice">{notice}</p>
-      )}
-      <p className="shrink-0 text-sm text-muted-foreground" data-testid="werffoto-status">{status}</p>
     </div>
   );
 }
@@ -1162,9 +1159,9 @@ function SitePhoto({
       : photo.name;
 
   return (
-    <section data-photo-id={photo.documentId} className={`tilo-frame min-w-0 p-2 ${active ? "ring-1 ring-[hsl(var(--tilo))]" : ""}`}>
-      <h2 className="truncate text-sm font-medium">{title}</h2>
-      <div ref={frameRef} className={`mt-2 h-[min(70dvh,42rem)] w-full overflow-auto bg-white ${contained ? "flex items-center justify-center" : ""}`}>
+    <section data-photo-id={photo.documentId} className={`tilo-frame flex h-[min(70dvh,42rem)] min-h-0 w-full shrink-0 flex-col p-2 lg:h-full ${active ? "ring-1 ring-[hsl(var(--tilo))]" : ""}`}>
+      <h2 className="shrink-0 truncate text-sm font-medium">{title}</h2>
+      <div ref={frameRef} className={`mt-2 h-[min(62dvh,36rem)] min-h-0 w-full flex-1 overflow-auto bg-white lg:h-auto ${contained ? "flex items-center justify-center" : ""}`}>
         <div className="relative shrink-0">
           {/* The number sits on the original pixels, so the photo is not resized by the image optimizer. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
