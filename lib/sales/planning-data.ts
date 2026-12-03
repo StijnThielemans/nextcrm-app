@@ -15,6 +15,7 @@ import {
   dateKey,
   jobId,
   jobsFromProject,
+  projectTruckFigures,
   officeJobOpen,
   monthGridDays,
   parseJobId,
@@ -123,6 +124,7 @@ const projectSelect = {
   project_postal_code: true,
   project_city: true,
   project_country: true,
+  truck: true,
   assigned_account: { select: { name: true } },
 } satisfies Prisma.crm_OpportunitiesSelect;
 
@@ -170,7 +172,14 @@ export async function loadPlanningBoard(
   const jobs = rows.flatMap(jobsOf).filter((job) => job.board === board);
   if (board === "binnendienst") jobs.push(...(await manualJobs(user)));
   const painted = paint(jobs);
-  const assignments = board === "buitendienst" ? await crewFor(painted, assignmentDays) : [];
+  const storedAssignments = board === "buitendienst" ? await crewFor(painted, assignmentDays) : [];
+  const truckByProject: Record<string, "DAF" | "VOLVO" | null> = {};
+  for (const row of rows) {
+    truckByProject[row.id] = row.truck === "DAF" || row.truck === "VOLVO" ? row.truck : null;
+  }
+  const assignments = board === "buitendienst"
+    ? [...storedAssignments, ...projectTruckFigures({ jobs: painted, assignments: storedAssignments, truckByProject })]
+    : storedAssignments;
   let mergedJobs = painted;
   const googleInactive = !planningGoogleInfrastructureReady(board);
   let google = {
@@ -193,7 +202,7 @@ export async function loadPlanningBoard(
       lastError: meta?.last_error ?? null,
     });
     if (connection && google.ready) {
-      const pulled = await pullPlanningWeekFromGoogle(board, weekStart, days[days.length - 1] ?? weekStart, painted, assignments);
+      const pulled = await pullPlanningWeekFromGoogle(board, weekStart, days[days.length - 1] ?? weekStart, painted, storedAssignments);
       mergedJobs = paint(pulled.jobs);
       google = pulled.status;
     }

@@ -15,7 +15,9 @@ import {
   jobsFromProject,
   layoutOverlapLanes,
   crewDropDays,
+  freePlacersForDay,
   planSpan,
+  projectTruckFigures,
   planningBlockTitle,
   planningDisplaySpan,
   planningPlace,
@@ -240,5 +242,33 @@ describe("planning views", () => {
     ]);
     expect(crewDropDays({ span, day: "2026-12-02", kind: "truck", taken: [] })).toEqual(["2026-12-02"]);
     expect(crewDropDays({ span, day: "2026-12-09", kind: "person", taken: [] })).toEqual([]);
+  });
+
+  it("lists placers who are not on a job that day", () => {
+    const free = freePlacersForDay("2026-12-01", [
+      { resource: "micha", day: "2026-12-01" },
+      { resource: "yves-dn", day: "2026-12-02" },
+      { resource: "vrachtwagen-1", day: "2026-12-01" },
+    ]).map((person) => person.name);
+    expect(free).not.toContain("MICHA");
+    expect(free).toContain("YVES DN");
+    expect(free).toContain("VLADI C");
+    expect(free).not.toContain("DAF");
+  });
+
+  it("puts the project truck on each chassis day in the same way as a placer", () => {
+    const job = { id: "chassis:p1", kind: "chassis", projectId: "p1", days: ["2026-12-01", "2026-12-02"] };
+    expect(projectTruckFigures({
+      jobs: [job, { id: "glass:p1", kind: "glass", projectId: "p1", days: ["2026-12-01"] }],
+      assignments: [{ resource: "vrachtwagen-1", day: "2026-12-01", jobId: "chassis:p1" }],
+      truckByProject: { p1: "DAF" },
+    })).toEqual([
+      { id: "project-truck:p1:2026-12-02", resource: "vrachtwagen-1", day: "2026-12-02", jobId: "chassis:p1" },
+    ]);
+    expect(projectTruckFigures({
+      jobs: [job],
+      assignments: [],
+      truckByProject: { p1: "VOLVO" },
+    }).map((row) => row.resource)).toEqual(["vrachtwagen-2", "vrachtwagen-2"]);
   });
 });
