@@ -380,9 +380,9 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
 
   function writeZoom(documentId: string, next: number) {
     const image = images.current.get(documentId);
-    const limit = image ? frameLimit(documentId, image) : Number.POSITIVE_INFINITY;
-    const capped = Math.min(limit, clampZoom(next));
-    if (!image || capped >= limit - 1e-6) userScaled.current.delete(documentId);
+    const capped = clampZoom(next);
+    const limit = image ? frameLimit(documentId, image) : capped;
+    if (!image || Math.abs(capped - limit) < 1e-6) userScaled.current.delete(documentId);
     else userScaled.current.add(documentId);
     setZooms((current) => ({ ...current, [documentId]: capped }));
   }
@@ -400,9 +400,9 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
       setZooms((current) => {
         const image = images.current.get(documentId);
         const prev = current[documentId] ?? 1;
-        const limit = image ? frameLimit(documentId, image) : Number.POSITIVE_INFINITY;
-        const next = Math.min(limit, wheelZoom(prev, event.deltaY));
-        if (!image || next >= limit - 1e-6) userScaled.current.delete(documentId);
+        const next = wheelZoom(prev, event.deltaY);
+        const limit = image ? frameLimit(documentId, image) : next;
+        if (!image || Math.abs(next - limit) < 1e-6) userScaled.current.delete(documentId);
         else userScaled.current.add(documentId);
         return { ...current, [documentId]: next };
       });
@@ -420,7 +420,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
         if (!image || box.width < 2 || box.height < 2) continue;
         const limit = fitZoom(box.width, box.height, image.naturalWidth, image.naturalHeight);
         const prev = current[documentId];
-        const value = prev == null || !userScaled.current.has(documentId) ? limit : Math.min(prev, limit);
+        const value = prev == null || !userScaled.current.has(documentId) ? limit : clampZoom(prev);
         if (value !== prev) {
           next[documentId] = value;
           changed = true;
@@ -440,10 +440,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   }, []);
 
   function photoZoom(documentId: string) {
-    const stored = zooms[documentId] ?? 1;
-    const image = images.current.get(documentId);
-    if (!image) return stored;
-    return Math.min(stored, frameLimit(documentId, image));
+    return zooms[documentId] ?? 1;
   }
 
   const shownZoom = shownId ? photoZoom(shownId) : 1;
@@ -802,8 +799,8 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   })));
 
   return (
-    <div className="space-y-3" data-testid="werffoto-numbering">
-      <header className="tilo-frame">
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[28rem] lg:overflow-hidden" data-testid="werffoto-numbering">
+      <header className="tilo-frame shrink-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
           <h1 className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium md:text-sm">
             <span aria-hidden className="h-3 w-[3px] self-center rounded-full bg-[hsl(var(--tilo))]" />
@@ -823,7 +820,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
         )}
       </header>
 
-      <div className="tilo-frame flex flex-wrap items-center gap-2 px-3 py-2">
+      <div className="tilo-frame flex shrink-0 flex-wrap items-center gap-2 px-3 py-2">
         <button
           type="button"
           data-testid="werffoto-save"
@@ -850,8 +847,8 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
         </p>
       </div>
 
-      <div className="flex flex-col items-start gap-3 lg:flex-row">
-        <section className="tilo-frame flex w-full flex-col gap-2 p-2.5 text-sm leading-snug lg:sticky lg:top-3 lg:w-80 lg:shrink-0 lg:self-start lg:overflow-visible">
+      <div className="flex min-h-0 w-full flex-1 flex-col items-start gap-3 lg:flex-row">
+        <section className="tilo-frame flex w-full shrink-0 flex-col gap-2 overflow-y-auto p-2.5 text-sm leading-snug lg:sticky lg:top-3 lg:z-20 lg:max-h-full lg:w-80 lg:self-start">
           <div>
             <h2 className="text-sm font-medium">1. Volgend nummer</h2>
             <p className="text-xs text-muted-foreground">Dit nummer komt op het volgende raam.</p>
@@ -920,7 +917,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
           </div>
           <div>
             <h2 className="text-sm font-medium">3. Foto groter of kleiner</h2>
-            <p className="text-xs text-muted-foreground">Houd Ctrl in en draai het muiswiel op een foto. Alleen de foto onder de muis wordt groter of kleiner. De hele foto blijft in het vak.</p>
+            <p className="text-xs text-muted-foreground">Houd Ctrl in en draai het muiswiel op een foto. Alleen de foto onder de muis wordt groter of kleiner. Hele foto past ze weer in het vak.</p>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               <button
                 type="button"
@@ -1016,7 +1013,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
           </div>
         </section>
 
-        <div ref={stackRef} className="flex min-w-0 flex-1 flex-col gap-3" data-testid="werffoto-photos">
+        <div ref={stackRef} className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 lg:h-full lg:overflow-y-auto" data-testid="werffoto-photos">
           {photos.length === 0 ? (
             <section className="tilo-frame p-4 text-sm text-muted-foreground">{NO_PHOTOS}</section>
           ) : photos.map((photo, index) => (
@@ -1076,9 +1073,9 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
       </Dialog>
 
       {notice && previewUrl == null && (
-        <p className="whitespace-pre-wrap text-sm text-destructive" role="alert" data-testid="werffoto-notice">{notice}</p>
+        <p className="shrink-0 whitespace-pre-wrap text-sm text-destructive" role="alert" data-testid="werffoto-notice">{notice}</p>
       )}
-      <p className="text-sm text-muted-foreground" data-testid="werffoto-status">{status}</p>
+      <p className="shrink-0 text-sm text-muted-foreground" data-testid="werffoto-status">{status}</p>
     </div>
   );
 }
@@ -1132,6 +1129,7 @@ function SitePhoto({
   const onViewportRef = useRef(onViewport);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
+  const [frame, setFrame] = useState({ width: 0, height: 0 });
   const annotations = photo.annotations.length ? photo.annotations : EMPTY_ANNOTATIONS;
   onViewportRef.current = onViewport;
 
@@ -1139,7 +1137,9 @@ function SitePhoto({
     const node = frameRef.current;
     if (!node) return;
     const measure = () => {
-      onViewportRef.current({ width: node.clientWidth, height: node.clientHeight });
+      const size = { width: node.clientWidth, height: node.clientHeight };
+      setFrame((prev) => (prev.width === size.width && prev.height === size.height ? prev : size));
+      onViewportRef.current(size);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -1154,6 +1154,7 @@ function SitePhoto({
   }, [annotations, dragging, hover, image, polygon, selected, zoom]);
 
   const size = image ? displaySize(image.naturalWidth, image.naturalHeight, zoom) : null;
+  const contained = !size || frame.width < 2 || (size.width <= frame.width + 1 && size.height <= frame.height + 1);
   const title = failed
     ? `Kon de foto niet laden: ${photo.name}`
     : image
@@ -1163,8 +1164,8 @@ function SitePhoto({
   return (
     <section data-photo-id={photo.documentId} className={`tilo-frame min-w-0 p-2 ${active ? "ring-1 ring-[hsl(var(--tilo))]" : ""}`}>
       <h2 className="truncate text-sm font-medium">{title}</h2>
-      <div ref={frameRef} className="mt-2 flex h-[min(70dvh,42rem)] w-full items-center justify-center overflow-hidden bg-white">
-        <div className="relative">
+      <div ref={frameRef} className={`mt-2 h-[min(70dvh,42rem)] w-full overflow-auto bg-white ${contained ? "flex items-center justify-center" : ""}`}>
+        <div className="relative shrink-0">
           {/* The number sits on the original pixels, so the photo is not resized by the image optimizer. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
