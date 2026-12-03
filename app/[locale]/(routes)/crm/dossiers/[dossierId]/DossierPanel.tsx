@@ -514,8 +514,9 @@ export function DossierPanel({
           )}
         </div>
 
+        <div className="contents xl:grid xl:min-w-0 xl:content-start xl:items-start xl:gap-4">
         <div
-          className={`tilo-frame space-y-4 p-5 text-sm ${quoteDragging ? "bg-[hsl(183_42%_97%)]" : ""}`}
+          className={`tilo-frame min-w-0 space-y-4 p-5 text-sm max-xl:order-1 ${quoteDragging ? "bg-[hsl(183_42%_97%)]" : ""}`}
           onDragOver={(event) => {
             if (dossier.terminal) return;
             event.preventDefault();
@@ -737,19 +738,7 @@ export function DossierPanel({
           </Dialog>
         </div>
 
-        {currentUserId && (
-          <FollowUpTasks
-            key={taskQuoteId ?? "dossier"}
-            dossierId={dossier.id}
-            tasks={tasks}
-            assignees={assignees}
-            quotes={versions.map((quote) => ({ id: quote.id, name: quote.pdfName }))}
-            currentUserId={currentUserId}
-            canWrite={!dossier.terminal}
-            presetQuoteId={taskQuoteId}
-          />
-        )}
-
+        <div className="min-w-0 max-xl:order-3">
         <DossierFiles
           dossierId={dossier.id}
           documents={dossier.documents}
@@ -757,13 +746,9 @@ export function DossierPanel({
           pendingAttachments={pendingAttachments}
           promptAttachments={promptAttachments}
         />
+        </div>
 
-        <QuotePositionsSection
-          dossierId={dossier.id}
-          quotes={quoteRows.map((quote) => ({ pdfId: quote.pdfId, pdfName: quote.pdfName, date: quote.date, addedAt: quote.addedAt }))}
-        />
-
-        <section className="tilo-frame space-y-4 p-5" aria-label={t("followUp")}>
+        <section className="tilo-frame min-w-0 space-y-4 p-5 max-xl:order-5" aria-label={t("followUp")}>
           <SectionTitle>{t("followUp")}</SectionTitle>
           <ul className="tilo-rows text-sm">
             {dossier.channels.map((event) => (
@@ -801,6 +786,31 @@ export function DossierPanel({
             </form>
           )}
         </section>
+        </div>
+
+        <div className="contents xl:grid xl:min-w-0 xl:content-start xl:items-start xl:gap-4">
+        {currentUserId && (
+          <div className="min-w-0 max-xl:order-2">
+          <FollowUpTasks
+            key={taskQuoteId ?? "dossier"}
+            dossierId={dossier.id}
+            tasks={tasks}
+            assignees={assignees}
+            quotes={versions.map((quote) => ({ id: quote.id, name: quote.pdfName }))}
+            currentUserId={currentUserId}
+            canWrite={!dossier.terminal}
+            presetQuoteId={taskQuoteId}
+          />
+          </div>
+        )}
+
+        <div className="min-w-0 max-xl:order-4">
+        <QuotePositionsSection
+          dossierId={dossier.id}
+          quotes={quoteRows.map((quote) => ({ pdfId: quote.pdfId, pdfName: quote.pdfName, date: quote.date, addedAt: quote.addedAt }))}
+        />
+        </div>
+        </div>
       </section>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
