@@ -21,6 +21,7 @@ import {
   parseJobId,
   PLANNING_CREW,
   planSpan,
+  resolvePlanningAppointment,
   planningViewFromParam,
   positiveWorkDays,
   spanDays,
@@ -372,15 +373,16 @@ export async function searchPlanningLinks(user: AuthzUser, rawQuery: string): Pr
 
 export async function createManualPlanningItem(
   user: AuthzUser,
-  input: { text: string; projectId: string | null; quoteId: string | null },
+  input: { appointment: string; text: string; projectId: string | null; quoteId: string | null },
 ) {
   denyPartner(user);
-  const text = input.text.trim();
+  const resolved = resolvePlanningAppointment(input.appointment, input.text);
+  if (!resolved.ok) throw new SalesError(resolved.reason === "free" ? "planningFreeText" : "planningAppointment");
+  const text = resolved.text;
   if (text.length > TEXT_MAX) throw new SalesError("planningText");
   const projectId = input.projectId?.trim() || null;
   const quoteId = input.quoteId?.trim() || null;
   if (projectId && quoteId) throw new SalesError("planningOneLink");
-  if (!text && !projectId && !quoteId) throw new SalesError("planningEmpty");
   if (projectId) {
     const row = await prismadb.crm_Opportunities.findFirst({
       where: { id: projectId, is_dossier: true, execution_project_number: { not: null }, ...visibleWhere(user) },

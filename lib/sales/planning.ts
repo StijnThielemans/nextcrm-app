@@ -300,6 +300,31 @@ export function planningBlockTitle(kind: PlanningKind, workDays: number, text: s
   return "Afspraak";
 }
 
+/** Exact labels for a hand-added binnendienst appointment. Spelling and capitals stay as written. */
+export const PLANNING_APPOINTMENT_CHOICES = [
+  "definitieve opmeting",
+  "Plaatsbezoek",
+  "showroom overloop",
+  "bespreking details",
+  "geen afspraken",
+  "kleurkeuzes vastleggen",
+] as const;
+
+export const PLANNING_FREE_TEXT_CHOICE = "vrije tekst";
+
+/** A listed choice is stored as that label. Vrije tekst stores the typed text. Anything else is refused. */
+export function resolvePlanningAppointment(
+  choice: string,
+  freeText: string,
+): { ok: true; text: string } | { ok: false; reason: "missing" | "free" } {
+  const picked = choice.trim();
+  if ((PLANNING_APPOINTMENT_CHOICES as readonly string[]).includes(picked)) return { ok: true, text: picked };
+  if (picked !== PLANNING_FREE_TEXT_CHOICE) return { ok: false, reason: "missing" };
+  const text = freeText.trim();
+  if (!text) return { ok: false, reason: "free" };
+  return { ok: true, text };
+}
+
 export type OverlapLane = { id: string; column: number; columns: number };
 
 /** Outlook overlap: jobs that share a clock range split the day into equal lanes. */
