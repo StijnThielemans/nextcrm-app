@@ -42,13 +42,14 @@ import {
   PLANNING_DAY_END,
   PLANNING_DAY_START,
   PLANNING_FREE_TEXT_CHOICE,
+  PLANNING_LANE_MIN_PX,
   formatPlanningClockInput,
   parsePlanningClock,
   planningBlockTitle,
   planningCrewById,
+  planningDayColumns,
   planningDisplaySpan,
   planningGridPx,
-  planningHourPx,
   planningPlace,
   weekdayIndex,
   workWeekDays,
@@ -129,8 +130,10 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
       return [{ id: job.id, start: span.start, end: span.end }];
     }),
   );
-  const hourPx = planningHourPx(timedSpans);
-  const gridPx = planningGridPx(hourPx);
+  const maxColumns = timedSpans.reduce((max, day) => Math.max(max, planningDayColumns(day)), 1);
+  const dayTrack = `max(var(--planning-day, 0px), ${maxColumns * PLANNING_LANE_MIN_PX}px)`;
+  const columnTemplate = `3.25rem repeat(${shownDays.length}, minmax(${dayTrack}, 1fr))`;
+  const gridPx = planningGridPx();
   const range = view === "day"
     ? formatOutlookDayTitle(shownDay)
     : view === "workweek"
@@ -334,17 +337,16 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
                     className="flex h-full min-h-0 flex-col"
                     style={{
                       width: shownDays.length > 1
-                        ? `max(100%, calc(3.25rem + var(--planning-day, 0px) * ${shownDays.length}))`
+                        ? `max(100%, calc(3.25rem + ${dayTrack} * ${shownDays.length}))`
                         : "100%",
                     }}
                   >
                     <div className="min-h-0 flex-1 overflow-y-auto">
                       <div
                         className="grid w-full shrink-0"
-                        data-hour-px={hourPx}
                         style={{
                           height: CHROME_PX + gridPx,
-                          gridTemplateColumns: `3.25rem repeat(${shownDays.length}, minmax(var(--planning-day, 0px), 1fr))`,
+                          gridTemplateColumns: columnTemplate,
                         }}
                       >
                         <TimeGutter gridPx={gridPx} />
@@ -355,7 +357,6 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
                             today={data.today}
                             jobs={data.jobs.filter((job) => job.days.includes(day))}
                             spans={timedSpans[index] ?? []}
-                            hourPx={hourPx}
                             gridPx={gridPx}
                             assignments={data.assignments}
                             manual={manual}
@@ -366,7 +367,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
                       </div>
                     </div>
                     {data.board === "buitendienst" && (
-                      <FreeCrewRow days={shownDays} assignments={data.assignments} />
+                      <FreeCrewRow days={shownDays} assignments={data.assignments} columns={columnTemplate} />
                     )}
                   </div>
                 </div>
@@ -637,7 +638,6 @@ function DayColumn({
   today,
   jobs,
   spans,
-  hourPx,
   gridPx,
   assignments,
   manual,
@@ -648,7 +648,6 @@ function DayColumn({
   today: string;
   jobs: PlanningJobView[];
   spans: { id: string; start: number; end: number }[];
-  hourPx: number;
   gridPx: number;
   assignments: PlanningBoardView["assignments"];
   manual: ManualEdit;
@@ -661,7 +660,7 @@ function DayColumn({
   const isToday = day === today;
   const allDay = jobs.filter((job) => planningDisplaySpan(job).allDay);
   const timed = jobs.filter((job) => !planningDisplaySpan(job).allDay);
-  const boxes = new Map(layoutPlanningBlocks(spans, hourPx).map((box) => [box.id, box]));
+  const boxes = new Map(layoutPlanningBlocks(spans).map((box) => [box.id, box]));
   const paper = weekend
     ? "bg-[hsl(210_16%_94%)] dark:bg-[hsl(210_8%_15%)]"
     : "bg-white dark:bg-[hsl(210_8%_11%)]";
@@ -718,7 +717,7 @@ function DayColumn({
             key={job.id}
             job={job}
             day={day}
-            box={boxes.get(job.id) ?? { id: job.id, top: 0, height: hourPx, left: 0, width: 1 }}
+            box={boxes.get(job.id) ?? { top: (8 * 60 - PLANNING_GRID_START) / (PLANNING_GRID_END - PLANNING_GRID_START), height: (8 * 60) / (PLANNING_GRID_END - PLANNING_GRID_START), left: 0, width: 1 }}
             assignments={assignments.filter((item) => item.jobId === job.id && item.day === day)}
             manual={manual}
             onRemoveCrew={onRemoveCrew}
@@ -806,9 +805,9 @@ function TimeBlock({
         drop.isOver && "ring-2 ring-[#008080]",
       )}
       style={{
-        top: box.top,
-        height: openText ? "auto" : box.height,
-        minHeight: openText ? box.height : undefined,
+        top: `${box.top * 100}%`,
+        height: openText ? "auto" : `${box.height * 100}%`,
+        minHeight: openText ? `${box.height * 100}%` : undefined,
         left: `calc(${box.left * 100}% + 1px)`,
         width: `calc(${box.width * 100}% - 3px)`,
         background: job.color.background,
@@ -1327,16 +1326,16 @@ function CrewInBlock({
 function FreeCrewRow({
   days,
   assignments,
+  columns,
 }: {
   days: string[];
   assignments: PlanningBoardView["assignments"];
+  columns: string;
 }) {
   return (
     <div
       className="grid max-h-36 shrink-0 overflow-y-auto border-t border-[hsl(214_16%_78%)] bg-[hsl(210_20%_98%)] dark:border-[hsl(210_8%_28%)] dark:bg-[hsl(210_8%_13%)]"
-      style={{
-        gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(var(--planning-day, 0px), 1fr))`,
-      }}
+      style={{ gridTemplateColumns: columns }}
       data-testid="planning-free"
     >
       <div className="px-1 py-1 text-[10px] leading-tight text-muted-foreground">Vrij</div>

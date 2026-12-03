@@ -29,14 +29,8 @@ export const PLANNING_DAY_START = 8 * 60;
 export const PLANNING_DAY_END = 16 * 60;
 export const PLANNING_HOUR_PX = 48;
 
-/**
- * Dossier, customer, place, the maps link and the chassis/glass label, plus the crew row.
- * A stacked block is at least this tall, unless the hour cap is already reached.
- */
-export const PLANNING_STACK_MIN_PX = 116;
-
-/** Shared hour height stops here so one crowded hour cannot stretch the week without limit. */
-export const PLANNING_HOUR_PX_CAP = 180;
+/** Narrowest side-by-side lane that still shows a dossier number. The day grows to fit the lanes. */
+export const PLANNING_LANE_MIN_PX = 76;
 
 export function boardForChassis(): PlanningBoardId {
   return "buitendienst";
@@ -266,8 +260,8 @@ export function formatPlanningClock(minutes: number): string {
   return `${hour}:${String(minute).padStart(2, "0")}`;
 }
 
-export function planningGridPx(hourPx = PLANNING_HOUR_PX): number {
-  return ((PLANNING_GRID_END - PLANNING_GRID_START) / 60) * hourPx;
+export function planningGridPx(): number {
+  return ((PLANNING_GRID_END - PLANNING_GRID_START) / 60) * PLANNING_HOUR_PX;
 }
 
 /** Value for an input type="time". Hours are padded. */
@@ -406,90 +400,43 @@ export function layoutOverlapLanes(items: readonly { id: string; start: number; 
 
 export type PlanningBlockBox = {
   id: string;
-  /** Pixels from the top of the 06:00 grid. */
+  /** Fraction of the 06:00–19:00 grid, from the job's own clock. */
   top: number;
   height: number;
-  /** Fraction of the day column. */
+  /** Fraction of the day column. Overlaps share the hour side by side. */
   left: number;
   width: number;
+  column: number;
+  columns: number;
 };
 
-type PlanningSpan = { id: string; start: number; end: number };
+const GRID_SPAN = PLANNING_GRID_END - PLANNING_GRID_START;
 
-type PlanningCluster = { start: number; end: number; items: PlanningSpan[] };
-
-const STACK_GAP_PX = 2;
-
-function planningClusters(items: readonly PlanningSpan[]): PlanningCluster[] {
-  const sorted = [...items].sort((a, b) => a.start - b.start || b.end - a.end || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const clusters: PlanningCluster[] = [];
-  let current: PlanningSpan[] = [];
-  let start = 0;
-  let end = Number.NEGATIVE_INFINITY;
-  const flush = () => {
-    if (!current.length) return;
-    clusters.push({ start, end, items: current });
-    current = [];
-    end = Number.NEGATIVE_INFINITY;
-  };
-  for (const item of sorted) {
-    if (current.length && item.start >= end) flush();
-    if (!current.length) start = item.start;
-    current.push(item);
-    end = Math.max(end, item.end);
-  }
-  flush();
-  return clusters;
+/** How many side-by-side lanes a day needs. One when nothing overlaps. */
+export function planningDayColumns(items: readonly { id: string; start: number; end: number }[]): number {
+  return layoutOverlapLanes(items).reduce((max, lane) => Math.max(max, lane.columns), 1);
 }
 
 /**
- * One hour height for every visible day, so the gutter stays aligned.
- * Overlapping dossiers stack. The hour grows until each row fits, then stops at the cap.
+ * Each job stays on its own start and end. Jobs that share a clock sit in
+ * narrower lanes beside each other, not in rows that ignore the hour.
  */
-export function planningHourPx(
-  days: readonly (readonly PlanningSpan[])[],
-  minBlockPx = PLANNING_STACK_MIN_PX,
-): number {
-  let hourPx = PLANNING_HOUR_PX;
-  for (const day of days) {
-    for (const cluster of planningClusters(day)) {
-      if (cluster.items.length <= 1) continue;
-      const minutes = Math.max(cluster.end - cluster.start, 30);
-      const needed = (cluster.items.length * minBlockPx) / (minutes / 60);
-      hourPx = Math.max(hourPx, needed);
-    }
-  }
-  return Math.min(PLANNING_HOUR_PX_CAP, hourPx);
-}
-
-/**
- * Jobs that share a clock sit in separate rows across the day column.
- * A job with the column to itself keeps its own hours. Rows do not cover each other.
- */
-export function layoutPlanningBlocks(items: readonly PlanningSpan[], hourPx: number): PlanningBlockBox[] {
-  const boxes: PlanningBlockBox[] = [];
-  for (const cluster of planningClusters(items)) {
-    const top = ((cluster.start - PLANNING_GRID_START) / 60) * hourPx;
-    const band = Math.max(((cluster.end - cluster.start) / 60) * hourPx, 1);
-    if (cluster.items.length <= 1) {
-      const item = cluster.items[0];
-      if (!item) continue;
-      boxes.push({ id: item.id, top, height: band, left: 0, width: 1 });
-      continue;
-    }
-    const row = band / cluster.items.length;
-    const gap = Math.min(STACK_GAP_PX, Math.max(row - 1, 0));
-    cluster.items.forEach((item, index) => {
-      boxes.push({
-        id: item.id,
-        top: top + index * row + gap / 2,
-        height: Math.max(row - gap, 1),
-        left: 0,
-        width: 1,
-      });
-    });
-  }
-  return boxes;
+export function layoutPlanningBlocks(items: readonly { id: string; start: number; end: number }[]): PlanningBlockBox[] {
+  const lanes = new Map(layoutOverlapLanes(items).map((lane) => [lane.id, lane]));
+  return items.map((item) => {
+    const lane = lanes.get(item.id) ?? { id: item.id, column: 0, columns: 1 };
+    const start = Math.min(Math.max(item.start, PLANNING_GRID_START), PLANNING_GRID_END - 15);
+    const end = Math.min(Math.max(item.end, start + 15), PLANNING_GRID_END);
+    return {
+      id: item.id,
+      top: (start - PLANNING_GRID_START) / GRID_SPAN,
+      height: (end - start) / GRID_SPAN,
+      left: lane.column / lane.columns,
+      width: 1 / lane.columns,
+      column: lane.column,
+      columns: lane.columns,
+    };
+  });
 }
 
 export function positiveWorkDays(value: number | null | undefined): number | null {
