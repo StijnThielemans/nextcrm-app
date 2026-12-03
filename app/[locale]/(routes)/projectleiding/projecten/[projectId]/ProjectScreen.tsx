@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { OpenStoredFile } from "@/components/files/OpenStoredFile";
+import { linkedDossierHref } from "@/lib/sales/dossier-project-link";
 import { euro } from "@/lib/sales/labels";
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
@@ -213,6 +214,8 @@ export async function ProjectScreen({
     city: project.siteCity,
     country: project.siteCountry,
   };
+  const dossierNumber = text(project.dossierNumber);
+  const dossierHref = linkedDossierHref(project.id, dossierNumber);
 
   return (
     <div className="space-y-3" data-testid="project-screen" data-project-number={project.projectNumber}>
@@ -222,10 +225,15 @@ export async function ProjectScreen({
             <span aria-hidden className="h-3 w-[3px] self-center rounded-full bg-[hsl(var(--tilo))]" />
             <span>{p("title")}</span>
             <span className="tabular-nums font-semibold" data-testid="project-number">{project.projectNumber}</span>
-            {project.dossierNumber && (
-              <span className="font-normal text-muted-foreground" data-testid="dossier-number" data-dossier-number={project.dossierNumber}>
-                {project.dossierNumber}
-              </span>
+            {dossierHref && (
+              <Link
+                className="font-normal text-muted-foreground underline-offset-4 hover:underline"
+                href={dossierHref}
+                data-testid="dossier-number"
+                data-dossier-number={dossierNumber}
+              >
+                {dossierNumber}
+              </Link>
             )}
             {text(project.customerName) && <span className="font-normal" data-testid="project-customer-name">{project.customerName}</span>}
           </h1>
