@@ -423,8 +423,8 @@ export function DossierPanel({
           </form>
         </DialogContent>
       </Dialog>
-      <section className="grid items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-        <div className="tilo-frame p-3 text-sm xl:col-span-2">
+      <section className="grid items-start gap-4 [&>*]:min-w-0">
+        <div className="tilo-frame p-3 text-sm">
           <div className="mb-2 flex items-center justify-between gap-2">
             <SectionTitle>{t("customerAndDossier")}</SectionTitle>
             {!dossier.terminal && (
@@ -762,45 +762,45 @@ export function DossierPanel({
           dossierId={dossier.id}
           quotes={quoteRows.map((quote) => ({ pdfId: quote.pdfId, pdfName: quote.pdfName, date: quote.date, addedAt: quote.addedAt }))}
         />
-      </section>
 
-      <section className="tilo-frame space-y-4 p-5" aria-label={t("followUp")}>
-        <SectionTitle>{t("followUp")}</SectionTitle>
-        <ul className="tilo-rows text-sm">
-          {dossier.channels.map((event) => (
-            <li key={event.id} className="py-2">
-              {event.at} · {(event.channel === "EMAIL_OFFERTE" || event.channel === "EMAIL_SELLER") ? t("followUpChannels.EMAIL_SELLER") : t.has(`followUpChannels.${event.channel}`) ? t(`followUpChannels.${event.channel}`) : followUpChannelLabel(event.channel)} · {event.seller}
-              {event.original ? ` · ${t("original")}` : ""}
-              {event.note ? ` · ${event.note}` : ""}
-            </li>
-          ))}
-        </ul>
-        {!dossier.terminal && (
-          <form
-            className="flex flex-wrap gap-2 items-end"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              const data = new FormData(form);
-              void run(async () => {
-                const saved = await addChannelAction(dossier.id, {
-                  channel: String(data.get("channel")) as RequestChannel,
-                  date: String(data.get("date")),
-                  note: String(data.get("note") ?? ""),
+        <section className="tilo-frame space-y-4 p-5" aria-label={t("followUp")}>
+          <SectionTitle>{t("followUp")}</SectionTitle>
+          <ul className="tilo-rows text-sm">
+            {dossier.channels.map((event) => (
+              <li key={event.id} className="py-2">
+                {event.at} · {(event.channel === "EMAIL_OFFERTE" || event.channel === "EMAIL_SELLER") ? t("followUpChannels.EMAIL_SELLER") : t.has(`followUpChannels.${event.channel}`) ? t(`followUpChannels.${event.channel}`) : followUpChannelLabel(event.channel)} · {event.seller}
+                {event.original ? ` · ${t("original")}` : ""}
+                {event.note ? ` · ${event.note}` : ""}
+              </li>
+            ))}
+          </ul>
+          {!dossier.terminal && (
+            <form
+              className="flex flex-wrap gap-2 items-end"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const data = new FormData(form);
+                void run(async () => {
+                  const saved = await addChannelAction(dossier.id, {
+                    channel: String(data.get("channel")) as RequestChannel,
+                    date: String(data.get("date")),
+                    note: String(data.get("note") ?? ""),
+                  });
+                  if (!saved.error) form.reset();
+                  return saved;
                 });
-                if (!saved.error) form.reset();
-                return saved;
-              });
-            }}
-          >
-            <select name="channel" aria-label={t("channel")} className="h-9 rounded-md border bg-transparent px-2 text-sm" defaultValue="PHONE">
-              {FOLLOW_UP_CHANNELS.map((item) => <option key={item} value={item}>{t(`followUpChannels.${item}`)}</option>)}
-            </select>
-            <Input name="date" type="date" defaultValue={today} required className="w-40" />
-            <Input name="note" placeholder={t("note")} className="w-56" />
-            <Button type="submit" variant="secondary" disabled={busy}>{t("addFollowUp")}</Button>
-          </form>
-        )}
+              }}
+            >
+              <select name="channel" aria-label={t("channel")} className="h-9 rounded-md border bg-transparent px-2 text-sm" defaultValue="PHONE">
+                {FOLLOW_UP_CHANNELS.map((item) => <option key={item} value={item}>{t(`followUpChannels.${item}`)}</option>)}
+              </select>
+              <Input name="date" type="date" defaultValue={today} required className="w-40" />
+              <Input name="note" placeholder={t("note")} className="w-56" />
+              <Button type="submit" variant="secondary" disabled={busy}>{t("addFollowUp")}</Button>
+            </form>
+          )}
+        </section>
       </section>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
