@@ -325,6 +325,11 @@ section:has(> [data-testid="raamstudio-dossiers"]) {
   border-right: none;
 }
 
+/* Week columns stay wide enough for a dossier number, the customer and the city. */
+[data-testid="planning-calendar"] {
+  --planning-day: 11rem;
+}
+
 /* Phone: menu rows are tappable, week columns keep a readable width, and the page does not shrink type to fit. */
 @media (max-width: 767px) {
   [data-mobile="true"] [data-sidebar="menu-button"] {
