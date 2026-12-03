@@ -296,9 +296,9 @@ model crm_Opportunities {
   project_leader       String?
   /// Opslaan op Projectbox. De rij verlaat de box; Actie projectleiding en de projectleider blijven.
   projectbox_saved     Boolean?
-  /// Aantal werkdagen chassis. Leeg mag. Nog geen berekening.
+  /// Geschatte werkdagen chassis. Leeg mag.
   chassis_work_days    Int?
-  /// Aantal werkdagen glas. Leeg mag. Nog geen berekening.
+  /// Geschatte werkdagen glas. Leeg mag.
   glass_work_days      Int?
   /// Eerste en laatste plandag chassis. Leeg tot de job op de kalender staat.
   chassis_plan_start   DateTime? @db.Date
@@ -314,10 +314,45 @@ model crm_Opportunities {
   series_choices       String[]  @default([])
   /// Type glas op het projectoverzicht. Leeg mag.
   glass_type           crm_Glass_Type?
-  /// Opmetingsdatum. Leeg mag.
+  /// Vrije toelichting als het glas Andere is.
+  glass_note           String?
+  /// Glaslevering: werf of Thielemans.
+  glass_delivery       crm_Glass_Delivery?
+  /// Opmeetdatum. Volgt de binnendienstkaart zolang die kaart bestaat.
   measurement_date     DateTime? @db.Date
   /// Vrije tekst voor Check-in at work. Leeg mag.
   check_in_at_work     String?
+  /// Vrachtwagen op het projectdossier. Los van de vrachtwagens op de kalender.
+  truck                crm_Project_Truck?
+  parking_ban          String?
+  aerial_platform      String?
+  spider               String?
+  moving_lift          String?
+  /// Afwerkingen. Meerdere tegelijk.
+  finishes             String[]  @default([])
+  traffic_signs        Boolean   @default(false)
+  /// Screens op dit project. Uit verbergt doek, motor en merk; die waarden blijven staan.
+  has_screens          Boolean   @default(false)
+  /// Rolluiken op dit project. Uit verbergt lamel, motor en merk; die waarden blijven staan.
+  has_shutters         Boolean   @default(false)
+  frame_color          String?
+  screen_fabric        String?
+  screen_motor         crm_Motor_Drive?
+  screen_brand         crm_Shading_Brand?
+  shutter_slat         String?
+  shutter_motor        crm_Motor_Drive?
+  shutter_brand        crm_Shading_Brand?
+  handle_kind          crm_Handle_Kind?
+  handle_note          String?
+  pull_kind            crm_Pull_Kind?
+  pull_note            String?
+  cylinder_kind        crm_Cylinder_Kind?
+  cylinder_keyed_alike Boolean   @default(false)
+  sliding_handle       crm_Sliding_Handle?
+  sliding_handle_button Boolean  @default(false)
+  tech_epb             String?
+  tech_acoustics       String?
+  tech_spec            String?
 
   assigned_type        crm_Opportunities_Type?         @relation(fields: [type], references: [id])
   assigned_sales_stage crm_Opportunities_Sales_Stages? @relation("assinged_sales_stage", fields: [sales_stage], references: [id])
@@ -338,6 +373,8 @@ model crm_Opportunities {
   accepted_quote       crm_ExternalQuotes?             @relation("AcceptedQuote", fields: [accepted_quote_id], references: [id], onDelete: Restrict)
   planning_items       crm_PlanningItems[]
   planning_assignments crm_PlanningAssignments[]
+  /// Raamnummers op de werffoto's. De fotobestanden blijven de documenten van het dossier.
+  werffoto_numbering   crm_WerffotoNumbering?
 
   deletedAt            DateTime?
   deletedBy            String?   @db.Uuid
@@ -359,6 +396,19 @@ model crm_Opportunities {
   @@index([is_dossier, follow_up_date])
   @@index([is_dossier, request_date])
   @@index([accepted_quote_id])
+}
+
+/// Numbering on the dossier's existing site photos. Photo bytes stay on Documents.
+model crm_WerffotoNumbering {
+  id             String   @id @default(uuid()) @db.Uuid
+  opportunity_id String   @unique @db.Uuid
+  floor_code     String   @default("0")
+  next_number    String   @default("0.1")
+  photos         Json     @default("[]")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  opportunity crm_Opportunities @relation(fields: [opportunity_id], references: [id], onDelete: Cascade)
 }
 
 enum crm_Approval_Status {
@@ -421,12 +471,55 @@ enum crm_Project_Group {
   RENOVATIE
 }
 
-/// Type glas op het projectoverzicht. Eén keuze.
+/// Type glas op het projectoverzicht. Het menu is Dubbel, Tripel of Andere. BEIDE blijft zodat een oude waarde niet breekt.
 enum crm_Glass_Type {
   DUBBEL
   TRIEPEL
   BEIDE
   ANDERE
+}
+
+enum crm_Project_Truck {
+  DAF
+  VOLVO
+}
+
+enum crm_Motor_Drive {
+  IO
+  SWITCH
+}
+
+enum crm_Shading_Brand {
+  HAROL
+  RENSON
+  ROMA
+}
+
+enum crm_Handle_Kind {
+  TOUCH
+  HORIZON
+  OTHER
+}
+
+enum crm_Pull_Kind {
+  REYNAERS
+  PUSH_PULL
+  FENEKO
+}
+
+enum crm_Cylinder_Kind {
+  STANDARD
+  SECURITY
+}
+
+enum crm_Sliding_Handle {
+  CUP
+  INSIDE_OUTSIDE
+}
+
+enum crm_Glass_Delivery {
+  WERF
+  THIELEMANS
 }
 
 enum crm_ExternalQuote_Status {

@@ -94,35 +94,34 @@ export function PlanningWorkDays({
   }
 
   return (
-    <section className="tilo-frame" data-testid="planning-work-days">
-      <dl className="tilo-cells grid-cols-1 sm:grid-cols-2">
-        <WorkDayField
-          label={p("workDaysChassis")}
-          field="work-days-chassis"
-          testId="work-days-chassis"
-          value={chassisText}
-          disabled={pending}
-          invalid={error != null}
-          onChange={(value) => edit("chassis", value)}
-          onCommit={commit}
-        />
-        <WorkDayField
-          label={p("workDaysGlass")}
-          field="work-days-glass"
-          testId="work-days-glass"
-          value={glassText}
-          disabled={pending}
-          invalid={error != null}
-          onChange={(value) => edit("glass", value)}
-          onCommit={commit}
-        />
-      </dl>
+    <div data-testid="planning-work-days" className="space-y-1">
+      <WorkDayField
+        label={p("workDaysChassis")}
+        field="work-days-chassis"
+        testId="work-days-chassis"
+        value={chassisText}
+        disabled={pending}
+        invalid={error != null}
+        onChange={(value) => edit("chassis", value)}
+        onCommit={commit}
+      />
+      <WorkDayField
+        label={p("workDaysGlass")}
+        field="work-days-glass"
+        testId="work-days-glass"
+        value={glassText}
+        disabled={pending}
+        invalid={error != null}
+        onChange={(value) => edit("glass", value)}
+        onCommit={commit}
+      />
+      <p className="pt-1 text-sm text-muted-foreground md:text-[12px]">{p("workDaysMeaning")}</p>
       {error && (
-        <p className="px-3 pb-2 text-[12px] text-destructive" role="alert">
+        <p className="text-[12px] text-destructive" role="alert">
           {error}
         </p>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -146,8 +145,8 @@ function WorkDayField({
   onCommit: () => void;
 }) {
   return (
-    <div className="min-w-0 px-3 py-2" data-field={field} data-empty={value === "" ? "true" : "false"}>
-      <label className="block text-sm leading-snug text-muted-foreground md:text-[11px] md:leading-tight" htmlFor={testId}>
+    <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2" data-field={field} data-empty={value === "" ? "true" : "false"}>
+      <label className="text-sm text-muted-foreground md:text-[11px]" htmlFor={testId}>
         {label}
       </label>
       <input
@@ -164,7 +163,7 @@ function WorkDayField({
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
         }}
-        className="mt-1 h-11 w-full max-w-[10rem] rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base tabular-nums outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:max-w-[8rem] md:text-[13px]"
+        className="h-11 w-full max-w-[8rem] rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base tabular-nums outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]"
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { UPLOAD_EXTENSIONS } from "@/lib/upload-content-types";
+import { canonicalUploadType } from "@/lib/upload-content-types";
 
 async function storeOnServer(file: File) {
   const form = new FormData();
@@ -13,7 +13,7 @@ async function storeOnServer(file: File) {
 }
 
 export async function uploadDocumentFile(file: File) {
-  if (!Object.hasOwn(UPLOAD_EXTENSIONS, file.type)) return { error: "Dit bestandstype is niet toegestaan." };
+  if (!canonicalUploadType(file.name, file.type)) return { error: "Dit bestandstype is niet toegestaan." };
   return storeOnServer(file);
 }
 

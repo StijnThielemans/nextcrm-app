@@ -1,4 +1,4 @@
-export const TABLE_IDS = ["customers", "dossiers", "quotes", "projects"] as const;
+export const TABLE_IDS = ["customers", "dossiers", "quotes", "projects", "werffotos"] as const;
 
 export type TableId = (typeof TABLE_IDS)[number];
 
@@ -25,6 +25,7 @@ export const TABLE_COLUMNS: Record<TableId, readonly string[]> = {
   ],
   quotes: ["dossier", "executionProjectNumber", "name", "gross", "date", "sent", "project", "customer", "seller", "status", "won"],
   projects: ["projectNumber", "dossierNumber", "name", "customer", "seller"],
+  werffotos: ["projectNumber", "dossierNumber", "name", "customer", "seller"],
 };
 
 /** Offertedossiernummer and the 10-digit project number stay the first two columns. */
@@ -38,6 +39,7 @@ const LOCKED: Record<TableId, readonly string[]> = {
   dossiers: ["number"],
   quotes: ["name"],
   projects: ["projectNumber"],
+  werffotos: ["projectNumber"],
 };
 
 export type SavedLayout = {

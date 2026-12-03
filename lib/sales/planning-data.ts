@@ -14,6 +14,7 @@ import {
   dateKey,
   jobId,
   jobsFromProject,
+  officeJobOpen,
   monthGridDays,
   parseJobId,
   planSpan,
@@ -33,6 +34,7 @@ import {
   type PlanningLinkHit,
   type WorkDaySpanUpdate,
 } from "./planning";
+import { installationCrewPlan, parseInstallationCrew } from "./project-overview";
 import { dossierInProjectbox, projectLeaderNameForUser } from "./projectbox";
 import { planningGoogleInfrastructureReady } from "./planning-google-config";
 import {
@@ -485,11 +487,91 @@ async function placeOffice(user: AuthzUser, row: ProjectRow, day: string | null)
     data: {
       office_plan_start: span ? asDate(span.start) : null,
       office_plan_end: span ? asDate(span.end) : null,
+      measurement_date: span ? asDate(span.start) : null,
       updatedBy: user.id,
     },
   });
   await afterPlanningWrite("binnendienst", jobId("office", row.id));
   return { start: span?.start ?? null };
+}
+
+/** Moves the existing binnendienst card when the dossier survey date changes. Does nothing once that card is gone. */
+export async function alignOfficePlanWithMeasurement(projectId: string, date: string | null) {
+  const row = await prismadb.crm_Opportunities.findFirst({
+    where: { id: projectId },
+    select: {
+      id: true,
+      execution_project_number: true,
+      projectleiding_action: true,
+      chassis_work_days: true,
+      glass_work_days: true,
+      office_plan_start: true,
+      office_plan_end: true,
+    },
+  });
+  if (!row?.execution_project_number) return;
+  if (!officeJobOpen({
+    projectleidingAction: row.projectleiding_action,
+    projectNumber: row.execution_project_number,
+    chassisWorkDays: row.chassis_work_days,
+    glassWorkDays: row.glass_work_days,
+  })) return;
+  const span = date ? planSpan(date, 1) : null;
+  const nextStart = span?.start ?? null;
+  const nextEnd = span?.end ?? null;
+  if (dateKey(row.office_plan_start) === nextStart && dateKey(row.office_plan_end) === nextEnd) return;
+  await prismadb.crm_Opportunities.update({
+    where: { id: projectId },
+    data: {
+      office_plan_start: span ? asDate(span.start) : null,
+      office_plan_end: span ? asDate(span.end) : null,
+    },
+  });
+  await afterPlanningWrite("binnendienst", jobId("office", projectId));
+}
+
+/** Replaces the people on the chassis job. The calendar trucks stay. No days means there is nothing to change. */
+export async function setInstallationCrew(user: AuthzUser, projectId: string, input: unknown) {
+  denyPartner(user);
+  const wanted = parseInstallationCrew(input);
+  const row = await loadVisibleProject(user, projectId);
+  await canWriteProject(user, row.id);
+  const start = dateKey(row.chassis_plan_start);
+  const end = dateKey(row.chassis_plan_end);
+  const days = start && end ? spanDays(start, end) : [];
+  if (days.length === 0) {
+    if (wanted.length === 0) return;
+    throw new SalesError("planningCrewNeedsDate");
+  }
+  const existing = await prismadb.crm_PlanningAssignments.findMany({
+    where: { opportunity_id: row.id, kind: "CHASSIS", item_id: null },
+    select: { id: true, resource: true, day: true },
+  });
+  const plan = installationCrewPlan({
+    days,
+    wanted,
+    existing: existing.flatMap((item) => {
+      const day = dateKey(item.day);
+      return day ? [{ id: item.id, resource: item.resource, day }] : [];
+    }),
+  });
+  if (plan.deleteIds.length === 0 && plan.create.length === 0) return;
+  if (plan.deleteIds.length) {
+    await prismadb.crm_PlanningAssignments.deleteMany({ where: { id: { in: plan.deleteIds } } });
+  }
+  if (plan.create.length) {
+    await prismadb.crm_PlanningAssignments.createMany({
+      data: plan.create.map((item) => ({
+        id: randomUUID(),
+        resource: item.resource,
+        day: asDate(item.day),
+        kind: "CHASSIS" as const,
+        opportunity_id: row.id,
+        createdBy: user.id,
+      })),
+    });
+  }
+  await afterPlanningWrite("buitendienst", jobId("chassis", row.id));
 }
 
 async function placeManual(user: AuthzUser, itemId: string, day: string | null) {

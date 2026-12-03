@@ -19,6 +19,7 @@ export function FollowUpTasks({
   canWrite,
   presetQuoteId = null,
   mine = false,
+  bare = false,
 }: {
   dossierId?: string;
   tasks: FollowUpTaskRow[];
@@ -28,6 +29,8 @@ export function FollowUpTasks({
   canWrite: boolean;
   presetQuoteId?: string | null;
   /** Assigned to this login. No create form, and no link when the dossier is not theirs. */
+  /** Sit inside the project card instead of drawing a second frame. */
+  bare?: boolean;
   mine?: boolean;
 }) {
   const t = useTranslations("Sales");
@@ -74,8 +77,8 @@ export function FollowUpTasks({
   }
 
   return (
-    <section className="tilo-frame space-y-3 p-3 text-sm" data-testid={mine ? "my-follow-up-tasks" : "follow-up-tasks"}>
-      <h2 className="flex items-center gap-2 text-sm font-medium">
+    <section className={bare ? "space-y-3 text-sm" : "tilo-frame space-y-3 p-3 text-sm"} data-testid={mine ? "my-follow-up-tasks" : "follow-up-tasks"}>
+      <h2 className={bare ? "mb-0 flex items-center gap-2 text-xs font-medium" : "flex items-center gap-2 text-sm font-medium"}>
         <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
         {mine ? t("myFollowUpTasks") : t("followUpTasks")}
       </h2>

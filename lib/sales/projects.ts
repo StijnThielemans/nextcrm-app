@@ -9,15 +9,45 @@ import { currentDossierStep } from "./dossier-step";
 import { SalesError } from "./errors";
 import { formatProjectNumber, projectCreationAllowed, projectNumberYear } from "./project-number";
 import { asDate, dateKey, workDaySpanUpdate } from "./planning";
-import { applyWorkDaySpanCrew } from "./planning-data";
+import { alignOfficePlanWithMeasurement, applyWorkDaySpanCrew } from "./planning-data";
 import {
+  cylinderKeyedFor,
+  glassNoteFor,
+  handleNoteFor,
+  knownFinishes,
   knownGlassType,
+  knownInstallationCrew,
   knownSeries,
   parseCheckIn,
+  parseChoice,
+  parseProjectNotes,
+  parseFinishes,
+  parseFlag,
   parseGlassType,
   parseMeasurementDate,
+  parseNote,
   parseSeries,
+  pullNoteFor,
+  TECH_MAX,
+  CYLINDERS,
+  GLASS_DELIVERIES,
+  HANDLES,
+  MOTOR_DRIVES,
+  PULLS,
+  SHADING_BRANDS,
+  SLIDING_HANDLES,
+  TRUCKS,
+  type CylinderId,
+  type FinishId,
+  type GlassDeliveryId,
   type GlassTypeId,
+  type HandleId,
+  type InstallationCrewId,
+  type MotorDriveId,
+  type PullId,
+  type ShadingBrandId,
+  type SlidingHandleId,
+  type TruckId,
   type WindowSeriesId,
 } from "./project-overview";
 import { parseWorkDays } from "./work-days";
@@ -110,6 +140,17 @@ export async function listProjects(user: AuthzUser): Promise<ProjectListRow[]> {
 function dayString(value: Date | null | undefined): string | null {
   if (!value) return null;
   return value.toISOString().slice(0, 10);
+}
+
+function note(value: string | null | undefined): string | null {
+  const text = value?.trim() ?? "";
+  return text || null;
+}
+
+function contactName(contact: { first_name: string | null; last_name: string | null } | undefined): string | null {
+  if (!contact) return null;
+  const name = [contact.first_name, contact.last_name].map((part) => part?.trim() ?? "").filter(Boolean).join(" ");
+  return name || null;
 }
 
 function money(value: { toNumber?: () => number } | number | null | undefined): number | null {
@@ -397,8 +438,39 @@ export type ProjectScreenData = {
   projectLeader: string | null;
   series: WindowSeriesId[];
   glassType: GlassTypeId | null;
+  glassNote: string | null;
+  glassDelivery: GlassDeliveryId | null;
   measurementDate: string | null;
   checkIn: string | null;
+  contactName: string | null;
+  installationCrew: InstallationCrewId[];
+  truck: TruckId | null;
+  parkingBan: string | null;
+  aerialPlatform: string | null;
+  spider: string | null;
+  movingLift: string | null;
+  finishes: FinishId[];
+  trafficSigns: boolean;
+  hasScreens: boolean;
+  hasShutters: boolean;
+  frameColor: string | null;
+  screenFabric: string | null;
+  screenMotor: MotorDriveId | null;
+  screenBrand: ShadingBrandId | null;
+  shutterSlat: string | null;
+  shutterMotor: MotorDriveId | null;
+  shutterBrand: ShadingBrandId | null;
+  handle: HandleId | null;
+  handleNote: string | null;
+  pull: PullId | null;
+  pullNote: string | null;
+  cylinder: CylinderId | null;
+  cylinderKeyedAlike: boolean;
+  slidingHandle: SlidingHandleId | null;
+  slidingHandleButton: boolean;
+  techEpb: string | null;
+  techAcoustics: string | null;
+  techSpec: string | null;
   /** Whole days for later planning. Empty until someone fills them in. */
   chassisWorkDays: number | null;
   glassWorkDays: number | null;
@@ -446,8 +518,41 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       project_leader: true,
       series_choices: true,
       glass_type: true,
+      glass_note: true,
+      glass_delivery: true,
       measurement_date: true,
       check_in_at_work: true,
+      truck: true,
+      parking_ban: true,
+      aerial_platform: true,
+      spider: true,
+      moving_lift: true,
+      finishes: true,
+      traffic_signs: true,
+      has_screens: true,
+      has_shutters: true,
+      frame_color: true,
+      screen_fabric: true,
+      screen_motor: true,
+      screen_brand: true,
+      shutter_slat: true,
+      shutter_motor: true,
+      shutter_brand: true,
+      handle_kind: true,
+      handle_note: true,
+      pull_kind: true,
+      pull_note: true,
+      cylinder_kind: true,
+      cylinder_keyed_alike: true,
+      sliding_handle: true,
+      sliding_handle_button: true,
+      tech_epb: true,
+      tech_acoustics: true,
+      tech_spec: true,
+      planning_assignments: {
+        where: { kind: "CHASSIS", item_id: null },
+        select: { resource: true },
+      },
       chassis_work_days: true,
       glass_work_days: true,
       chassis_plan_start: true,
@@ -480,6 +585,12 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
           billing_postal_code: true,
           billing_city: true,
           billing_country: true,
+          contacts: {
+            where: { deletedAt: null },
+            select: { first_name: true, last_name: true },
+            orderBy: { cratedAt: "asc" },
+            take: 1,
+          },
         },
       },
       assigned_to_user: { select: { name: true } },
@@ -555,8 +666,39 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
     projectLeader: row.project_leader,
     series: knownSeries(row.series_choices),
     glassType: knownGlassType(row.glass_type),
+    glassNote: note(row.glass_note),
+    glassDelivery: parseChoice(row.glass_delivery, GLASS_DELIVERIES),
     measurementDate: dateKey(row.measurement_date),
-    checkIn: row.check_in_at_work?.trim() ? row.check_in_at_work.trim() : null,
+    checkIn: note(row.check_in_at_work),
+    contactName: contactName(account?.contacts[0]),
+    installationCrew: knownInstallationCrew(row.planning_assignments.map((item) => item.resource)),
+    truck: parseChoice(row.truck, TRUCKS),
+    parkingBan: note(row.parking_ban),
+    aerialPlatform: note(row.aerial_platform),
+    spider: note(row.spider),
+    movingLift: note(row.moving_lift),
+    finishes: knownFinishes(row.finishes),
+    trafficSigns: row.traffic_signs,
+    hasScreens: row.has_screens,
+    hasShutters: row.has_shutters,
+    frameColor: note(row.frame_color),
+    screenFabric: note(row.screen_fabric),
+    screenMotor: parseChoice(row.screen_motor, MOTOR_DRIVES),
+    screenBrand: parseChoice(row.screen_brand, SHADING_BRANDS),
+    shutterSlat: note(row.shutter_slat),
+    shutterMotor: parseChoice(row.shutter_motor, MOTOR_DRIVES),
+    shutterBrand: parseChoice(row.shutter_brand, SHADING_BRANDS),
+    handle: parseChoice(row.handle_kind, HANDLES),
+    handleNote: note(row.handle_note),
+    pull: parseChoice(row.pull_kind, PULLS),
+    pullNote: note(row.pull_note),
+    cylinder: parseChoice(row.cylinder_kind, CYLINDERS),
+    cylinderKeyedAlike: row.cylinder_keyed_alike,
+    slidingHandle: parseChoice(row.sliding_handle, SLIDING_HANDLES),
+    slidingHandleButton: row.sliding_handle_button,
+    techEpb: note(row.tech_epb),
+    techAcoustics: note(row.tech_acoustics),
+    techSpec: note(row.tech_spec),
     chassisWorkDays: row.chassis_work_days,
     glassWorkDays: row.glass_work_days,
     chassisPlanStart: dateKey(row.chassis_plan_start),
@@ -664,8 +806,8 @@ export async function setPlanningWorkDays(
 }
 
 /**
- * Stores series, glass type, survey date and check-in from the project overview.
- * Only keys present on the input are written. Office planning and projectleiding stay as they are.
+ * Stores the project dossier fields that this screen owns.
+ * Only keys present on the input are written. The survey date also moves the existing binnendienst card.
  */
 export async function setProjectOverview(
   user: AuthzUser,
@@ -673,16 +815,83 @@ export async function setProjectOverview(
   input: {
     series?: unknown;
     glass?: unknown;
+    glassNote?: unknown;
+    glassDelivery?: unknown;
     measurementDate?: unknown;
     checkIn?: unknown;
+    truck?: unknown;
+    parkingBan?: unknown;
+    aerialPlatform?: unknown;
+    spider?: unknown;
+    movingLift?: unknown;
+    finishes?: unknown;
+    trafficSigns?: unknown;
+    hasScreens?: unknown;
+    hasShutters?: unknown;
+    frameColor?: unknown;
+    screenFabric?: unknown;
+    screenMotor?: unknown;
+    screenBrand?: unknown;
+    shutterSlat?: unknown;
+    shutterMotor?: unknown;
+    shutterBrand?: unknown;
+    handle?: unknown;
+    handleNote?: unknown;
+    pull?: unknown;
+    pullNote?: unknown;
+    cylinder?: unknown;
+    cylinderKeyedAlike?: unknown;
+    slidingHandle?: unknown;
+    slidingHandleButton?: unknown;
+    techEpb?: unknown;
+    techAcoustics?: unknown;
+    techSpec?: unknown;
+    projectNotes?: unknown;
   },
 ) {
   denyPartner(user);
-  const series = "series" in input ? parseSeries(input.series) : undefined;
-  const glass = "glass" in input ? parseGlassType(input.glass) : undefined;
-  const measurementDate = "measurementDate" in input ? parseMeasurementDate(input.measurementDate) : undefined;
-  const checkIn = "checkIn" in input ? parseCheckIn(input.checkIn) : undefined;
-  if (series === undefined && glass === undefined && measurementDate === undefined && checkIn === undefined) return;
+  const has = (key: keyof typeof input) => Object.prototype.hasOwnProperty.call(input, key);
+  const series = has("series") ? parseSeries(input.series) : undefined;
+  const glass = has("glass") ? parseGlassType(input.glass) : undefined;
+  const glassNote = has("glassNote") ? parseNote(input.glassNote) : undefined;
+  const glassDelivery = has("glassDelivery") ? parseChoice(input.glassDelivery, GLASS_DELIVERIES) : undefined;
+  const measurementDate = has("measurementDate") ? parseMeasurementDate(input.measurementDate) : undefined;
+  const checkIn = has("checkIn") ? parseCheckIn(input.checkIn) : undefined;
+  const truck = has("truck") ? parseChoice(input.truck, TRUCKS) : undefined;
+  const parkingBan = has("parkingBan") ? parseNote(input.parkingBan) : undefined;
+  const aerialPlatform = has("aerialPlatform") ? parseNote(input.aerialPlatform) : undefined;
+  const spider = has("spider") ? parseNote(input.spider) : undefined;
+  const movingLift = has("movingLift") ? parseNote(input.movingLift) : undefined;
+  const finishes = has("finishes") ? parseFinishes(input.finishes) : undefined;
+  const trafficSigns = has("trafficSigns") ? parseFlag(input.trafficSigns) : undefined;
+  const hasScreens = has("hasScreens") ? parseFlag(input.hasScreens) : undefined;
+  const hasShutters = has("hasShutters") ? parseFlag(input.hasShutters) : undefined;
+  const frameColor = has("frameColor") ? parseNote(input.frameColor) : undefined;
+  const screenFabric = has("screenFabric") ? parseNote(input.screenFabric) : undefined;
+  const screenMotor = has("screenMotor") ? parseChoice(input.screenMotor, MOTOR_DRIVES) : undefined;
+  const screenBrand = has("screenBrand") ? parseChoice(input.screenBrand, SHADING_BRANDS) : undefined;
+  const shutterSlat = has("shutterSlat") ? parseNote(input.shutterSlat) : undefined;
+  const shutterMotor = has("shutterMotor") ? parseChoice(input.shutterMotor, MOTOR_DRIVES) : undefined;
+  const shutterBrand = has("shutterBrand") ? parseChoice(input.shutterBrand, SHADING_BRANDS) : undefined;
+  const handle = has("handle") ? parseChoice(input.handle, HANDLES) : undefined;
+  const handleNote = has("handleNote") ? parseNote(input.handleNote) : undefined;
+  const pull = has("pull") ? parseChoice(input.pull, PULLS) : undefined;
+  const pullNote = has("pullNote") ? parseNote(input.pullNote) : undefined;
+  const cylinder = has("cylinder") ? parseChoice(input.cylinder, CYLINDERS) : undefined;
+  const cylinderKeyedAlike = has("cylinderKeyedAlike") ? parseFlag(input.cylinderKeyedAlike) : undefined;
+  const slidingHandle = has("slidingHandle") ? parseChoice(input.slidingHandle, SLIDING_HANDLES) : undefined;
+  const slidingHandleButton = has("slidingHandleButton") ? parseFlag(input.slidingHandleButton) : undefined;
+  const techEpb = has("techEpb") ? parseNote(input.techEpb, TECH_MAX) : undefined;
+  const techAcoustics = has("techAcoustics") ? parseNote(input.techAcoustics, TECH_MAX) : undefined;
+  const techSpec = has("techSpec") ? parseNote(input.techSpec, TECH_MAX) : undefined;
+  const projectNotes = has("projectNotes") ? parseProjectNotes(input.projectNotes) : undefined;
+  const present = [
+    series, glass, glassNote, glassDelivery, measurementDate, checkIn, truck, parkingBan, aerialPlatform, spider,
+    movingLift, finishes, trafficSigns, hasScreens, hasShutters, frameColor, screenFabric, screenMotor, screenBrand, shutterSlat, shutterMotor,
+    shutterBrand, handle, handleNote, pull, pullNote, cylinder, cylinderKeyedAlike, slidingHandle, slidingHandleButton,
+    techEpb, techAcoustics, techSpec, projectNotes,
+  ];
+  if (present.every((value) => value === undefined)) return;
   if (!projectLeaderNameForUser(user)) await guardProjectWrite(user, projectId);
   const row = await prismadb.crm_Opportunities.findFirst({
     where: {
@@ -695,13 +904,48 @@ export async function setProjectOverview(
       id: true,
       series_choices: true,
       glass_type: true,
+      glass_note: true,
+      glass_delivery: true,
       measurement_date: true,
       check_in_at_work: true,
+      truck: true,
+      parking_ban: true,
+      aerial_platform: true,
+      spider: true,
+      moving_lift: true,
+      finishes: true,
+      traffic_signs: true,
+      has_screens: true,
+      has_shutters: true,
+      frame_color: true,
+      screen_fabric: true,
+      screen_motor: true,
+      screen_brand: true,
+      shutter_slat: true,
+      shutter_motor: true,
+      shutter_brand: true,
+      handle_kind: true,
+      handle_note: true,
+      pull_kind: true,
+      pull_note: true,
+      cylinder_kind: true,
+      cylinder_keyed_alike: true,
+      sliding_handle: true,
+      sliding_handle_button: true,
+      tech_epb: true,
+      tech_acoustics: true,
+      tech_spec: true,
+      internal_notes: true,
     },
   });
   if (!row) throw new SalesError("notFound");
   const data: Prisma.crm_OpportunitiesUpdateInput = {};
   const changes: { field: string; old: unknown; new: unknown }[] = [];
+  const text = (field: string, current: string | null, next: string | null | undefined) => {
+    if (next === undefined || note(current) === next) return;
+    changes.push({ field, old: note(current), new: next });
+    return next;
+  };
   if (series !== undefined) {
     const current = knownSeries(row.series_choices);
     if (current.join("\0") !== series.join("\0")) {
@@ -709,34 +953,136 @@ export async function setProjectOverview(
       changes.push({ field: "series_choices", old: current, new: series });
     }
   }
-  if (glass !== undefined && row.glass_type !== glass) {
+  const nextGlass = glass !== undefined ? glass : knownGlassType(row.glass_type);
+  if (glass !== undefined && knownGlassType(row.glass_type) !== glass) {
     data.glass_type = glass;
     changes.push({ field: "glass_type", old: row.glass_type, new: glass });
   }
-  if (measurementDate !== undefined) {
-    const current = dateKey(row.measurement_date);
-    if (current !== measurementDate) {
-      data.measurement_date = measurementDate ? asDate(measurementDate) : null;
-      changes.push({ field: "measurement_date", old: current, new: measurementDate });
+  if (glass !== undefined || glassNote !== undefined) {
+    const stored = glassNoteFor(nextGlass, glassNote !== undefined ? glassNote : note(row.glass_note));
+    const written = text("glass_note", row.glass_note, stored);
+    if (written !== undefined) data.glass_note = written;
+  }
+  if (glassDelivery !== undefined && row.glass_delivery !== glassDelivery) {
+    data.glass_delivery = glassDelivery;
+    changes.push({ field: "glass_delivery", old: row.glass_delivery, new: glassDelivery });
+  }
+  if (measurementDate !== undefined && dateKey(row.measurement_date) !== measurementDate) {
+    data.measurement_date = measurementDate ? asDate(measurementDate) : null;
+    changes.push({ field: "measurement_date", old: dateKey(row.measurement_date), new: measurementDate });
+  }
+  const checkInText = text("check_in_at_work", row.check_in_at_work, checkIn);
+  if (checkInText !== undefined) data.check_in_at_work = checkInText;
+  if (truck !== undefined && row.truck !== truck) {
+    data.truck = truck;
+    changes.push({ field: "truck", old: row.truck, new: truck });
+  }
+  const parking = text("parking_ban", row.parking_ban, parkingBan);
+  if (parking !== undefined) data.parking_ban = parking;
+  const aerial = text("aerial_platform", row.aerial_platform, aerialPlatform);
+  if (aerial !== undefined) data.aerial_platform = aerial;
+  const spiderText = text("spider", row.spider, spider);
+  if (spiderText !== undefined) data.spider = spiderText;
+  const lift = text("moving_lift", row.moving_lift, movingLift);
+  if (lift !== undefined) data.moving_lift = lift;
+  if (finishes !== undefined && knownFinishes(row.finishes).join("\0") !== finishes.join("\0")) {
+    data.finishes = { set: [...finishes] };
+    changes.push({ field: "finishes", old: knownFinishes(row.finishes), new: finishes });
+  }
+  if (trafficSigns !== undefined && row.traffic_signs !== trafficSigns) {
+    data.traffic_signs = trafficSigns;
+    changes.push({ field: "traffic_signs", old: row.traffic_signs, new: trafficSigns });
+  }
+  if (hasScreens !== undefined && row.has_screens !== hasScreens) {
+    data.has_screens = hasScreens;
+    changes.push({ field: "has_screens", old: row.has_screens, new: hasScreens });
+  }
+  if (hasShutters !== undefined && row.has_shutters !== hasShutters) {
+    data.has_shutters = hasShutters;
+    changes.push({ field: "has_shutters", old: row.has_shutters, new: hasShutters });
+  }
+  const color = text("frame_color", row.frame_color, frameColor);
+  if (color !== undefined) data.frame_color = color;
+  const fabric = text("screen_fabric", row.screen_fabric, screenFabric);
+  if (fabric !== undefined) data.screen_fabric = fabric;
+  if (screenMotor !== undefined && row.screen_motor !== screenMotor) {
+    data.screen_motor = screenMotor;
+    changes.push({ field: "screen_motor", old: row.screen_motor, new: screenMotor });
+  }
+  if (screenBrand !== undefined && row.screen_brand !== screenBrand) {
+    data.screen_brand = screenBrand;
+    changes.push({ field: "screen_brand", old: row.screen_brand, new: screenBrand });
+  }
+  const slat = text("shutter_slat", row.shutter_slat, shutterSlat);
+  if (slat !== undefined) data.shutter_slat = slat;
+  if (shutterMotor !== undefined && row.shutter_motor !== shutterMotor) {
+    data.shutter_motor = shutterMotor;
+    changes.push({ field: "shutter_motor", old: row.shutter_motor, new: shutterMotor });
+  }
+  if (shutterBrand !== undefined && row.shutter_brand !== shutterBrand) {
+    data.shutter_brand = shutterBrand;
+    changes.push({ field: "shutter_brand", old: row.shutter_brand, new: shutterBrand });
+  }
+  const nextHandle = handle !== undefined ? handle : parseChoice(row.handle_kind, HANDLES);
+  if (handle !== undefined && row.handle_kind !== handle) {
+    data.handle_kind = handle;
+    changes.push({ field: "handle_kind", old: row.handle_kind, new: handle });
+  }
+  if (handle !== undefined || handleNote !== undefined) {
+    const stored = handleNoteFor(nextHandle, handleNote !== undefined ? handleNote : note(row.handle_note));
+    const written = text("handle_note", row.handle_note, stored);
+    if (written !== undefined) data.handle_note = written;
+  }
+  const nextPull = pull !== undefined ? pull : parseChoice(row.pull_kind, PULLS);
+  if (pull !== undefined && row.pull_kind !== pull) {
+    data.pull_kind = pull;
+    changes.push({ field: "pull_kind", old: row.pull_kind, new: pull });
+  }
+  if (pull !== undefined || pullNote !== undefined) {
+    const stored = pullNoteFor(nextPull, pullNote !== undefined ? pullNote : note(row.pull_note));
+    const written = text("pull_note", row.pull_note, stored);
+    if (written !== undefined) data.pull_note = written;
+  }
+  const nextCylinder = cylinder !== undefined ? cylinder : parseChoice(row.cylinder_kind, CYLINDERS);
+  if (cylinder !== undefined && row.cylinder_kind !== cylinder) {
+    data.cylinder_kind = cylinder;
+    changes.push({ field: "cylinder_kind", old: row.cylinder_kind, new: cylinder });
+  }
+  if (cylinder !== undefined || cylinderKeyedAlike !== undefined) {
+    const keyed = cylinderKeyedFor(nextCylinder, cylinderKeyedAlike ?? row.cylinder_keyed_alike);
+    if (row.cylinder_keyed_alike !== keyed) {
+      data.cylinder_keyed_alike = keyed;
+      changes.push({ field: "cylinder_keyed_alike", old: row.cylinder_keyed_alike, new: keyed });
     }
   }
-  if (checkIn !== undefined && (row.check_in_at_work ?? null) !== checkIn) {
-    data.check_in_at_work = checkIn;
-    changes.push({ field: "check_in_at_work", old: row.check_in_at_work ?? null, new: checkIn });
+  if (slidingHandle !== undefined && row.sliding_handle !== slidingHandle) {
+    data.sliding_handle = slidingHandle;
+    changes.push({ field: "sliding_handle", old: row.sliding_handle, new: slidingHandle });
   }
-  if (changes.length === 0) return;
-  data.updatedBy = user.id;
-  await prismadb.crm_Opportunities.update({
-    where: { id: projectId },
-    data,
-  });
-  await writeAuditLog({
-    entityType: "opportunity",
-    entityId: projectId,
-    action: "updated",
-    changes,
-    userId: user.id,
-  });
+  if (slidingHandleButton !== undefined && row.sliding_handle_button !== slidingHandleButton) {
+    data.sliding_handle_button = slidingHandleButton;
+    changes.push({ field: "sliding_handle_button", old: row.sliding_handle_button, new: slidingHandleButton });
+  }
+  const epb = text("tech_epb", row.tech_epb, techEpb);
+  if (epb !== undefined) data.tech_epb = epb;
+  const acoustics = text("tech_acoustics", row.tech_acoustics, techAcoustics);
+  if (acoustics !== undefined) data.tech_acoustics = acoustics;
+  const spec = text("tech_spec", row.tech_spec, techSpec);
+  if (spec !== undefined) data.tech_spec = spec;
+  const instructions = text("internal_notes", row.internal_notes, projectNotes);
+  if (instructions !== undefined) data.internal_notes = instructions;
+  if (changes.length > 0) {
+    data.updatedBy = user.id;
+    await prismadb.crm_Opportunities.update({ where: { id: projectId }, data });
+    await writeAuditLog({
+      entityType: "opportunity",
+      entityId: projectId,
+      action: "updated",
+      changes,
+      userId: user.id,
+    });
+  }
+  if (measurementDate !== undefined) await alignOfficePlanWithMeasurement(projectId, measurementDate);
 }
 
 type LockedDossier = {

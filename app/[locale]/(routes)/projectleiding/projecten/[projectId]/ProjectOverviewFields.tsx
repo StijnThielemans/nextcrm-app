@@ -6,15 +6,20 @@ import { useRouter } from "@/i18n/navigation";
 import { setProjectOverviewAction } from "@/actions/crm/sales/actions";
 import {
   CHECK_IN_MAX,
+  PROJECT_NOTE_MAX,
+  GLASS_DELIVERIES,
   GLASS_TYPES,
+  NOTE_MAX,
   WINDOW_SERIES,
+  type GlassDeliveryId,
   type GlassTypeId,
   type WindowSeriesId,
 } from "@/lib/sales/project-overview";
 
-const fieldLabel = "text-sm leading-snug text-muted-foreground md:text-[11px] md:leading-tight";
+const fieldLabel = "text-sm text-muted-foreground md:text-[11px]";
 const control =
-  "mt-1 h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
+  "h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
+const line = "grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2";
 
 function sameSeries(left: readonly WindowSeriesId[], right: readonly WindowSeriesId[]) {
   return left.join("\0") === right.join("\0");
@@ -24,22 +29,32 @@ export function ProjectSpecFields({
   projectId,
   series,
   glass,
+  glassNote,
+  glassDelivery,
   measurementDate,
+  frameColor,
 }: {
   projectId: string;
   series: WindowSeriesId[];
   glass: GlassTypeId | null;
+  glassNote: string | null;
+  glassDelivery: GlassDeliveryId | null;
   measurementDate: string | null;
+  frameColor: string | null;
 }) {
   const p = useTranslations("Sales.projectScreen");
   const router = useRouter();
   const [picked, setPicked] = useState(series);
   const [glassType, setGlassType] = useState<GlassTypeId | "">(glass ?? "");
+  const [noteText, setNoteText] = useState(glassNote ?? "");
+  const [delivery, setDelivery] = useState<GlassDeliveryId | "">(glassDelivery ?? "");
   const [date, setDate] = useState(measurementDate ?? "");
+  const [color, setColor] = useState(frameColor ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const latest = useRef({ series, glass: glass ?? "", date: measurementDate ?? "" });
-  const saved = useRef({ series, glass: glass ?? "", date: measurementDate ?? "" });
+  const initial = { series, glass: glass ?? "", note: glassNote ?? "", delivery: glassDelivery ?? "", date: measurementDate ?? "", color: frameColor ?? "" };
+  const latest = useRef(initial);
+  const saved = useRef(initial);
   const queue = useRef(Promise.resolve());
 
   function schedule() {
@@ -54,12 +69,18 @@ export function ProjectSpecFields({
     const snapshot = {
       series: [...latest.current.series],
       glass: latest.current.glass,
+      note: latest.current.glass === "ANDERE" ? latest.current.note : "",
+      delivery: latest.current.delivery,
       date: latest.current.date,
+      color: latest.current.color,
     };
     if (
       sameSeries(snapshot.series, saved.current.series) &&
       snapshot.glass === saved.current.glass &&
-      snapshot.date === saved.current.date
+      snapshot.note === saved.current.note &&
+      snapshot.delivery === saved.current.delivery &&
+      snapshot.date === saved.current.date &&
+      snapshot.color === saved.current.color
     ) {
       return;
     }
@@ -67,7 +88,10 @@ export function ProjectSpecFields({
     const result = await setProjectOverviewAction(projectId, {
       series: snapshot.series,
       glass: snapshot.glass,
+      glassNote: snapshot.note,
+      glassDelivery: snapshot.delivery,
       measurementDate: snapshot.date,
+      frameColor: snapshot.color,
     });
     setPending(false);
     if ("error" in result && result.error) {
@@ -89,8 +113,13 @@ export function ProjectSpecFields({
   }
 
   return (
-    <>
-      <div className="min-w-0 px-3 py-2" data-field="measurement-date" data-empty={date ? "false" : "true"}>
+    <div data-testid="project-joinery">
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+        <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+        {p("groupJoinery")}
+      </h3>
+      <div className="space-y-1">
+      <div className={line} data-field="measurement-date" data-empty={date ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-measurement-date">
           {p("measurementDate")}
         </label>
@@ -109,11 +138,11 @@ export function ProjectSpecFields({
           className={`${control} max-w-[12rem] tabular-nums`}
         />
       </div>
-      <div className="col-span-full min-w-0 px-3 py-2" data-field="series" data-empty={picked.length === 0 ? "true" : "false"}>
+      <div className={`${line} md:items-start`} data-field="series" data-empty={picked.length === 0 ? "true" : "false"}>
         <div className={fieldLabel} id="project-series-label">
           {p("series")}
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-2" role="group" aria-labelledby="project-series-label" data-testid="project-series">
+        <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-labelledby="project-series-label" data-testid="project-series">
           {WINDOW_SERIES.map((option) => {
             const checked = picked.includes(option.id);
             return (
@@ -132,7 +161,25 @@ export function ProjectSpecFields({
           })}
         </div>
       </div>
-      <div className="min-w-0 px-3 py-2" data-field="glass" data-empty={glassType ? "false" : "true"}>
+      <div className={line} data-field="frame-color" data-empty={color.trim() ? "false" : "true"}>
+        <label className={fieldLabel} htmlFor="project-frame-color">{p("frameColor")}</label>
+        <input
+          id="project-frame-color"
+          data-testid="project-frame-color"
+          type="text"
+          value={color}
+          maxLength={NOTE_MAX}
+          disabled={pending}
+          onChange={(event) => {
+            latest.current = { ...latest.current, color: event.target.value };
+            setColor(event.target.value);
+            setError(null);
+          }}
+          onBlur={schedule}
+          className={`${control} max-w-sm`}
+        />
+      </div>
+      <div className={line} data-field="glass" data-empty={glassType ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-glass">
           {p("glass")}
         </label>
@@ -143,8 +190,10 @@ export function ProjectSpecFields({
           disabled={pending}
           onChange={(event) => {
             const next = event.target.value as GlassTypeId | "";
-            latest.current = { ...latest.current, glass: next };
+            const note = next === "ANDERE" ? latest.current.note : "";
+            latest.current = { ...latest.current, glass: next, note };
             setGlassType(next);
+            if (next !== "ANDERE") setNoteText("");
             setError(null);
             schedule();
           }}
@@ -157,13 +206,116 @@ export function ProjectSpecFields({
             </option>
           ))}
         </select>
+        {glassType === "ANDERE" && (
+          <input
+            data-testid="project-glass-note"
+            type="text"
+            value={noteText}
+            maxLength={NOTE_MAX}
+            disabled={pending}
+            aria-label={p("glassNote")}
+            onChange={(event) => {
+              latest.current = { ...latest.current, note: event.target.value };
+              setNoteText(event.target.value);
+              setError(null);
+            }}
+            onBlur={schedule}
+            className={`${control} mt-1`}
+          />
+        )}
+      </div>
+      <div className={line} data-field="glass-delivery" data-empty={delivery ? "false" : "true"}>
+        <label className={fieldLabel} htmlFor="project-glass-delivery">
+          {p("glassDelivery")}
+        </label>
+        <select
+          id="project-glass-delivery"
+          data-testid="project-glass-delivery"
+          value={delivery}
+          disabled={pending}
+          onChange={(event) => {
+            const next = event.target.value as GlassDeliveryId | "";
+            latest.current = { ...latest.current, delivery: next };
+            setDelivery(next);
+            setError(null);
+            schedule();
+          }}
+          className={`${control} max-w-xs`}
+        >
+          <option value="">—</option>
+          {GLASS_DELIVERIES.map((id) => (
+            <option key={id} value={id}>
+              {id === "WERF" ? p("glassDeliveryWerf") : p("glassDeliveryThielemans")}
+            </option>
+          ))}
+        </select>
       </div>
       {error && (
-        <p className="col-span-full px-3 pb-2 text-[12px] text-destructive" role="alert">
+        <p className="pt-1 text-[12px] text-destructive" role="alert">
           {error}
         </p>
       )}
-    </>
+      </div>
+    </div>
+  );
+}
+
+export function ProjectNotesField({ projectId, value }: { projectId: string; value: string | null }) {
+  const p = useTranslations("Sales.projectScreen");
+  const router = useRouter();
+  const [text, setText] = useState(value ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const latest = useRef(value ?? "");
+  const saved = useRef(value ?? "");
+
+  async function persist() {
+    const next = latest.current;
+    if (next.trim() === saved.current.trim()) {
+      setText(saved.current);
+      latest.current = saved.current;
+      setError(null);
+      return;
+    }
+    setPending(true);
+    const result = await setProjectOverviewAction(projectId, { projectNotes: next });
+    setPending(false);
+    if ("error" in result && result.error) {
+      setError(result.error);
+      return;
+    }
+    const shown = next.trim();
+    saved.current = shown;
+    latest.current = shown;
+    setText(shown);
+    setError(null);
+    router.refresh();
+  }
+
+  return (
+    <div className={`${line} md:items-start`} data-field="remark-project" data-empty={text.trim() ? "false" : "true"}>
+      <label className={fieldLabel} htmlFor="project-notes">{p("remarkProject")}</label>
+      <div className="min-w-0">
+        <textarea
+          id="project-notes"
+          data-testid="project-notes"
+          value={text}
+          maxLength={PROJECT_NOTE_MAX}
+          rows={4}
+          disabled={pending}
+          onChange={(event) => {
+            latest.current = event.target.value;
+            setText(event.target.value);
+            setError(null);
+          }}
+          onBlur={() => {
+            void persist();
+          }}
+          className={`${control} h-auto py-1`}
+        />
+        {error && <p className="mt-1 text-[12px] text-destructive" role="alert">{error}</p>}
+      </div>
+    </div>
   );
 }
 
@@ -200,10 +352,11 @@ export function CheckInField({ projectId, value }: { projectId: string; value: s
   }
 
   return (
-    <div className="min-w-[14rem] max-w-sm" data-field="check-in" data-empty={text.trim() ? "false" : "true"}>
+    <div className="grid grid-cols-1 gap-0.5 border-t border-[hsl(215_14%_90%)] py-2 md:grid-cols-[11rem_minmax(0,1fr)] md:items-baseline md:gap-4" data-field="check-in" data-empty={text.trim() ? "false" : "true"}>
       <label className={fieldLabel} htmlFor="project-check-in">
         {p("checkIn")}
       </label>
+      <div className="min-w-0">
       <input
         id="project-check-in"
         data-testid="project-check-in"
@@ -231,6 +384,7 @@ export function CheckInField({ projectId, value }: { projectId: string; value: s
           {error}
         </p>
       )}
+      </div>
     </div>
   );
 }

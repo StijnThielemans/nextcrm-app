@@ -178,10 +178,10 @@ export function CrmListTable<TData>({
                       <TableRow
                         key={row.id}
                         data-state={row.getIsSelected() && "selected"}
-                        data-testid={tableId === "dossiers" ? "dossier-row" : tableId === "quotes" ? "offerte-row" : tableId === "projects" ? "project-row" : undefined}
+                        data-testid={tableId === "dossiers" ? "dossier-row" : tableId === "quotes" ? "offerte-row" : tableId === "projects" || tableId === "werffotos" ? "project-row" : undefined}
                         data-dossier-number={tableId === "dossiers" ? String((row.original as { number?: string | null }).number ?? "") : undefined}
                         data-offerte-name={tableId === "quotes" ? String((row.original as { name?: string }).name ?? "") : undefined}
-                        data-project-number={tableId === "projects" ? String((row.original as { projectNumber?: string }).projectNumber ?? "") : undefined}
+                        data-project-number={tableId === "projects" || tableId === "werffotos" ? String((row.original as { projectNumber?: string }).projectNumber ?? "") : undefined}
                       >
                         {row.getVisibleCells().map((cell) => (
                           <TableCell key={cell.id} className="whitespace-nowrap px-3 py-3 text-base md:px-2.5 md:py-1.5 md:text-[0.8125rem]">

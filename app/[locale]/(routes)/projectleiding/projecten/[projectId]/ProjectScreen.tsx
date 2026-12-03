@@ -7,7 +7,9 @@ import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
 import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-tasks";
 import type { ProjectFollowUpLine, ProjectScreenAddress, ProjectScreenData } from "@/lib/sales/projects";
-import { CheckInField, ProjectSpecFields } from "./ProjectOverviewFields";
+import { DossierFiles } from "../../../crm/dossiers/[dossierId]/DossierFiles";
+import { ProjectDossierFields } from "./ProjectDossierFields";
+import { CheckInField, ProjectNotesField, ProjectSpecFields } from "./ProjectOverviewFields";
 import { PlanningWorkDays } from "./PlanningWorkDays";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
@@ -19,35 +21,6 @@ function text(value: string | null | undefined) {
 function planDate(value: string | null) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
   return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
-}
-
-function Cell({
-  label,
-  field,
-  children,
-  empty = false,
-}: {
-  label: string;
-  field: string;
-  children?: ReactNode;
-  empty?: boolean;
-}) {
-  return (
-    <div className="min-w-0 px-3 py-2" data-field={field} data-empty={empty ? "true" : "false"}>
-      <div className="text-sm leading-snug text-muted-foreground md:text-[11px] md:leading-tight">{label}</div>
-      <div className="mt-0.5 min-h-6 text-base leading-snug md:min-h-5 md:text-[13px]">{empty ? <span className="text-muted-foreground">—</span> : children}</div>
-    </div>
-  );
-}
-
-function TextCell({ label, field, value, testId }: { label: string; field: string; value?: string | null; testId?: string }) {
-  const shown = text(value);
-  return (
-    <div className="min-w-0 px-3 py-2" data-field={field} data-empty={shown ? "false" : "true"} data-testid={testId}>
-      <div className="text-sm leading-snug text-muted-foreground md:text-[11px] md:leading-tight">{label}</div>
-      <div className="mt-0.5 min-h-6 text-base leading-snug md:min-h-5 md:text-[13px]">{shown || "—"}</div>
-    </div>
-  );
 }
 
 function BlockTitle({ children }: { children: ReactNode }) {
@@ -74,7 +47,7 @@ function AddressLines({
   lines: { label: string; field: string; value?: string | null; node?: ReactNode }[];
 }) {
   return (
-    <section className="tilo-frame p-3" data-testid={testId}>
+    <div data-testid={testId}>
       <BlockTitle>{title}</BlockTitle>
       <dl className="space-y-1">
         {lines.map((line) => {
@@ -88,7 +61,7 @@ function AddressLines({
           );
         })}
       </dl>
-    </section>
+    </div>
   );
 }
 
@@ -102,16 +75,6 @@ function streetLink(address: ProjectScreenAddress | { street: string | null; pos
     <a href={href} target="_blank" rel="noopener noreferrer" className="underline decoration-[hsl(var(--tilo))] underline-offset-2">
       {street}
     </a>
-  );
-}
-
-function Remark({ title, field, value }: { title: string; field: string; value?: string | null }) {
-  const shown = text(value);
-  return (
-    <section className="tilo-frame flex min-h-32 flex-col p-3" data-field={field} data-empty={shown ? "false" : "true"}>
-      <BlockTitle>{title}</BlockTitle>
-      <p className="whitespace-pre-wrap text-base leading-snug md:text-[13px]">{shown}</p>
-    </section>
   );
 }
 
@@ -133,10 +96,10 @@ function FollowUps({ events, nextStep, t }: { events: ProjectFollowUpLine[]; nex
   return (
     <section className="tilo-frame p-3" data-testid="project-follow-up" data-empty={empty ? "true" : "false"}>
       <BlockTitle>{t("followUp")}</BlockTitle>
-      <p className="text-base md:text-[13px]" data-field="next-step" data-empty={text(nextStep) ? "false" : "true"}>
-        <span className="text-sm text-muted-foreground md:text-[11px]">{t("nextAction")}</span>
-        <span className="mt-0.5 block">{text(nextStep) || "—"}</span>
-      </p>
+      <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2" data-field="next-step" data-empty={text(nextStep) ? "false" : "true"}>
+        <div className="text-sm text-muted-foreground md:text-[11px]">{t("nextAction")}</div>
+        <div className="min-w-0 text-base leading-snug md:text-[13px]">{text(nextStep) || "—"}</div>
+      </div>
       {events.length === 0 ? (
         <p className="mt-2 text-base text-muted-foreground md:text-[13px]">{t("noFollowUp")}</p>
       ) : (
@@ -153,46 +116,40 @@ function FollowUps({ events, nextStep, t }: { events: ProjectFollowUpLine[]; nex
   );
 }
 
-function SpecGrid({ project, group, customerName, t, p }: { project: ProjectScreenData; group: string; customerName: ReactNode; t: SalesText; p: SalesText }) {
+function GridValue({ label, field, value, testId }: { label: string; field: string; value?: string | null; testId?: string }) {
+  const shown = text(value);
   return (
-    <section className="tilo-frame" aria-label={p("tabs.algemeen")}>
-      <dl className="tilo-cells grid-cols-1 md:grid-cols-4 xl:grid-cols-6">
-        <Cell label={t("customer")} field="customer" empty={!text(project.customerName)}>
-          {customerName}
-        </Cell>
-        <TextCell label={p("type")} field="type" value={group} />
-        <TextCell label={t("seller")} field="seller" value={project.seller} testId="project-seller" />
-        <TextCell label={t("name")} field="name" value={project.name} />
-        <TextCell label={t("priceRequestDate")} field="price-request-date" value={project.priceRequestDate} />
-        <TextCell label={p("projectLeader")} field="project-leader" value={project.projectLeader} testId="project-leader" />
-        <ProjectSpecFields
-          projectId={project.id}
-          series={project.series}
-          glass={project.glassType}
-          measurementDate={project.measurementDate}
-        />
-        <TextCell label={p("colorOutside")} field="color-outside" value={null} />
-        <TextCell label={p("colorInside")} field="color-inside" value={null} />
-        <TextCell label={p("preAno")} field="pre-ano" value={null} />
-      </dl>
-    </section>
+    <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2" data-field={field} data-empty={shown ? "false" : "true"} data-testid={testId}>
+      <div className="text-sm text-muted-foreground md:text-[11px]">{label}</div>
+      <div className="min-w-0 text-base leading-snug md:text-[13px]">{shown || "—"}</div>
+    </div>
   );
 }
 
-function Flags({ project, p }: { project: ProjectScreenData; p: SalesText }) {
+function ReadRow({ label, field, value, children, testId }: { label: string; field: string; value?: string | null; children?: ReactNode; testId?: string }) {
+  const shown = text(value);
+  const empty = !children && !shown;
   return (
-    <section className="tilo-frame px-3 py-2">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        <label className="flex items-center gap-2 pb-1 text-base md:text-[13px]" data-field="on-hold" data-empty="true">
-          <input type="checkbox" disabled defaultChecked={false} className="size-5 md:size-3.5" />
-          {p("onHold")}
-        </label>
-        <CheckInField projectId={project.id} value={project.checkIn} />
-      </div>
-      <dl className="tilo-cells -mx-3 mt-2 grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-        <TextCell label={p("key")} field="key" value={null} />
-      </dl>
-    </section>
+    <div className="grid grid-cols-1 gap-0.5 border-t border-[hsl(215_14%_90%)] py-2 md:grid-cols-[11rem_minmax(0,1fr)] md:items-baseline md:gap-4" data-field={field} data-empty={empty ? "true" : "false"} data-testid={testId}>
+      <div className="text-sm text-muted-foreground md:text-[11px]">{label}</div>
+      <div className="min-w-0 text-base leading-snug md:text-[13px]">{empty ? <span className="text-muted-foreground">—</span> : children ?? shown}</div>
+    </div>
+  );
+}
+
+function ProjectIdentity({ project, group, customerName, t, p }: { project: ProjectScreenData; group: string; customerName: ReactNode; t: SalesText; p: SalesText }) {
+  return (
+    <div data-testid="project-identity">
+      <h3 className="pb-1 text-sm font-medium md:text-[13px]">{p("groupProject")}</h3>
+      <ReadRow label={t("name")} field="name" value={project.name} />
+      <ReadRow label={t("customer")} field="customer" value={project.customerName}>{customerName}</ReadRow>
+      <ReadRow label={p("contact")} field="contact" value={project.contactName} />
+      <ReadRow label={p("projectLeader")} field="project-leader" value={project.projectLeader} testId="project-leader" />
+      <ReadRow label={t("seller")} field="seller" value={project.seller} testId="project-seller" />
+      <ReadRow label={p("type")} field="type" value={group} />
+      <ReadRow label={t("priceRequestDate")} field="price-request-date" value={project.priceRequestDate} />
+      <CheckInField projectId={project.id} value={project.checkIn} />
+    </div>
   );
 }
 
@@ -202,19 +159,19 @@ function ProjectSections({
   sections: { id: string; label: string; content: ReactNode }[];
 }) {
   return (
-    <div className="space-y-8" data-testid="project-sections">
+    <div className="space-y-3" data-testid="project-sections">
       {sections.map((section) => (
         <section
           key={section.id}
-          className="space-y-3"
+          className="space-y-2"
           data-testid={`project-section-${section.id}`}
           aria-labelledby={`project-heading-${section.id}`}
         >
           <h2
             id={`project-heading-${section.id}`}
-            className="flex items-center gap-2 border-b border-[hsl(215_16%_76%)] pb-1.5 text-base font-semibold text-[hsl(190_32%_22%)] md:text-[13px]"
+            className="flex items-center gap-2 text-xs font-medium"
           >
-            <span aria-hidden className="h-4 w-[3px] rounded-full bg-[hsl(var(--tilo))]" />
+            <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
             {section.label}
           </h2>
           <div data-testid={`project-panel-${section.id}`}>{section.content}</div>
@@ -239,9 +196,6 @@ export async function ProjectScreen({
   const p = await getTranslations("Sales.projectScreen");
   const status = t.has(`steps.${project.status}`) ? t(`steps.${project.status}`) : project.status;
   const group = choiceLabel(project.projectGroup, "groups", t);
-  const architect = project.architectName
-    ? `${project.architectName}${project.architectExternalId ? ` (${project.architectExternalId})` : ""}`
-    : "";
   const customer = project.customerAddress;
   const billing = project.billingAddress;
   const role = choiceLabel(customer.role, "roles", t);
@@ -279,13 +233,66 @@ export async function ProjectScreen({
             {status}
           </span>
         </div>
-        <dl className="tilo-cells grid-cols-1 border-t border-[hsl(215_14%_84%)] md:grid-cols-2 lg:grid-cols-4">
-          <TextCell label={t("seller")} field="header-seller" value={project.seller} />
-          <TextCell label={p("projectLeader")} field="header-project-leader" value={project.projectLeader} testId="header-project-leader" />
-          <TextCell label={p("type")} field="header-type" value={group} />
-          <TextCell label={t("name")} field="header-name" value={project.name} />
-        </dl>
       </header>
+
+      <section className="tilo-frame" data-testid="project-parties">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:col-span-2 xl:col-span-1 xl:row-span-2 xl:border-b-0 xl:border-r">
+            <ProjectIdentity project={project} group={group} customerName={customerName} t={t} p={p} />
+          </div>
+          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:border-r">
+            <AddressLines
+              title={p("customerAddress")}
+              testId="customer-address"
+              lines={[
+                { label: t("address"), field: "customer-street", node: streetLink(customer) ?? undefined, value: customer.street },
+                { label: t("postalCode"), field: "customer-postal", value: customer.postalCode },
+                { label: t("city"), field: "customer-city", value: customer.city },
+                { label: t("country"), field: "customer-country", value: customer.country },
+                { label: t("phone"), field: "customer-phone", value: customer.phone },
+                { label: t("gsm"), field: "customer-mobile", value: customer.mobile },
+              ]}
+            />
+          </div>
+          <div className="border-b border-[hsl(215_14%_84%)] p-3">
+            <AddressLines
+              title={t("siteAddress")}
+              testId="site-address"
+              lines={[
+                { label: t("address"), field: "site-street", value: project.siteStreet, node: streetLink(site) ?? undefined },
+                { label: t("postalCode"), field: "site-postal", value: project.sitePostalCode },
+                { label: t("city"), field: "site-city", value: project.siteCity },
+                { label: t("country"), field: "site-country", value: project.siteCountry },
+              ]}
+            />
+          </div>
+          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:border-b-0 md:border-r">
+            <AddressLines
+              title={p("tabs.facturatie")}
+              testId="billing-address"
+              lines={[
+                { label: t("name"), field: "billing-name", value: billing.name },
+                { label: t("address"), field: "billing-street", node: streetLink(billing) ?? undefined, value: billing.street },
+                { label: t("postalCode"), field: "billing-postal", value: billing.postalCode },
+                { label: t("city"), field: "billing-city", value: billing.city },
+                { label: t("country"), field: "billing-country", value: billing.country },
+              ]}
+            />
+          </div>
+          <div className="p-3">
+            <AddressLines
+              title={p("tabs.contact")}
+              testId="project-contact"
+              lines={[
+                { label: t("email"), field: "customer-email", value: customer.email },
+                { label: t("vatNumber"), field: "customer-vat", value: customer.vat },
+                { label: t("vat"), field: "customer-vat-choice", value: vatChoice },
+                { label: t("contactType"), field: "customer-role", value: role },
+              ]}
+            />
+          </div>
+        </div>
+      </section>
 
       <ProjectSections
         sections={[
@@ -293,104 +300,36 @@ export async function ProjectScreen({
             id: "algemeen",
             label: p("tabs.algemeen"),
             content: (
-              <div className="space-y-3">
-                <SpecGrid project={project} group={group} customerName={customerName} t={t} p={p} />
-                <Flags project={project} p={p} />
-                <div className="grid items-start gap-3 lg:grid-cols-2">
-                  <AddressLines
-                    title={p("customerAddress")}
-                    testId="customer-address"
-                    lines={[
-                      { label: t("address"), field: "customer-street", node: streetLink(customer) ?? undefined, value: customer.street },
-                      { label: t("postalCode"), field: "customer-postal", value: customer.postalCode },
-                      { label: t("city"), field: "customer-city", value: customer.city },
-                      { label: t("country"), field: "customer-country", value: customer.country },
-                      { label: t("phone"), field: "customer-phone", value: customer.phone },
-                      { label: t("gsm"), field: "customer-mobile", value: customer.mobile },
-                    ]}
+              <ProjectDossierFields
+                project={project}
+                extra={<ProjectNotesField projectId={project.id} value={project.projectNotes} />}
+                product={(
+                  <ProjectSpecFields
+                    projectId={project.id}
+                    series={project.series}
+                    glass={project.glassType}
+                    glassNote={project.glassNote}
+                    glassDelivery={project.glassDelivery}
+                    measurementDate={project.measurementDate}
+                    frameColor={project.frameColor}
                   />
-                  <AddressLines
-                    title={t("siteAddress")}
-                    testId="site-address"
-                    lines={[
-                      { label: p("siteName"), field: "site-name", value: null },
-                      { label: t("address"), field: "site-street", value: project.siteStreet, node: streetLink(site) ?? undefined },
-                      { label: t("postalCode"), field: "site-postal", value: project.sitePostalCode },
-                      { label: t("city"), field: "site-city", value: project.siteCity },
-                      { label: t("country"), field: "site-country", value: project.siteCountry },
-                      { label: p("distanceKm"), field: "distance-km", value: null },
-                      { label: p("travelMinutes"), field: "travel-minutes", value: null },
-                    ]}
-                  />
-                </div>
-                <div className="grid items-start gap-3 lg:grid-cols-2">
-                  <Remark title={p("remarkProject")} field="remark-project" value={project.projectNotes} />
-                  <Remark title={p("remarkGlass")} field="remark-glass" />
-                </div>
-              </div>
-            ),
-          },
-          {
-            id: "planning",
-            label: p("tabs.planning"),
-            content: (
-              <div className="space-y-3">
-                <PlanningWorkDays
-                  projectId={project.id}
-                  chassis={project.chassisWorkDays}
-                  glass={project.glassWorkDays}
-                />
-                <section className="tilo-frame" data-testid="planning-dates">
-                  <dl className="tilo-cells grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-                    <TextCell label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
-                    <TextCell label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
-                    <TextCell label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
-                    <TextCell label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
-                  </dl>
-                </section>
-                <Remark title={p("remarkPlanning")} field="remark-planning" />
-              </div>
-            ),
-          },
-          {
-            id: "facturatie",
-            label: p("tabs.facturatie"),
-            content: (
-              <div className="grid items-start gap-3 lg:grid-cols-2">
-                <AddressLines
-                  title={p("billingAddress")}
-                  testId="billing-address"
-                  lines={[
-                    { label: t("name"), field: "billing-name", value: billing.name },
-                    { label: t("address"), field: "billing-street", node: streetLink(billing) ?? undefined, value: billing.street },
-                    { label: t("postalCode"), field: "billing-postal", value: billing.postalCode },
-                    { label: t("city"), field: "billing-city", value: billing.city },
-                    { label: t("country"), field: "billing-country", value: billing.country },
-                  ]}
-                />
-                <Remark title={p("remarkInvoice")} field="remark-invoice" />
-              </div>
-            ),
-          },
-          {
-            id: "doc",
-            label: p("tabs.orders"),
-            content: (
-              <section className="tilo-frame p-3" data-testid="other-parties">
-                <BlockTitle>{p("otherParties")}</BlockTitle>
-                <dl className="space-y-1">
-                  <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:gap-2" data-field="contractor" data-empty="true">
-                    <dt className="text-sm text-muted-foreground md:text-[11px]">{p("contractor")}</dt>
-                    <dd className="text-base text-muted-foreground md:text-[13px]">—</dd>
-                  </div>
-                  {architect ? (
-                    <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:gap-2" data-field="architect" data-empty="false">
-                      <dt className="text-sm text-muted-foreground md:text-[11px]">{t("architect")}</dt>
-                      <dd className="text-base md:text-[13px]">{architect}</dd>
+                )}
+                planning={(
+                  <>
+                    <PlanningWorkDays
+                      projectId={project.id}
+                      chassis={project.chassisWorkDays}
+                      glass={project.glassWorkDays}
+                    />
+                    <div data-testid="planning-dates" className="contents">
+                      <GridValue label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
+                      <GridValue label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
+                      <GridValue label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
+                      <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
                     </div>
-                  ) : null}
-                </dl>
-              </section>
+                  </>
+                )}
+              />
             ),
           },
           {
@@ -398,55 +337,19 @@ export async function ProjectScreen({
             label: p("tabs.files"),
             content: (
               <section className="tilo-frame p-3" data-testid="project-files">
-                <BlockTitle>{p("files")}</BlockTitle>
-                {project.documents.length === 0 ? (
-                  <p className="text-base text-muted-foreground md:text-[13px]">{t("noDocuments")}</p>
-                ) : (
-                  <ul className="tilo-rows text-base md:text-[13px]">
-                    {project.documents.map((document) => (
-                      <li key={document.id} className="flex items-baseline justify-between gap-3 py-1.5" data-file={document.name}>
-                        {document.name.toLowerCase().endsWith(".tc-raam") ? (
-                          <Link href={`/crm/raamstudio?dossier=${project.id}`} className="min-w-0 break-all underline">
-                            {document.name}
-                          </Link>
-                        ) : (
-                          <OpenStoredFile kind="document" id={document.id} name={document.name} className="min-w-0 break-all underline">
-                            {document.name}
-                          </OpenStoredFile>
-                        )}
-                        {document.category && t.has(`folders.${document.category}`) && (
-                          <span className="shrink-0 text-sm text-muted-foreground md:text-[11px]">{t(`folders.${document.category}`)}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <DossierFiles
+                  bare
+                  dossierId={project.id}
+                  documents={project.documents}
+                  locked={project.status === "VERLOREN"}
+                />
               </section>
             ),
-          },
-          {
-            id: "afwijkingen",
-            label: p("tabs.deviations"),
-            content: <EmptyBlock title={p("tabs.deviations")} testId="project-deviations" />,
           },
           {
             id: "comm",
             label: p("tabs.mail"),
             content: <FollowUps events={project.followUps} nextStep={project.nextStep} t={t} />,
-          },
-          {
-            id: "contact",
-            label: p("tabs.contact"),
-            content: (
-              <section className="tilo-frame" data-testid="project-contact">
-                <dl className="tilo-cells grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-                  <TextCell label={t("email")} field="customer-email" value={customer.email} />
-                  <TextCell label={t("vatNumber")} field="customer-vat" value={customer.vat} />
-                  <TextCell label={t("vat")} field="customer-vat-choice" value={vatChoice} />
-                  <TextCell label={t("contactType")} field="customer-role" value={role} />
-                </dl>
-              </section>
-            ),
           },
           {
             id: "subprojecten",
@@ -457,14 +360,17 @@ export async function ProjectScreen({
             id: "taken",
             label: p("tabs.tasks"),
             content: (
-              <FollowUpTasks
-                dossierId={project.id}
-                tasks={tasks}
-                assignees={assignees}
-                quotes={project.quotes.map((quote) => ({ id: quote.id, name: quote.name }))}
-                currentUserId={currentUserId}
-                canWrite={project.status !== "VERLOREN"}
-              />
+              <section className="tilo-frame p-3" data-testid="project-tasks">
+                <FollowUpTasks
+                  bare
+                  dossierId={project.id}
+                  tasks={tasks}
+                  assignees={assignees}
+                  quotes={project.quotes.map((quote) => ({ id: quote.id, name: quote.name }))}
+                  currentUserId={currentUserId}
+                  canWrite={project.status !== "VERLOREN"}
+                />
+              </section>
             ),
           },
           {
@@ -476,32 +382,27 @@ export async function ProjectScreen({
                 {project.quotes.length === 0 ? (
                   <p className="text-base text-muted-foreground md:text-[13px]">{t("noQuotes")}</p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="tilo-grid w-full min-w-[28rem] text-base md:min-w-0 md:text-[13px]">
-                      <thead>
-                        <tr className="text-left text-sm font-medium text-muted-foreground md:text-[11px]">
-                          <th className="py-1.5 font-medium">{t("quote")}</th>
-                          <th className="py-1.5 font-medium">{t("date")}</th>
-                          <th className="py-1.5 font-medium">{t("grossTotal")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {project.quotes.map((quote) => (
-                          <tr key={quote.id} data-quote-name={quote.name}>
-                            <td className="py-1.5 pr-3">
-                              <OpenStoredFile kind="document" id={quote.pdfId} name={quote.name} mimeType="application/pdf" className="underline break-all">
-                                {quote.name}
-                              </OpenStoredFile>
-                              {quote.won && <span className="ml-2 text-sm font-medium md:text-[11px]">{t("won")}</span>}
-                            </td>
-                            <td className="whitespace-nowrap py-1.5 pr-3">{text(quote.date) || "—"}</td>
-                            <td className="whitespace-nowrap py-1.5 tabular-nums" data-quote-gross={quote.id} data-total-bruto={quote.gross ?? ""}>
-                              {quote.gross == null ? t("noPrice") : euro(quote.gross)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="space-y-3">
+                    {project.quotes.map((quote) => (
+                      <div key={quote.id} className="space-y-1" data-quote-name={quote.name}>
+                        <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2">
+                          <div className="text-sm text-muted-foreground md:text-[11px]">{t("quote")}</div>
+                          <div className="min-w-0 text-base leading-snug md:text-[13px]">
+                            <OpenStoredFile kind="document" id={quote.pdfId} name={quote.name} mimeType="application/pdf" className="underline break-all">
+                              {quote.name}
+                            </OpenStoredFile>
+                            {quote.won && <span className="ml-2 text-sm font-medium md:text-[11px]">{t("won")}</span>}
+                          </div>
+                        </div>
+                        <GridValue label={t("date")} field={`quote-date-${quote.id}`} value={quote.date} />
+                        <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2">
+                          <div className="text-sm text-muted-foreground md:text-[11px]">{t("grossTotal")}</div>
+                          <div className="min-w-0 text-base leading-snug tabular-nums md:text-[13px]" data-quote-gross={quote.id} data-total-bruto={quote.gross ?? ""}>
+                            {quote.gross == null ? t("noPrice") : euro(quote.gross)}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </section>
