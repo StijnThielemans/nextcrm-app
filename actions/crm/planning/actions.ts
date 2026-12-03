@@ -46,7 +46,12 @@ export async function searchPlanningLinksAction(query: string): Promise<Planning
   }
 }
 
-export async function createPlanningItemAction(input: { text: string; projectId: string | null; quoteId: string | null }) {
+export async function createPlanningItemAction(input: {
+  appointment: string;
+  text: string;
+  projectId: string | null;
+  quoteId: string | null;
+}) {
   const auth = await userOrError();
   if ("error" in auth) return { error: auth.error };
   try {

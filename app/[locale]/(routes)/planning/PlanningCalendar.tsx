@@ -38,6 +38,8 @@ import {
   layoutOverlapLanes,
   mondayOf,
   monthGridDays,
+  PLANNING_APPOINTMENT_CHOICES,
+  PLANNING_FREE_TEXT_CHOICE,
   planningBlockTitle,
   planningCrewById,
   planningDisplaySpan,
@@ -776,13 +778,12 @@ function BlockText({
         </Link>
       )}
       {job.customer && <div className={clip}>{job.customer}</div>}
-      {place && (maps ? (
+      {place && <div className={clip}>{place}</div>}
+      {maps && (
         <MapsAnchor href={maps} testId={`planning-address-${job.id}`} className={cn("block", clip)}>
-          {place}
+          Google Maps
         </MapsAnchor>
-      ) : (
-        <div className={clip}>{place}</div>
-      ))}
+      )}
       <div className={clip}>{title}</div>
       {job.kind === "manual" && onDelete && (
         <button
@@ -888,6 +889,7 @@ function ListJob({ job, onDelete }: { job: PlanningJobView; onDelete: (jobId: st
 
 function HandItemForm() {
   const router = useRouter();
+  const [appointment, setAppointment] = useState("");
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<PlanningLinkHit[]>([]);
@@ -913,9 +915,18 @@ function HandItemForm() {
   }, [open, query]);
 
   function add() {
+    if (!appointment) {
+      setError("Kies wat de afspraak is.");
+      return;
+    }
+    if (appointment === PLANNING_FREE_TEXT_CHOICE && !text.trim()) {
+      setError("Vul de vrije tekst in.");
+      return;
+    }
     startTransition(async () => {
       const result = await createPlanningItemAction({
-        text,
+        appointment,
+        text: appointment === PLANNING_FREE_TEXT_CHOICE ? text : "",
         projectId: picked?.kind === "project" ? picked.id : null,
         quoteId: picked?.kind === "quote" ? picked.id : null,
       });
@@ -924,6 +935,7 @@ function HandItemForm() {
         return;
       }
       setError(null);
+      setAppointment("");
       setText("");
       setPicked(null);
       setQuery("");
@@ -941,16 +953,7 @@ function HandItemForm() {
         add();
       }}
     >
-      <label className="block text-[11px] text-muted-foreground" htmlFor="planning-hand-text">
-        Zelf toevoegen
-      </label>
-      <input
-        id="planning-hand-text"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        placeholder="Vrije tekst"
-        className="h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 text-base outline-none focus:border-[#008080] md:h-8 md:text-[13px] dark:border-[hsl(210_8%_30%)]"
-      />
+      <p className="text-[11px] text-muted-foreground">Zelf toevoegen</p>
       <div className="relative">
         <input
           value={query}
@@ -991,6 +994,35 @@ function HandItemForm() {
             Weg
           </button>
         </p>
+      )}
+      <p className="text-[11px] text-muted-foreground">Een project is aangewezen, niet verplicht.</p>
+      <select
+        id="planning-appointment"
+        aria-label="Wat is de afspraak"
+        required
+        value={appointment}
+        onChange={(event) => {
+          const next = event.target.value;
+          setAppointment(next);
+          if (next !== PLANNING_FREE_TEXT_CHOICE) setText("");
+        }}
+        className="h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 text-base outline-none focus:border-[#008080] md:h-8 md:text-[13px] dark:border-[hsl(210_8%_30%)]"
+      >
+        <option value="">Kies de afspraak</option>
+        {PLANNING_APPOINTMENT_CHOICES.map((choice) => (
+          <option key={choice} value={choice}>{choice}</option>
+        ))}
+        <option value={PLANNING_FREE_TEXT_CHOICE}>{PLANNING_FREE_TEXT_CHOICE}</option>
+      </select>
+      {appointment === PLANNING_FREE_TEXT_CHOICE && (
+        <input
+          id="planning-hand-text"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Vrije tekst"
+          aria-label="Vrije tekst"
+          className="h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 text-base outline-none focus:border-[#008080] md:h-8 md:text-[13px] dark:border-[hsl(210_8%_30%)]"
+        />
       )}
       {error && <p className="text-[12px] text-destructive" role="alert">{error}</p>}
       <button

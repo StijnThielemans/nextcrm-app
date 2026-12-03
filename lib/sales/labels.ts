@@ -260,6 +260,8 @@ export const SALES_ERROR_TEXT: Record<string, string> = {
   dossierNoteInvalid: "Die tekst is te lang.",
   planningCrewNeedsDate: "Zet de plaatsing eerst op de planning. De ploeg volgt die dagen.",
   planningEmpty: "Vul een tekst in, of kies een offerte of een project.",
+  planningAppointment: "Kies wat de afspraak is.",
+  planningFreeText: "Vul de vrije tekst in.",
   planningOneLink: "Kies een offerte of een project, niet allebei.",
   planningText: "De tekst is te lang.",
   planningDay: "Die dag hoort niet bij deze job.",

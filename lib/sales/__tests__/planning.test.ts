@@ -18,9 +18,12 @@ import {
   freePlacersForDay,
   planSpan,
   projectTruckFigures,
+  PLANNING_APPOINTMENT_CHOICES,
+  PLANNING_FREE_TEXT_CHOICE,
   planningBlockTitle,
   planningDisplaySpan,
   planningPlace,
+  resolvePlanningAppointment,
   spanDays,
   weekFromParam,
   workDaySpanUpdate,
@@ -186,6 +189,7 @@ describe("outlook week grid", () => {
     expect(planningBlockTitle("chassis", 2, null)).toBe("Chassis · 2 werkdagen");
     expect(planningBlockTitle("glass", 4, null)).toBe("Glas · 4 werkdagen");
     expect(planningBlockTitle("manual", 1, "Bij Stef")).toBe("Bij Stef");
+    expect(planningBlockTitle("manual", 1, "Plaatsbezoek")).toBe("Plaatsbezoek");
     const jobs = jobsFromProject(project({
       place: "Merchtem",
       chassisWorkDays: 2,
@@ -270,5 +274,35 @@ describe("planning views", () => {
       assignments: [],
       truckByProject: { p1: "VOLVO" },
     }).map((row) => row.resource)).toEqual(["vrachtwagen-2", "vrachtwagen-2"]);
+  });
+});
+
+describe("binnendienst appointment", () => {
+  it("stores a listed choice exactly and leaves a project optional", () => {
+    expect([...PLANNING_APPOINTMENT_CHOICES]).toEqual([
+      "definitieve opmeting",
+      "Plaatsbezoek",
+      "showroom overloop",
+      "bespreking details",
+      "geen afspraken",
+      "kleurkeuzes vastleggen",
+    ]);
+    expect(PLANNING_FREE_TEXT_CHOICE).toBe("vrije tekst");
+    expect(resolvePlanningAppointment("Plaatsbezoek", "")).toEqual({ ok: true, text: "Plaatsbezoek" });
+    expect(resolvePlanningAppointment("  showroom overloop  ", "iets anders")).toEqual({
+      ok: true,
+      text: "showroom overloop",
+    });
+    expect(resolvePlanningAppointment("plaatsbezoek", "")).toEqual({ ok: false, reason: "missing" });
+  });
+
+  it("requires the choice, and text only when the choice is vrije tekst", () => {
+    expect(resolvePlanningAppointment("", "kleurstalen")).toEqual({ ok: false, reason: "missing" });
+    expect(resolvePlanningAppointment("opmeting", "")).toEqual({ ok: false, reason: "missing" });
+    expect(resolvePlanningAppointment(PLANNING_FREE_TEXT_CHOICE, "   ")).toEqual({ ok: false, reason: "free" });
+    expect(resolvePlanningAppointment(PLANNING_FREE_TEXT_CHOICE, " Kleurstalen ")).toEqual({
+      ok: true,
+      text: "Kleurstalen",
+    });
   });
 });
