@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { saveWerffotoNumberingAction, saveWerffotoPdfAction, suggestWerffotoOpeningAction } from "@/actions/crm/projectleiding/werffotos";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -38,9 +38,8 @@ const RED_FILL = "rgba(242, 61, 54, 0.255)";
 const LEADER = "rgb(190, 30, 45)";
 const INK = "rgb(150, 0, 25)";
 const HANDLE_HIT = 12;
-/** Inner size of a site-photo frame. fitZoom subtracts 20px of margin. */
-const PHOTO_BOX_WIDTH = 240;
-const PHOTO_BOX_HEIGHT = 208;
+/** Used only before the photo frame has been measured. fitZoom keeps a 20px margin inside the frame. */
+const PHOTO_FRAME_FALLBACK_HEIGHT = 640;
 
 type Point = { x: number; y: number };
 type Shape = "auto" | "polygon";
@@ -331,6 +330,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   const [shape, setShape] = useState<Shape>("auto");
   const [manualFallback, setManualFallback] = useState(false);
   const [zooms, setZooms] = useState<Record<string, number>>({});
+  const [viewports, setViewports] = useState<Record<string, { width: number; height: number }>>({});
   const [zoomFocus, setZoomFocus] = useState<string | null>(workspace.photos[0]?.documentId ?? null);
   const [selected, setSelected] = useState<number | null>(
     workspace.photos[0]?.annotations.length ? workspace.photos[0].annotations.length - 1 : null,
@@ -348,6 +348,9 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
+  const viewportsRef = useRef(viewports);
+  const userScaled = useRef(new Set<string>());
+  viewportsRef.current = viewports;
   const dragRef = useRef<DragSession | null>(null);
   const photosRef = useRef(photos);
   const polygonRef = useRef<PhotoPoint[]>([]);
@@ -358,7 +361,6 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
   const shownId = zoomFocus && photos.some((photo) => photo.documentId === zoomFocus)
     ? zoomFocus
     : active?.documentId ?? null;
-  const shownZoom = shownId ? zooms[shownId] ?? 1 : 1;
 
   useEffect(() => {
     polygonRef.current = polygon;
@@ -368,6 +370,22 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
     if (dragRef.current?.kind === "corner") return;
     photosRef.current = photos;
   }, [photos]);
+
+  function frameLimit(documentId: string, image: HTMLImageElement) {
+    const box = viewportsRef.current[documentId];
+    const width = box && box.width >= 2 ? box.width : Math.max(1, (stackRef.current?.clientWidth ?? 720) - 16);
+    const height = box && box.height >= 2 ? box.height : PHOTO_FRAME_FALLBACK_HEIGHT;
+    return fitZoom(width, height, image.naturalWidth, image.naturalHeight);
+  }
+
+  function writeZoom(documentId: string, next: number) {
+    const image = images.current.get(documentId);
+    const limit = image ? frameLimit(documentId, image) : Number.POSITIVE_INFINITY;
+    const capped = Math.min(limit, clampZoom(next));
+    if (!image || capped >= limit - 1e-6) userScaled.current.delete(documentId);
+    else userScaled.current.add(documentId);
+    setZooms((current) => ({ ...current, [documentId]: capped }));
+  }
 
   useEffect(() => {
     const node = stackRef.current;
@@ -379,30 +397,63 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
       if (!documentId) return;
       event.preventDefault();
       setZoomFocus(documentId);
-      setZooms((current) => ({
-        ...current,
-        [documentId]: wheelZoom(current[documentId] ?? 1, event.deltaY),
-      }));
+      setZooms((current) => {
+        const image = images.current.get(documentId);
+        const prev = current[documentId] ?? 1;
+        const limit = image ? frameLimit(documentId, image) : Number.POSITIVE_INFINITY;
+        const next = Math.min(limit, wheelZoom(prev, event.deltaY));
+        if (!image || next >= limit - 1e-6) userScaled.current.delete(documentId);
+        else userScaled.current.add(documentId);
+        return { ...current, [documentId]: next };
+      });
     };
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
   }, []);
 
+  useEffect(() => {
+    setZooms((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const [documentId, box] of Object.entries(viewports)) {
+        const image = images.current.get(documentId);
+        if (!image || box.width < 2 || box.height < 2) continue;
+        const limit = fitZoom(box.width, box.height, image.naturalWidth, image.naturalHeight);
+        const prev = current[documentId];
+        const value = prev == null || !userScaled.current.has(documentId) ? limit : Math.min(prev, limit);
+        if (value !== prev) {
+          next[documentId] = value;
+          changed = true;
+          if (value >= limit - 1e-6) userScaled.current.delete(documentId);
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [viewports]);
+
+  const rememberViewport = useCallback((documentId: string, size: { width: number; height: number }) => {
+    setViewports((current) => {
+      const prev = current[documentId];
+      if (prev && prev.width === size.width && prev.height === size.height) return current;
+      return { ...current, [documentId]: size };
+    });
+  }, []);
+
   function photoZoom(documentId: string) {
-    return zooms[documentId] ?? 1;
+    const stored = zooms[documentId] ?? 1;
+    const image = images.current.get(documentId);
+    if (!image) return stored;
+    return Math.min(stored, frameLimit(documentId, image));
   }
 
-  function photoFrameZoom(image: HTMLImageElement) {
-    const column = stackRef.current?.clientWidth ?? PHOTO_BOX_WIDTH;
-    const width = Math.min(PHOTO_BOX_WIDTH, Math.max(1, column));
-    return fitZoom(width, PHOTO_BOX_HEIGHT, image.naturalWidth, image.naturalHeight);
-  }
+  const shownZoom = shownId ? photoZoom(shownId) : 1;
 
   function rememberImage(photo: ScreenPhoto, image: HTMLImageElement) {
     images.current.set(photo.documentId, image);
-    const fittedZoom = photoFrameZoom(image);
+    userScaled.current.delete(photo.documentId);
+    const limit = frameLimit(photo.documentId, image);
     setZooms((current) => (
-      current[photo.documentId] == null ? { ...current, [photo.documentId]: fittedZoom } : current
+      current[photo.documentId] == null ? { ...current, [photo.documentId]: limit } : current
     ));
   }
 
@@ -869,14 +920,14 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
           </div>
           <div>
             <h2 className="text-sm font-medium">3. Foto groter of kleiner</h2>
-            <p className="text-xs text-muted-foreground">Houd Ctrl in en draai het muiswiel op een foto. Alleen de foto onder de muis wordt groter of kleiner.</p>
+            <p className="text-xs text-muted-foreground">Houd Ctrl in en draai het muiswiel op een foto. Alleen de foto onder de muis wordt groter of kleiner. De hele foto blijft in het vak.</p>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 className="rounded-full border border-border px-2.5 py-1 text-xs"
                 onClick={() => {
                   if (!shownId) return;
-                  setZooms((current) => ({ ...current, [shownId]: clampZoom((current[shownId] ?? 1) / ZOOM_STEP) }));
+                  writeZoom(shownId, (zooms[shownId] ?? 1) / ZOOM_STEP);
                 }}
               >
                 Kleiner
@@ -887,7 +938,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
                 className="rounded-full border border-border px-2.5 py-1 text-xs"
                 onClick={() => {
                   if (!shownId) return;
-                  setZooms((current) => ({ ...current, [shownId]: clampZoom((current[shownId] ?? 1) * ZOOM_STEP) }));
+                  writeZoom(shownId, (zooms[shownId] ?? 1) * ZOOM_STEP);
                 }}
               >
                 Groter
@@ -900,10 +951,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
                   const image = photo ? images.current.get(photo.documentId) : undefined;
                   if (!photo || !image) return;
                   setZoomFocus(photo.documentId);
-                  setZooms((current) => ({
-                    ...current,
-                    [photo.documentId]: photoFrameZoom(image),
-                  }));
+                  writeZoom(photo.documentId, frameLimit(photo.documentId, image));
                 }}
               >
                 Hele foto
@@ -968,7 +1016,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
           </div>
         </section>
 
-        <div ref={stackRef} className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(16rem,20rem))] content-start justify-start gap-3" data-testid="werffoto-photos">
+        <div ref={stackRef} className="flex min-w-0 flex-1 flex-col gap-3" data-testid="werffoto-photos">
           {photos.length === 0 ? (
             <section className="tilo-frame p-4 text-sm text-muted-foreground">{NO_PHOTOS}</section>
           ) : photos.map((photo, index) => (
@@ -984,6 +1032,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
               dragging={index === photoIndex ? dragging : null}
               handleHover={handleHover === index}
               onImage={(image) => rememberImage(photo, image)}
+              onViewport={(size) => rememberViewport(photo.documentId, size)}
               onPointerDown={(image, event) => onPointerDown(index, image, event)}
               onPointerMove={(image, event) => onPointerMove(index, image, event)}
               onPointerUp={onPointerUp}
@@ -1054,6 +1103,7 @@ function SitePhoto({
   dragging,
   handleHover,
   onImage,
+  onViewport,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -1070,6 +1120,7 @@ function SitePhoto({
   dragging: MarkerDrag | null;
   handleHover: boolean;
   onImage: (image: HTMLImageElement) => void;
+  onViewport: (size: { width: number; height: number }) => void;
   onPointerDown: (image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) => void;
   onPointerMove: (image: HTMLImageElement, event: React.PointerEvent<HTMLCanvasElement>) => void;
   onPointerUp: () => void;
@@ -1077,9 +1128,24 @@ function SitePhoto({
   onError: (message: string) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const onViewportRef = useRef(onViewport);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
   const annotations = photo.annotations.length ? photo.annotations : EMPTY_ANNOTATIONS;
+  onViewportRef.current = onViewport;
+
+  useEffect(() => {
+    const node = frameRef.current;
+    if (!node) return;
+    const measure = () => {
+      onViewportRef.current({ width: node.clientWidth, height: node.clientHeight });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1097,8 +1163,8 @@ function SitePhoto({
   return (
     <section data-photo-id={photo.documentId} className={`tilo-frame min-w-0 p-2 ${active ? "ring-1 ring-[hsl(var(--tilo))]" : ""}`}>
       <h2 className="truncate text-sm font-medium">{title}</h2>
-      <div className="mt-2 h-52 overflow-auto bg-white">
-        <div className="relative inline-block">
+      <div ref={frameRef} className="mt-2 flex h-[min(70dvh,42rem)] w-full items-center justify-center overflow-hidden bg-white">
+        <div className="relative">
           {/* The number sits on the original pixels, so the photo is not resized by the image optimizer. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
