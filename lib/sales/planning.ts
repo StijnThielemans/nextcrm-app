@@ -570,8 +570,8 @@ export const PLANNING_CREW = [
   { id: "serena-williams", name: "Serena Williams", image: "/planning/serena-williams.jpg?v=4", kind: "person" },
   { id: "bruce-lee", name: "Bruce Lee", image: "/planning/bruce-lee.jpg?v=4", kind: "person" },
   { id: "ada-lovelace", name: "Ada Lovelace", image: "/planning/ada-lovelace.jpg?v=4", kind: "person" },
-  { id: "vrachtwagen-1", name: "Vrachtwagen 1", image: "/planning/vrachtwagen-1.svg?v=4", kind: "truck" },
-  { id: "vrachtwagen-2", name: "Vrachtwagen 2", image: "/planning/vrachtwagen-2.svg?v=4", kind: "truck" },
+  { id: "vrachtwagen-1", name: "DAF", image: "/planning/vrachtwagen-1.svg?v=4", kind: "truck" },
+  { id: "vrachtwagen-2", name: "VOLVO", image: "/planning/vrachtwagen-2.svg?v=4", kind: "truck" },
 ] as const;
 
 export type PlanningCrewId = (typeof PLANNING_CREW)[number]["id"];

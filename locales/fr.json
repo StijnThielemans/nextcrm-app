@@ -1347,7 +1347,7 @@
       "installationDate": "Date de pose",
       "installationCrew": "Équipe de pose",
       "truck": "Camion",
-      "trucks": { "DAF": "DAF", "VOLVO": "Volvo" },
+      "trucks": { "DAF": "DAF", "VOLVO": "VOLVO" },
       "parkingBan": "Interdiction de stationner",
       "aerialPlatform": "Nacelle",
       "spider": "Araignée",

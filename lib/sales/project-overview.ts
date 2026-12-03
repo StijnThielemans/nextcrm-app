@@ -26,6 +26,12 @@ export type GlassDeliveryId = (typeof GLASS_DELIVERIES)[number];
 export const TRUCKS = ["DAF", "VOLVO"] as const;
 export type TruckId = (typeof TRUCKS)[number];
 
+/** Vrachtwagen 1 is DAF, vrachtwagen 2 is VOLVO. */
+export const TRUCK_LABELS: Record<TruckId, string> = {
+  DAF: "DAF",
+  VOLVO: "VOLVO",
+};
+
 export const FINISHES = [
   { id: "FOLIES", label: "Folies kleven" },
   { id: "KIT", label: "Afkitten" },
@@ -51,8 +57,22 @@ export type CylinderId = (typeof CYLINDERS)[number];
 export const SLIDING_HANDLES = ["CUP", "INSIDE_OUTSIDE"] as const;
 export type SlidingHandleId = (typeof SLIDING_HANDLES)[number];
 
-/** Personen uit de bestaande planning. Vrachtwagens van de kalender horen hier niet bij. */
-export const INSTALLATION_CREW = PLANNING_CREW.filter((row) => row.kind === "person");
+/** Plaatsingsploeg op het project, in vaste volgorde. Los van de portretten op de planning. */
+export const INSTALLATION_CREW = [
+  { id: "micha", name: "MICHA" },
+  { id: "yves-dn", name: "YVES DN" },
+  { id: "glasploeg", name: "GLASPLOEG" },
+  { id: "yves-vb", name: "YVES VB" },
+  { id: "rafal", name: "RAFAL" },
+  { id: "rafrol", name: "RAFROL" },
+  { id: "davy", name: "DAVY" },
+  { id: "ion-f", name: "ION F" },
+  { id: "ion-g", name: "ION G" },
+  { id: "ion-s", name: "ION S" },
+  { id: "kristof-de-pauw", name: "KRISTOF DE PAUW" },
+  { id: "niculai", name: "NICULAI" },
+  { id: "vladi-c", name: "VLADI C" },
+] as const;
 export type InstallationCrewId = (typeof INSTALLATION_CREW)[number]["id"];
 
 export const CHECK_IN_MAX = 200;
@@ -67,6 +87,9 @@ const FINISH_IDS = new Set<string>(FINISHES.map((row) => row.id));
 const FINISH_ORDER = FINISHES.map((row) => row.id);
 const CREW_IDS = new Set<string>(INSTALLATION_CREW.map((row) => row.id));
 const CREW_ORDER = INSTALLATION_CREW.map((row) => row.id);
+const CREW_LABELS = new Map<string, string>(INSTALLATION_CREW.map((row) => [row.id, row.name]));
+const STORED_CREW_LABELS = new Map<string, string>(PLANNING_CREW.map((row) => [row.id, row.name]));
+const TRUCK_RESOURCE_IDS = new Set<string>(PLANNING_CREW.filter((row) => row.kind === "truck").map((row) => row.id));
 
 export function knownSeries(values: readonly string[] | null | undefined): WindowSeriesId[] {
   const picked = new Set<WindowSeriesId>();
@@ -159,12 +182,27 @@ export function parseInstallationCrew(value: unknown): InstallationCrewId[] {
   return CREW_ORDER.filter((id) => picked.has(id));
 }
 
-export function knownInstallationCrew(values: readonly string[] | null | undefined): InstallationCrewId[] {
+/** Officiële ploeg in lijstvolgorde. Een opgeslagen naam buiten de lijst blijft. Vrachtwagens niet. */
+export function knownInstallationCrew(values: readonly string[] | null | undefined): string[] {
   const picked = new Set<InstallationCrewId>();
+  const kept: string[] = [];
+  const seen = new Set<string>();
   for (const item of values ?? []) {
-    if (CREW_IDS.has(item)) picked.add(item as InstallationCrewId);
+    if (!item || seen.has(item)) continue;
+    seen.add(item);
+    if (CREW_IDS.has(item)) {
+      picked.add(item as InstallationCrewId);
+      continue;
+    }
+    if (TRUCK_RESOURCE_IDS.has(item)) continue;
+    kept.push(item);
   }
-  return CREW_ORDER.filter((id) => picked.has(id));
+  return [...CREW_ORDER.filter((id) => picked.has(id)), ...kept];
+}
+
+/** Naam uit de plaatsingsploeg, anders de al opgeslagen naam. */
+export function installationCrewLabel(id: string): string {
+  return CREW_LABELS.get(id) ?? STORED_CREW_LABELS.get(id) ?? id;
 }
 
 export function glassNoteFor(glass: GlassTypeId | null, note: string | null): string | null {

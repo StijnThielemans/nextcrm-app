@@ -7,6 +7,8 @@ import { setInstallationCrewAction, setProjectOverviewAction } from "@/actions/c
 import {
   FINISHES,
   INSTALLATION_CREW,
+  TRUCK_LABELS,
+  installationCrewLabel,
   MOTOR_DRIVES,
   NOTE_MAX,
   SHADING_BRANDS,
@@ -181,9 +183,9 @@ export function ProjectDossierFields({
     if (saveNow) schedule();
   }
 
-  async function saveCrew(next: InstallationCrewId[]) {
+  async function saveCrew(choice: InstallationCrewId[]) {
     setPending(true);
-    const result = await setInstallationCrewAction(project.id, next);
+    const result = await setInstallationCrewAction(project.id, choice);
     setPending(false);
     if ("error" in result && result.error) {
       crewLatest.current = savedCrew.current;
@@ -191,6 +193,8 @@ export function ProjectDossierFields({
       setError(result.error);
       return;
     }
+    const kept = crewLatest.current.filter((item) => !INSTALLATION_CREW.some((row) => row.id === item));
+    const next = [...choice, ...kept];
     savedCrew.current = next;
     crewLatest.current = next;
     setCrew(next);
@@ -199,11 +203,13 @@ export function ProjectDossierFields({
   }
 
   function toggleCrew(id: InstallationCrewId, on: boolean) {
-    const next = INSTALLATION_CREW.map((row) => row.id).filter((item) => (item === id ? on : crewLatest.current.includes(item)));
+    const choice = INSTALLATION_CREW.map((row) => row.id).filter((item) => (item === id ? on : crewLatest.current.includes(item)));
+    const kept = crewLatest.current.filter((item) => !INSTALLATION_CREW.some((row) => row.id === item));
+    const next = [...choice, ...kept];
     crewLatest.current = next;
     setCrew(next);
     setError(null);
-    void saveCrew(next);
+    void saveCrew(choice);
   }
 
   function toggleFinish(id: FinishId, on: boolean) {
@@ -326,11 +332,17 @@ export function ProjectDossierFields({
                 {person.name}
               </label>
             ))}
+            {crew.filter((id) => !INSTALLATION_CREW.some((row) => row.id === id)).map((id) => (
+              <label key={id} className="flex items-center gap-2 text-base md:text-[13px]">
+                <input type="checkbox" className="size-5 md:size-3.5" checked disabled data-crew={id} data-kept="true" />
+                {installationCrewLabel(id)}
+              </label>
+            ))}
           </div>
         </div>
         <Choice label={p("truck")} field="truck" value={draft.truck} disabled={pending} onChange={(truck) => edit({ truck: truck as TruckId | "" }, true)}>
           {TRUCKS.map((id) => (
-            <option key={id} value={id}>{p(`trucks.${id}`)}</option>
+            <option key={id} value={id}>{TRUCK_LABELS[id]}</option>
           ))}
         </Choice>
         <TextField label={p("parkingBan")} field="parking-ban" value={draft.parkingBan} disabled={pending} onChange={(parkingBan) => edit({ parkingBan }, false)} onCommit={schedule} />

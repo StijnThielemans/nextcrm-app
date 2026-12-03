@@ -1350,7 +1350,7 @@
       "installationDate": "Installation date",
       "installationCrew": "Installation crew",
       "truck": "Truck",
-      "trucks": { "DAF": "DAF", "VOLVO": "Volvo" },
+      "trucks": { "DAF": "DAF", "VOLVO": "VOLVO" },
       "parkingBan": "Parking ban",
       "aerialPlatform": "Aerial platform",
       "spider": "Spider",
