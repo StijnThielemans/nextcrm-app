@@ -1067,7 +1067,7 @@ function CrewToken({ person }: { person: (typeof PLANNING_CREW)[number] }) {
   );
 }
 
-function CrewDragPreview({ person }: { person: (typeof PLANNING_CREW)[number] }) {
+function CrewDragPreview({ person }: { person: NonNullable<ReturnType<typeof planningCrewById>> }) {
   return (
     <div className="flex w-[4.5rem] cursor-grabbing flex-col items-center gap-1 text-center">
       <CrewPortrait person={person} size={72} />

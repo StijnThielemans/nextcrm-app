@@ -1,5 +1,5 @@
 import { SalesError } from "./errors";
-import { PLANNING_CREW, isIsoDay, officeJobOpen } from "./planning";
+import { PLANNING_CREW, isIsoDay, officeJobOpen, planningCrewById } from "./planning";
 
 /** Profielreeksen op het projectoverzicht. Meerdere tegelijk. */
 export const WINDOW_SERIES = [
@@ -57,22 +57,10 @@ export type CylinderId = (typeof CYLINDERS)[number];
 export const SLIDING_HANDLES = ["CUP", "INSIDE_OUTSIDE"] as const;
 export type SlidingHandleId = (typeof SLIDING_HANDLES)[number];
 
-/** Plaatsingsploeg op het project, in vaste volgorde. Los van de portretten op de planning. */
-export const INSTALLATION_CREW = [
-  { id: "micha", name: "MICHA" },
-  { id: "yves-dn", name: "YVES DN" },
-  { id: "glasploeg", name: "GLASPLOEG" },
-  { id: "yves-vb", name: "YVES VB" },
-  { id: "rafal", name: "RAFAL" },
-  { id: "rafrol", name: "RAFROL" },
-  { id: "davy", name: "DAVY" },
-  { id: "ion-f", name: "ION F" },
-  { id: "ion-g", name: "ION G" },
-  { id: "ion-s", name: "ION S" },
-  { id: "kristof-de-pauw", name: "KRISTOF DE PAUW" },
-  { id: "niculai", name: "NICULAI" },
-  { id: "vladi-c", name: "VLADI C" },
-] as const;
+/** Zelfde plaatsers als onderaan Planning buitendienst, in dezelfde volgorde. */
+export const INSTALLATION_CREW = PLANNING_CREW.filter(
+  (row): row is Extract<(typeof PLANNING_CREW)[number], { kind: "person" }> => row.kind === "person",
+);
 export type InstallationCrewId = (typeof INSTALLATION_CREW)[number]["id"];
 
 export const CHECK_IN_MAX = 200;
@@ -88,7 +76,6 @@ const FINISH_ORDER = FINISHES.map((row) => row.id);
 const CREW_IDS = new Set<string>(INSTALLATION_CREW.map((row) => row.id));
 const CREW_ORDER = INSTALLATION_CREW.map((row) => row.id);
 const CREW_LABELS = new Map<string, string>(INSTALLATION_CREW.map((row) => [row.id, row.name]));
-const STORED_CREW_LABELS = new Map<string, string>(PLANNING_CREW.map((row) => [row.id, row.name]));
 const TRUCK_RESOURCE_IDS = new Set<string>(PLANNING_CREW.filter((row) => row.kind === "truck").map((row) => row.id));
 
 export function knownSeries(values: readonly string[] | null | undefined): WindowSeriesId[] {
@@ -202,7 +189,7 @@ export function knownInstallationCrew(values: readonly string[] | null | undefin
 
 /** Naam uit de plaatsingsploeg, anders de al opgeslagen naam. */
 export function installationCrewLabel(id: string): string {
-  return CREW_LABELS.get(id) ?? STORED_CREW_LABELS.get(id) ?? id;
+  return CREW_LABELS.get(id) ?? planningCrewById(id)?.name ?? id;
 }
 
 export function glassNoteFor(glass: GlassTypeId | null, note: string | null): string | null {

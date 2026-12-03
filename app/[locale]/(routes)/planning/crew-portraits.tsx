@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode } from "react";
 import { CHARLIE_PORTRAIT } from "./charlie-portrait";
 
-type PortraitPerson = { id?: string; name?: string; kind: string };
+type PortraitPerson = { id?: string; name?: string; kind: string; image?: string };
 
 const frame = (size: number): CSSProperties => ({
   width: size,
@@ -29,6 +29,22 @@ export function CrewPortrait({ person, size }: { person: PortraitPerson; size: n
   }
   if (person.kind === "truck") {
     return <TruckFace size={size} second={person.id === "vrachtwagen-2"} label={person.name ?? "Vrachtwagen"} />;
+  }
+  if (person.image) {
+    return (
+      <span
+        role="img"
+        aria-label={person.name ?? ""}
+        style={{
+          ...frame(size),
+          borderRadius: "50%",
+          backgroundColor: "#f4efe6",
+          backgroundImage: `url(${person.image})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      />
+    );
   }
   return <DrawnFace id={person.id ?? "person"} size={size} label={person.name ?? ""} />;
 }

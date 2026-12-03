@@ -17,8 +17,8 @@ import {
   officeJobOpen,
   monthGridDays,
   parseJobId,
+  PLANNING_CREW,
   planSpan,
-  planningCrewById,
   planningViewFromParam,
   positiveWorkDays,
   spanDays,
@@ -629,7 +629,7 @@ export async function assignPlanningCrew(
   input: { resource: string; jobId: string; day: string },
 ) {
   denyPartner(user);
-  const person = planningCrewById(input.resource);
+  const person = PLANNING_CREW.find((row) => row.id === input.resource);
   if (!person) throw new SalesError("planningCrew");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.day)) throw new SalesError("planningDay");
   const parsed = parseJobId(input.jobId);

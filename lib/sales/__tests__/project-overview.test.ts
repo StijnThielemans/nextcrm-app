@@ -1,5 +1,5 @@
 import { SalesError } from "../errors";
-import { officeJobOpen } from "../planning";
+import { PLANNING_CREW, officeJobOpen } from "../planning";
 import {
   GLASS_TYPES,
   INSTALLATION_CREW,
@@ -132,6 +132,27 @@ describe("project overview choices", () => {
     ]);
     expect(TRUCKS).toEqual(["DAF", "VOLVO"]);
     expect(TRUCK_LABELS).toEqual({ DAF: "DAF", VOLVO: "VOLVO" });
+    const people = PLANNING_CREW.filter((row) => row.kind === "person");
+    expect(people.map((row) => row.name)).toEqual(INSTALLATION_CREW.map((row) => row.name));
+    expect(people.map((row) => row.image)).toEqual([
+      "/planning/hoofd-01.png",
+      "/planning/hoofd-02.png",
+      "/planning/hoofd-03.png",
+      "/planning/hoofd-04.png",
+      "/planning/hoofd-05.png",
+      "/planning/hoofd-06.png",
+      "/planning/hoofd-07.png",
+      "/planning/hoofd-08.png",
+      "/planning/hoofd-09.png",
+      "/planning/hoofd-10.png",
+      "/planning/hoofd-11.png",
+      "/planning/hoofd-12.png",
+      "/planning/hoofd-13.png",
+    ]);
+    expect(PLANNING_CREW.filter((row) => row.kind === "truck").map((row) => [row.id, row.name])).toEqual([
+      ["vrachtwagen-1", "DAF"],
+      ["vrachtwagen-2", "VOLVO"],
+    ]);
   });
 
   it("keeps a stored name outside the list and leaves the trucks out", () => {
