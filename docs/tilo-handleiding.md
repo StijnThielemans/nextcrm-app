@@ -134,7 +134,7 @@ Een project met werkdagen komt vanzelf links. Chassis staat op buitendienst. Gla
 
 Een dossier in Projectbox zonder werkdagen staat links bij binnendienst. Dienst Na Verkoop blijft leeg tot iemand zelf iets zet.
 
-Op binnendienst voeg je zelf een afspraak toe. Een project mag, is niet verplicht en wel aangewezen. Daarna kies je wat de afspraak is: definitieve opmeting, Plaatsbezoek, showroom overloop, bespreking details, geen afspraken, kleurkeuzes vastleggen, of vrije tekst. In de afspraak staan de gegevens van de klant of van het project. De Google Maps-link opent in een nieuw tabblad. Sleep de afspraak op de kalender.
+Op binnendienst voeg je zelf een afspraak toe. Een project mag, is niet verplicht en wel aangewezen. Daarna kies je wat de afspraak is: definitieve opmeting, Plaatsbezoek, showroom overloop, bespreking details, geen afspraken, kleurkeuzes vastleggen, of vrije tekst. De tekst van een vrije afspraak blijft volledig zichtbaar. Je kiest begin en einde, en een collega uit de gebruikers van TILO. Die gebruiker heeft een vaste kleur op de afspraak. In de afspraak staan de gegevens van de klant of van het project. De Google Maps-link opent in een nieuw tabblad. Sleep de afspraak op de kalender.
 
 Onderaan buitendienst staan de plaatsers MICHA, YVES DN, GLASPLOEG, YVES VB, RAFAL, RAFROL, DAVY, ION F, ION G, ION S, KRISTOF DE PAUW, NICULAI en VLADI C, met een testuitknipsel, en de vrachtwagens DAF en VOLVO. Sleep een persoon of een vrachtwagen op een job voor die dag. In het gekleurde blok staan daarna het hoofd en de naam, en die blijven staan na herladen.
 

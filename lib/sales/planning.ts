@@ -270,6 +270,47 @@ export function planningGridPx(hourPx = PLANNING_HOUR_PX): number {
   return ((PLANNING_GRID_END - PLANNING_GRID_START) / 60) * hourPx;
 }
 
+/** Value for an input type="time". Hours are padded. */
+export function formatPlanningClockInput(minutes: number): string {
+  const hour = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+const CLOCK = /^(\d{1,2}):(\d{2})$/;
+
+function clockMinutes(value: string): number | null {
+  const match = CLOCK.exec(value.trim());
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return hour * 60 + minute;
+}
+
+/** A clock inside the visible day. The end is after the start. Nothing is invented. */
+export function parsePlanningClock(start: string, end: string): { startMinutes: number; endMinutes: number } | null {
+  const startMinutes = clockMinutes(start);
+  const endMinutes = clockMinutes(end);
+  if (startMinutes == null || endMinutes == null) return null;
+  if (startMinutes < PLANNING_GRID_START || endMinutes > PLANNING_GRID_END || endMinutes <= startMinutes) return null;
+  return { startMinutes, endMinutes };
+}
+
+/** The name already stored on the user. No stand-in when the account has none of these. */
+export function planningColleagueName(person: {
+  name?: string | null;
+  accountName?: string | null;
+  email?: string | null;
+}): string | null {
+  const name = person.name?.trim();
+  if (name) return name;
+  const account = person.accountName?.trim();
+  if (account) return account;
+  const email = person.email?.trim();
+  return email || null;
+}
+
 /**
  * Where a job is drawn. Dates without a clock become 08:00–16:00 on screen only.
  * Nothing here is stored.
@@ -499,6 +540,9 @@ export type PlanningJobDraft = {
   startMinutes?: number | null;
   endMinutes?: number | null;
   allDay?: boolean;
+  /** Set only when the appointment is linked to a real user. */
+  assigneeId?: string | null;
+  assigneeName?: string | null;
   start: string | null;
   end: string | null;
   days: string[];
@@ -654,7 +698,23 @@ export const PLANNING_PALETTE = [
   { id: "stone", background: "#d7dee5", border: "#5c6b78", color: "#1e272e" },
 ] as const;
 
-export type PlanningColor = (typeof PLANNING_PALETTE)[number];
+export type PlanningColor = {
+  id: string;
+  background: string;
+  border: string;
+  color: string;
+};
+
+/** One fixed color per user id. The same person keeps it on every appointment. */
+export function userPlanningColor(userId: string): PlanningColor {
+  const hue = hashKey(userId.trim()) % 360;
+  return {
+    id: `user-${userId.trim()}`,
+    background: `hsl(${hue} 58% 80%)`,
+    border: `hsl(${hue} 48% 34%)`,
+    color: `hsl(${hue} 42% 16%)`,
+  };
+}
 
 function hashKey(key: string): number {
   let hash = 2166136261;
@@ -776,6 +836,12 @@ export type PlanningAssignmentView = {
 
 export type { PlanningGoogleBoardStatus } from "./planning-google-types";
 
+export type PlanningColleague = {
+  id: string;
+  name: string;
+  color: PlanningColor;
+};
+
 export type PlanningBoardView = {
   board: PlanningBoardId;
   view: PlanningView;
@@ -784,6 +850,7 @@ export type PlanningBoardView = {
   days: string[];
   jobs: PlanningJobView[];
   assignments: PlanningAssignmentView[];
+  colleagues: PlanningColleague[];
   google: PlanningGoogleBoardStatus;
 };
 

@@ -26,10 +26,13 @@ import {
   projectTruckFigures,
   PLANNING_APPOINTMENT_CHOICES,
   PLANNING_FREE_TEXT_CHOICE,
+  parsePlanningClock,
   planningBlockTitle,
+  planningColleagueName,
   planningDisplaySpan,
   planningPlace,
   resolvePlanningAppointment,
+  userPlanningColor,
   spanDays,
   weekFromParam,
   workDaySpanUpdate,
@@ -378,5 +381,31 @@ describe("binnendienst appointment", () => {
       ok: true,
       text: "Kleurstalen",
     });
+  });
+
+  it("keeps free text whole and accepts a clock inside the day", () => {
+    const text = "Kleurstalen meenemen en de dorpels nog eens nameten bij de buren, ook de schuifdeur.";
+    expect(resolvePlanningAppointment(PLANNING_FREE_TEXT_CHOICE, text)).toEqual({ ok: true, text });
+    expect(planningBlockTitle("manual", 1, text)).toBe(text);
+    expect(parsePlanningClock("09:30", "11:00")).toEqual({ startMinutes: 9 * 60 + 30, endMinutes: 11 * 60 });
+    expect(parsePlanningClock("11:00", "09:00")).toBeNull();
+    expect(parsePlanningClock("05:00", "08:00")).toBeNull();
+    expect(parsePlanningClock("18:00", "19:00")).toEqual({ startMinutes: 18 * 60, endMinutes: 19 * 60 });
+    expect(planningDisplaySpan({ startMinutes: 9 * 60, endMinutes: 11 * 60 })).toEqual({
+      start: 9 * 60,
+      end: 11 * 60,
+      allDay: false,
+    });
+  });
+
+  it("keeps one color per user and the name already stored on the account", () => {
+    const id = "ddd5bf2d-f953-496c-94a4-d527c6e3e4b7";
+    expect(userPlanningColor(id)).toEqual(userPlanningColor(` ${id} `));
+    expect(userPlanningColor(id).id).toBe(`user-${id}`);
+    expect(userPlanningColor(id).background).toMatch(/^hsl\(\d+ 58% 80%\)$/);
+    expect(planningColleagueName({ name: "  Ada  ", email: "ada@tilo.be" })).toBe("Ada");
+    expect(planningColleagueName({ name: " ", accountName: "Atelier", email: "a@tilo.be" })).toBe("Atelier");
+    expect(planningColleagueName({ email: "a@tilo.be" })).toBe("a@tilo.be");
+    expect(planningColleagueName({})).toBeNull();
   });
 });

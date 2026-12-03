@@ -39,7 +39,11 @@ import {
   mondayOf,
   monthGridDays,
   PLANNING_APPOINTMENT_CHOICES,
+  PLANNING_DAY_END,
+  PLANNING_DAY_START,
   PLANNING_FREE_TEXT_CHOICE,
+  formatPlanningClockInput,
+  parsePlanningClock,
   planningBlockTitle,
   planningCrewById,
   planningDisplaySpan,
@@ -49,6 +53,7 @@ import {
   weekdayIndex,
   workWeekDays,
   type PlanningBoardView,
+  type PlanningColleague,
   type PlanningJobView,
   type PlanningLinkHit,
   type PlanningView,
@@ -60,11 +65,19 @@ import {
   placePlanningJobAction,
   removePlanningCrewAction,
   searchPlanningLinksAction,
+  setPlanningItemClockAction,
+  setPlanningItemColleagueAction,
 } from "@/actions/crm/planning/actions";
 import { cn } from "@/lib/utils";
 import { PlanningGoogleStatus } from "./PlanningGoogleStatus";
 
 const SuppressClick = createContext<MutableRefObject<boolean>>({ current: false });
+
+type ManualEdit = {
+  colleagues: PlanningColleague[];
+  onClock: (jobId: string, start: string, end: string) => void;
+  onColleague: (jobId: string, assigneeId: string) => void;
+};
 
 const HEADER_PX = 52;
 const ALLDAY_PX = 32;
@@ -157,7 +170,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
       }
       setError(null);
       const start = result && "start" in result ? result.start : null;
-      if (start) {
+      if (start && typeof start === "string") {
         const week = mondayOf(start);
         if (week !== data.weekStart) {
           router.push(href(week, view));
@@ -216,6 +229,16 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
     }
     router.push(href(addDays(data.weekStart, direction * 7), view));
   }
+
+  const manual: ManualEdit = {
+    colleagues: data.colleagues,
+    onClock: (jobId, start, end) => {
+      run(() => setPlanningItemClockAction(jobId, start, end));
+    },
+    onColleague: (jobId, assigneeId) => {
+      run(() => setPlanningItemColleagueAction(jobId, assigneeId));
+    },
+  };
 
   return (
     <DndContext
@@ -286,7 +309,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
           {data.google.ready ? <PlanningGoogleStatus google={data.google} /> : null}
           <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row">
             <div className="flex max-h-[46%] min-h-0 w-full shrink-0 flex-col gap-2 md:max-h-none md:w-64">
-              <UnscheduledList board={data.board} jobs={unscheduled} onDelete={(jobId) => run(() => deletePlanningItemAction(jobId))} />
+              <UnscheduledList board={data.board} jobs={unscheduled} manual={manual} onDelete={(jobId) => run(() => deletePlanningItemAction(jobId))} />
               {data.board === "buitendienst" && <CrewStrip />}
             </div>
             <section
@@ -301,6 +324,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
                   today={data.today}
                   jobs={data.jobs}
                   assignments={data.assignments}
+                  manual={manual}
                   onDelete={(jobId) => run(() => deletePlanningItemAction(jobId))}
                 />
                 </div>
@@ -334,6 +358,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
                             hourPx={hourPx}
                             gridPx={gridPx}
                             assignments={data.assignments}
+                            manual={manual}
                             onRemoveCrew={(id) => run(() => removePlanningCrewAction(id))}
                             onDelete={(jobId) => run(() => deletePlanningItemAction(jobId))}
                           />
@@ -393,12 +418,14 @@ function MonthGrid({
   today,
   jobs,
   assignments,
+  manual,
   onDelete,
 }: {
   anchor: string;
   today: string;
   jobs: PlanningJobView[];
   assignments: PlanningBoardView["assignments"];
+  manual: ManualEdit;
   onDelete: (jobId: string) => void;
 }) {
   const days = monthGridDays(anchor);
@@ -426,6 +453,7 @@ function MonthGrid({
             outside={day.slice(0, 7) !== month}
             jobs={jobs.filter((job) => job.days.includes(day))}
             assignments={assignments}
+            manual={manual}
             onDelete={onDelete}
           />
         ))}
@@ -444,6 +472,7 @@ function MonthCell({
   outside,
   jobs,
   assignments,
+  manual,
   onDelete,
 }: {
   day: string;
@@ -451,6 +480,7 @@ function MonthCell({
   outside: boolean;
   jobs: PlanningJobView[];
   assignments: PlanningBoardView["assignments"];
+  manual: ManualEdit;
   onDelete: (jobId: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `day:${day}`, data: { type: "day", day } });
@@ -484,6 +514,7 @@ function MonthCell({
             job={job}
             day={day}
             assignments={assignments.filter((item) => item.jobId === job.id && item.day === day)}
+            manual={manual}
             onDelete={onDelete}
           />
         ))}
@@ -496,11 +527,13 @@ function MonthChip({
   job,
   day,
   assignments,
+  manual,
   onDelete,
 }: {
   job: PlanningJobView;
   day: string;
   assignments: PlanningBoardView["assignments"];
+  manual: ManualEdit;
   onDelete: (jobId: string) => void;
 }) {
   const drag = useDraggable({
@@ -531,7 +564,8 @@ function MonthChip({
       data-kind={job.kind}
       data-color={job.color.id}
       className={cn(
-        "truncate rounded-[2px] border border-l-[3px] px-1 text-[13px] leading-5 md:text-[10px] md:leading-4",
+        job.kind === "manual" ? "whitespace-pre-wrap break-words" : "truncate",
+        "rounded-[2px] border border-l-[3px] px-1 text-[13px] leading-5 md:text-[10px] md:leading-4",
         drag.isDragging && "opacity-40",
         drop.isOver && "ring-2 ring-[#008080]",
       )}
@@ -551,6 +585,13 @@ function MonthChip({
         </Link>
       ) : (
         <span>{label}</span>
+      )}
+      {job.kind === "manual" && (
+        <ManualEditor
+          key={`${job.id}:${job.startMinutes ?? ""}:${job.endMinutes ?? ""}`}
+          job={job}
+          manual={manual}
+        />
       )}
       {job.kind === "manual" && (
         <button type="button" className="ml-1 underline" onPointerDown={holdClick} onClick={() => onDelete(job.id)}>
@@ -599,6 +640,7 @@ function DayColumn({
   hourPx,
   gridPx,
   assignments,
+  manual,
   onRemoveCrew,
   onDelete,
 }: {
@@ -609,6 +651,7 @@ function DayColumn({
   hourPx: number;
   gridPx: number;
   assignments: PlanningBoardView["assignments"];
+  manual: ManualEdit;
   onRemoveCrew: (id: string) => void;
   onDelete: (jobId: string) => void;
 }) {
@@ -657,7 +700,10 @@ function DayColumn({
           {allDay.map((job) => (
             <span
               key={job.id}
-              className="max-w-full truncate rounded-[2px] border px-1 text-[13px] leading-5"
+              className={cn(
+                "max-w-full rounded-[2px] border px-1 text-[13px] leading-5",
+                job.kind === "manual" ? "whitespace-pre-wrap break-words" : "truncate",
+              )}
               style={{ background: job.color.background, borderColor: job.color.border, color: job.color.color }}
             >
               {planningBlockTitle(job.kind, job.workDays, job.text)}
@@ -665,7 +711,7 @@ function DayColumn({
           ))}
         </div>
       </div>
-      <div className="relative shrink-0 overflow-hidden border-b border-[hsl(214_18%_84%)] dark:border-[hsl(210_8%_28%)]" style={{ height: gridPx }}>
+      <div className="relative shrink-0 overflow-visible border-b border-[hsl(214_18%_84%)] dark:border-[hsl(210_8%_28%)]" style={{ height: gridPx }}>
         <HourLines />
         {timed.map((job) => (
           <TimeBlock
@@ -674,6 +720,7 @@ function DayColumn({
             day={day}
             box={boxes.get(job.id) ?? { id: job.id, top: 0, height: hourPx, left: 0, width: 1 }}
             assignments={assignments.filter((item) => item.jobId === job.id && item.day === day)}
+            manual={manual}
             onRemoveCrew={onRemoveCrew}
             onDelete={onDelete}
           />
@@ -714,6 +761,7 @@ function TimeBlock({
   day,
   box,
   assignments,
+  manual,
   onRemoveCrew,
   onDelete,
 }: {
@@ -721,6 +769,7 @@ function TimeBlock({
   day: string;
   box: { top: number; height: number; left: number; width: number };
   assignments: PlanningBoardView["assignments"];
+  manual: ManualEdit;
   onRemoveCrew: (id: string) => void;
   onDelete: (jobId: string) => void;
 }) {
@@ -736,6 +785,7 @@ function TimeBlock({
   const caption = [job.projectNumber, job.customer, place, planningBlockTitle(job.kind, job.workDays, job.text)]
     .filter((line): line is string => Boolean(line))
     .join("\n");
+  const openText = job.kind === "manual";
   return (
     <article
       ref={(node) => {
@@ -750,13 +800,15 @@ function TimeBlock({
       data-kind={job.kind}
       data-color={job.color.id}
       className={cn(
-        "absolute z-10 flex cursor-grab flex-col overflow-hidden rounded-[2px] border border-l-[3px] px-1 py-0.5 text-[11px] leading-[13px]",
+        "absolute flex cursor-grab flex-col rounded-[2px] border border-l-[3px] px-1 py-0.5 text-[11px] leading-[13px]",
+        openText ? "z-20 overflow-visible" : "z-10 overflow-hidden",
         drag.isDragging && "opacity-40",
         drop.isOver && "ring-2 ring-[#008080]",
       )}
       style={{
         top: box.top,
-        height: box.height,
+        height: openText ? "auto" : box.height,
+        minHeight: openText ? box.height : undefined,
         left: `calc(${box.left * 100}% + 1px)`,
         width: `calc(${box.width * 100}% - 3px)`,
         background: job.color.background,
@@ -764,26 +816,116 @@ function TimeBlock({
         color: job.color.color,
       }}
     >
-      <BlockText job={job} onDelete={onDelete} />
+      <BlockText job={job} manual={manual} onDelete={onDelete} />
       <CrewInBlock assignments={assignments} onRemoveCrew={onRemoveCrew} />
     </article>
+  );
+}
+
+const clockField = "h-7 min-w-0 rounded border border-current/30 bg-white/80 px-1 text-[12px] text-inherit";
+
+function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdit }) {
+  const [start, setStart] = useState(formatPlanningClockInput(job.startMinutes ?? PLANNING_DAY_START));
+  const [end, setEnd] = useState(formatPlanningClockInput(job.endMinutes ?? PLANNING_DAY_END));
+  const [clockError, setClockError] = useState<string | null>(null);
+
+  function commit() {
+    const parsed = parsePlanningClock(start, end);
+    if (!parsed) {
+      setClockError("Het einde ligt na het begin.");
+      return;
+    }
+    setClockError(null);
+    const sameStored = job.startMinutes != null
+      && parsed.startMinutes === job.startMinutes
+      && parsed.endMinutes === job.endMinutes;
+    const stillDefault = job.startMinutes == null
+      && parsed.startMinutes === PLANNING_DAY_START
+      && parsed.endMinutes === PLANNING_DAY_END;
+    if (sameStored || stillDefault) return;
+    manual.onClock(job.id, formatPlanningClockInput(parsed.startMinutes), formatPlanningClockInput(parsed.endMinutes));
+  }
+
+  const kept = job.assigneeId && !manual.colleagues.some((person) => person.id === job.assigneeId) && job.assigneeName
+    ? [{ id: job.assigneeId, name: job.assigneeName }]
+    : [];
+  const chosen = manual.colleagues.find((person) => person.id === job.assigneeId);
+
+  return (
+    <div className="mt-1 space-y-1" onPointerDown={holdClick}>
+      <div className="flex flex-wrap items-center gap-1">
+        <label className="flex items-center gap-1">
+          <span>Begin</span>
+          <input
+            type="time"
+            aria-label="Begin"
+            value={start}
+            min="06:00"
+            max="18:59"
+            onChange={(event) => setStart(event.target.value)}
+            onBlur={commit}
+            className={clockField}
+          />
+        </label>
+        <label className="flex items-center gap-1">
+          <span>Einde</span>
+          <input
+            type="time"
+            aria-label="Einde"
+            value={end}
+            min="06:01"
+            max="19:00"
+            onChange={(event) => setEnd(event.target.value)}
+            onBlur={commit}
+            className={clockField}
+          />
+        </label>
+      </div>
+      {clockError && <p className="text-[11px]" role="alert">{clockError}</p>}
+      <label className="flex items-center gap-1">
+        <span
+          aria-hidden
+          className="inline-block size-2.5 shrink-0 rounded-full border border-current"
+          style={{ background: chosen?.color.background ?? (job.assigneeId ? job.color.background : "transparent") }}
+        />
+        <select
+          aria-label="Collega"
+          value={job.assigneeId ?? ""}
+          onChange={(event) => {
+            if (event.target.value) manual.onColleague(job.id, event.target.value);
+          }}
+          className={cn(clockField, "max-w-full flex-1")}
+        >
+          {!job.assigneeId && <option value="">Kies een collega</option>}
+          {kept.map((person) => (
+            <option key={person.id} value={person.id}>{person.name}</option>
+          ))}
+          {manual.colleagues.map((person) => (
+            <option key={person.id} value={person.id}>{person.name}</option>
+          ))}
+        </select>
+      </label>
+    </div>
   );
 }
 
 function BlockText({
   job,
   wrap = false,
+  manual,
   onDelete,
 }: {
   job: PlanningJobView;
   wrap?: boolean;
+  manual?: ManualEdit;
   onDelete?: (jobId: string) => void;
 }) {
   const place = planningPlace(job.place, job.address);
   const maps = googleMapsSearchUrl(job.address || place);
   const title = planningBlockTitle(job.kind, job.workDays, job.text);
   const suppressClick = useContext(SuppressClick);
-  const clip = wrap ? "whitespace-normal break-normal" : "truncate";
+  const full = job.kind === "manual";
+  const clip = full ? "whitespace-pre-wrap break-words" : (wrap ? "whitespace-normal break-normal" : "truncate");
   return (
     <div className="min-w-0 shrink-0">
       {job.projectId && job.projectNumber && (
@@ -807,7 +949,14 @@ function BlockText({
           Google Maps
         </MapsAnchor>
       )}
-      <div className={clip}>{title}</div>
+      <div className={clip} data-testid={full ? `planning-text-${job.id}` : undefined}>{title}</div>
+      {full && manual && (
+        <ManualEditor
+          key={`${job.id}:${job.startMinutes ?? ""}:${job.endMinutes ?? ""}`}
+          job={job}
+          manual={manual}
+        />
+      )}
       {job.kind === "manual" && onDelete && (
         <button
           type="button"
@@ -855,10 +1004,12 @@ function MapsAnchor({
 function UnscheduledList({
   board,
   jobs,
+  manual,
   onDelete,
 }: {
   board: PlanningBoardView["board"];
   jobs: PlanningJobView[];
+  manual: ManualEdit;
   onDelete: (jobId: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: "unscheduled", data: { type: "list" } });
@@ -872,18 +1023,18 @@ function UnscheduledList({
       data-testid="planning-unscheduled"
     >
       <h2 className="border-b border-[hsl(215_14%_84%)] px-3 py-2 text-[13px] font-semibold dark:border-[hsl(210_8%_26%)]">Nog te plannen</h2>
-      {board === "binnendienst" && <HandItemForm />}
+      {board === "binnendienst" && <HandItemForm colleagues={manual.colleagues} />}
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
         {jobs.length === 0 && <p className="px-1 py-2 text-[13px] text-muted-foreground">Niets te plannen.</p>}
         {jobs.map((job) => (
-          <ListJob key={job.id} job={job} onDelete={onDelete} />
+          <ListJob key={job.id} job={job} manual={manual} onDelete={onDelete} />
         ))}
       </div>
     </aside>
   );
 }
 
-function ListJob({ job, onDelete }: { job: PlanningJobView; onDelete: (jobId: string) => void }) {
+function ListJob({ job, manual, onDelete }: { job: PlanningJobView; manual: ManualEdit; onDelete: (jobId: string) => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `drag:${job.id}`,
     data: { type: "job", jobId: job.id },
@@ -900,7 +1051,7 @@ function ListJob({ job, onDelete }: { job: PlanningJobView; onDelete: (jobId: st
       className={cn("w-full cursor-grab rounded-[2px] border border-l-[3px] px-2 py-2 text-sm leading-snug md:py-1.5 md:text-[12px]", isDragging && "opacity-40")}
       style={{ background: job.color.background, borderColor: job.color.border, color: job.color.color }}
     >
-      <BlockText job={job} />
+      <BlockText job={job} manual={job.kind === "manual" ? manual : undefined} />
       {job.kind === "manual" && (
         <button type="button" className="mt-1 underline" onPointerDown={holdClick} onClick={() => onDelete(job.id)}>
           Verwijder
@@ -910,9 +1061,12 @@ function ListJob({ job, onDelete }: { job: PlanningJobView; onDelete: (jobId: st
   );
 }
 
-function HandItemForm() {
+function HandItemForm({ colleagues }: { colleagues: PlanningColleague[] }) {
   const router = useRouter();
   const [appointment, setAppointment] = useState("");
+  const [assigneeId, setAssigneeId] = useState("");
+  const [start, setStart] = useState(formatPlanningClockInput(PLANNING_DAY_START));
+  const [end, setEnd] = useState(formatPlanningClockInput(PLANNING_DAY_END));
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<PlanningLinkHit[]>([]);
@@ -946,12 +1100,23 @@ function HandItemForm() {
       setError("Vul de vrije tekst in.");
       return;
     }
+    if (!assigneeId) {
+      setError("Kies een collega.");
+      return;
+    }
+    if (!parsePlanningClock(start, end)) {
+      setError("Kies een begin en een einde. Het einde ligt na het begin.");
+      return;
+    }
     startTransition(async () => {
       const result = await createPlanningItemAction({
         appointment,
         text: appointment === PLANNING_FREE_TEXT_CHOICE ? text : "",
         projectId: picked?.kind === "project" ? picked.id : null,
         quoteId: picked?.kind === "quote" ? picked.id : null,
+        assigneeId,
+        start,
+        end,
       });
       if ("error" in result && result.error) {
         setError(result.error);
@@ -959,6 +1124,9 @@ function HandItemForm() {
       }
       setError(null);
       setAppointment("");
+      setAssigneeId("");
+      setStart(formatPlanningClockInput(PLANNING_DAY_START));
+      setEnd(formatPlanningClockInput(PLANNING_DAY_END));
       setText("");
       setPicked(null);
       setQuery("");
@@ -1038,15 +1206,63 @@ function HandItemForm() {
         <option value={PLANNING_FREE_TEXT_CHOICE}>{PLANNING_FREE_TEXT_CHOICE}</option>
       </select>
       {appointment === PLANNING_FREE_TEXT_CHOICE && (
-        <input
+        <textarea
           id="planning-hand-text"
           value={text}
+          rows={3}
           onChange={(event) => setText(event.target.value)}
           placeholder="Vrije tekst"
           aria-label="Vrije tekst"
-          className="h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 text-base outline-none focus:border-[#008080] md:h-8 md:text-[13px] dark:border-[hsl(210_8%_30%)]"
+          className="w-full resize-y rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 py-1 text-base outline-none focus:border-[#008080] md:text-[13px] dark:border-[hsl(210_8%_30%)]"
         />
       )}
+      <label className="block text-[11px] text-muted-foreground" htmlFor="planning-colleague">
+        Collega
+      </label>
+      <select
+        id="planning-colleague"
+        aria-label="Collega"
+        required
+        value={assigneeId}
+        onChange={(event) => setAssigneeId(event.target.value)}
+        className="h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 text-base outline-none focus:border-[#008080] md:h-8 md:text-[13px] dark:border-[hsl(210_8%_30%)]"
+      >
+        <option value="">Kies een collega</option>
+        {colleagues.map((person) => (
+          <option key={person.id} value={person.id}>{person.name}</option>
+        ))}
+      </select>
+      {colleagues.length === 0 && (
+        <p className="text-[11px] text-muted-foreground">Er zijn geen gebruikers om te kiezen.</p>
+      )}
+      <div className="flex gap-2">
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] text-muted-foreground">
+          Begin
+          <input
+            type="time"
+            aria-label="Begin"
+            required
+            value={start}
+            min="06:00"
+            max="18:59"
+            onChange={(event) => setStart(event.target.value)}
+            className="h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 text-base text-foreground outline-none focus:border-[#008080] md:h-8 md:text-[13px] dark:border-[hsl(210_8%_30%)]"
+          />
+        </label>
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] text-muted-foreground">
+          Einde
+          <input
+            type="time"
+            aria-label="Einde"
+            required
+            value={end}
+            min="06:01"
+            max="19:00"
+            onChange={(event) => setEnd(event.target.value)}
+            className="h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 text-base text-foreground outline-none focus:border-[#008080] md:h-8 md:text-[13px] dark:border-[hsl(210_8%_30%)]"
+          />
+        </label>
+      </div>
       {error && <p className="text-[12px] text-destructive" role="alert">{error}</p>}
       <button
         type="submit"
