@@ -21,7 +21,10 @@ import {
   parseJobId,
   PLANNING_CREW,
   planSpan,
+  planningColleagueName,
+  parsePlanningClock,
   resolvePlanningAppointment,
+  userPlanningColor,
   planningViewFromParam,
   positiveWorkDays,
   spanDays,
@@ -31,6 +34,7 @@ import {
   type PlanningAssignmentView,
   type PlanningBoardId,
   type PlanningBoardView,
+  type PlanningColleague,
   type PlanningJobDraft,
   type PlanningJobView,
   type PlanningKind,
@@ -105,7 +109,10 @@ async function canWriteProject(user: AuthzUser, projectId: string) {
 function paint(jobs: PlanningJobDraft[]): PlanningJobView[] {
   const colors = assignJobColors(jobs.map((job) => ({ id: job.id, days: job.days })));
   return jobs
-    .map((job) => ({ ...job, color: colors.get(job.id) ?? assignJobColors([job]).get(job.id)! }))
+    .map((job) => ({
+      ...job,
+      color: job.assigneeId ? userPlanningColor(job.assigneeId) : (colors.get(job.id) ?? assignJobColors([job]).get(job.id)!),
+    }))
     .sort((a, b) => (a.projectNumber ?? a.text ?? "").localeCompare(b.projectNumber ?? b.text ?? "", "nl") || a.kind.localeCompare(b.kind));
 }
 
@@ -208,7 +215,21 @@ export async function loadPlanningBoard(
       google = pulled.status;
     }
   }
-  return { board, view, weekStart, today, days, jobs: mergedJobs, assignments, google };
+  const colleagues = board === "binnendienst" ? await loadPlanningColleagues() : [];
+  return { board, view, weekStart, today, days, jobs: mergedJobs, assignments, colleagues, google };
+}
+
+async function loadPlanningColleagues(): Promise<PlanningColleague[]> {
+  const rows = await prismadb.users.findMany({
+    where: { banned: false },
+    select: { id: true, name: true, email: true, account_name: true },
+    orderBy: [{ name: "asc" }, { email: "asc" }],
+  });
+  return rows.flatMap((row) => {
+    const name = planningColleagueName({ name: row.name, accountName: row.account_name, email: row.email });
+    if (!name) return [];
+    return [{ id: row.id, name, color: userPlanningColor(row.id) }];
+  });
 }
 
 async function queuePlanningGooglePush(board: PlanningBoardId, jobKey: string) {
@@ -243,6 +264,9 @@ async function manualJobs(user: AuthzUser): Promise<PlanningJobDraft[]> {
       text: true,
       plan_start: true,
       plan_end: true,
+      start_minutes: true,
+      end_minutes: true,
+      assignee: { select: { id: true, name: true, email: true, account_name: true } },
       opportunity: { select: projectSelect },
       quote: {
         select: {
@@ -271,6 +295,16 @@ async function manualJobs(user: AuthzUser): Promise<PlanningJobDraft[]> {
       place: dossier?.project_city?.trim() || null,
       text: text || item.quote?.quote_number || projectNumber,
       workDays: 1,
+      startMinutes: item.start_minutes,
+      endMinutes: item.end_minutes,
+      assigneeId: item.assignee?.id ?? null,
+      assigneeName: item.assignee
+        ? planningColleagueName({
+          name: item.assignee.name,
+          accountName: item.assignee.account_name,
+          email: item.assignee.email,
+        })
+        : null,
       start: days[0] ?? null,
       end: days.at(-1) ?? null,
       days,
@@ -371,15 +405,37 @@ export async function searchPlanningLinks(user: AuthzUser, rawQuery: string): Pr
   return [...projectHits, ...quoteHits];
 }
 
+async function requireColleague(assigneeId: string) {
+  const id = assigneeId.trim();
+  if (!id) throw new SalesError("planningColleague");
+  const colleague = await prismadb.users.findFirst({
+    where: { id, banned: false },
+    select: { id: true },
+  });
+  if (!colleague) throw new SalesError("planningColleague");
+  return colleague.id;
+}
+
 export async function createManualPlanningItem(
   user: AuthzUser,
-  input: { appointment: string; text: string; projectId: string | null; quoteId: string | null },
+  input: {
+    appointment: string;
+    text: string;
+    projectId: string | null;
+    quoteId: string | null;
+    assigneeId: string;
+    start: string;
+    end: string;
+  },
 ) {
   denyPartner(user);
   const resolved = resolvePlanningAppointment(input.appointment, input.text);
   if (!resolved.ok) throw new SalesError(resolved.reason === "free" ? "planningFreeText" : "planningAppointment");
   const text = resolved.text;
   if (text.length > TEXT_MAX) throw new SalesError("planningText");
+  const clock = parsePlanningClock(input.start, input.end);
+  if (!clock) throw new SalesError("planningClock");
+  const assigneeId = await requireColleague(input.assigneeId);
   const projectId = input.projectId?.trim() || null;
   const quoteId = input.quoteId?.trim() || null;
   if (projectId && quoteId) throw new SalesError("planningOneLink");
@@ -405,10 +461,54 @@ export async function createManualPlanningItem(
       text,
       opportunity_id: projectId,
       quote_id: quoteId,
+      start_minutes: clock.startMinutes,
+      end_minutes: clock.endMinutes,
+      assignee_id: assigneeId,
       createdBy: user.id,
     },
   });
   await afterPlanningWrite("binnendienst", jobId("manual", id));
+}
+
+async function visibleManualItem(user: AuthzUser, rawJobId: string) {
+  const parsed = parseJobId(rawJobId);
+  if (!parsed || parsed.kind !== "manual") throw new SalesError("planningJob");
+  const item = await prismadb.crm_PlanningItems.findFirst({
+    where: { id: parsed.id, deletedAt: null, board: "BINNENDIENST" },
+    select: { id: true, opportunity_id: true },
+  });
+  if (!item) throw new SalesError("notFound");
+  if (item.opportunity_id) {
+    const visible = await prismadb.crm_Opportunities.findFirst({
+      where: { id: item.opportunity_id, ...visibleWhere(user) },
+      select: { id: true },
+    });
+    if (!visible) throw new SalesError("forbidden");
+  }
+  return item;
+}
+
+export async function setManualPlanningClock(user: AuthzUser, rawJobId: string, start: string, end: string) {
+  denyPartner(user);
+  const clock = parsePlanningClock(start, end);
+  if (!clock) throw new SalesError("planningClock");
+  const item = await visibleManualItem(user, rawJobId);
+  await prismadb.crm_PlanningItems.update({
+    where: { id: item.id },
+    data: { start_minutes: clock.startMinutes, end_minutes: clock.endMinutes, updatedAt: new Date() },
+  });
+  await afterPlanningWrite("binnendienst", rawJobId);
+}
+
+export async function setManualPlanningColleague(user: AuthzUser, rawJobId: string, assigneeId: string) {
+  denyPartner(user);
+  const colleagueId = await requireColleague(assigneeId);
+  const item = await visibleManualItem(user, rawJobId);
+  await prismadb.crm_PlanningItems.update({
+    where: { id: item.id },
+    data: { assignee_id: colleagueId, updatedAt: new Date() },
+  });
+  await afterPlanningWrite("binnendienst", rawJobId);
 }
 
 export async function deleteManualPlanningItem(user: AuthzUser, rawJobId: string) {

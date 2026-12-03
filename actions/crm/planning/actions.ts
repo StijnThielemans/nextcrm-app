@@ -8,6 +8,8 @@ import {
   assignPlanningCrew,
   createManualPlanningItem,
   deleteManualPlanningItem,
+  setManualPlanningClock,
+  setManualPlanningColleague,
   placePlanningJob,
   removePlanningCrew,
   searchPlanningLinks,
@@ -51,11 +53,38 @@ export async function createPlanningItemAction(input: {
   text: string;
   projectId: string | null;
   quoteId: string | null;
+  assigneeId: string;
+  start: string;
+  end: string;
 }) {
   const auth = await userOrError();
   if ("error" in auth) return { error: auth.error };
   try {
     await createManualPlanningItem(auth.user, input);
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function setPlanningItemClockAction(jobId: string, start: string, end: string) {
+  const auth = await userOrError();
+  if ("error" in auth) return { error: auth.error };
+  try {
+    await setManualPlanningClock(auth.user, jobId, start, end);
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function setPlanningItemColleagueAction(jobId: string, assigneeId: string) {
+  const auth = await userOrError();
+  if ("error" in auth) return { error: auth.error };
+  try {
+    await setManualPlanningColleague(auth.user, jobId, assigneeId);
     refresh();
     return { ok: true as const };
   } catch (error) {

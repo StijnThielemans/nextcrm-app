@@ -1310,6 +1310,7 @@ model Users {
   dossier_channel_events crm_DossierChannelEvents[] @relation("ChannelSeller")
   quote_sends_made       crm_QuoteSends[]           @relation("QuoteSender")
   recent_opens           crm_RecentOpens[]
+  assigned_planning_items crm_PlanningItems[]       @relation("PlanningAssignee")
 
   @@index([email])
   @@index([userStatus])
@@ -2740,6 +2741,10 @@ model crm_PlanningItems {
   quote_id       String?           @db.Uuid
   plan_start     DateTime?         @db.Date
   plan_end       DateTime?         @db.Date
+  /// Minutes from midnight. Null keeps the existing 08:00–16:00 display and does not rewrite the row.
+  start_minutes  Int?
+  end_minutes    Int?
+  assignee_id    String?           @db.Uuid
   createdAt      DateTime          @default(now())
   createdBy      String?           @db.Uuid
   updatedAt      DateTime?         @updatedAt
@@ -2747,11 +2752,13 @@ model crm_PlanningItems {
 
   opportunity crm_Opportunities?       @relation(fields: [opportunity_id], references: [id], onDelete: Restrict)
   quote       crm_ExternalQuotes?      @relation(fields: [quote_id], references: [id], onDelete: Restrict)
+  assignee    Users?                   @relation("PlanningAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
   assignments crm_PlanningAssignments[]
 
   @@index([board, deletedAt])
   @@index([opportunity_id])
   @@index([quote_id])
+  @@index([assignee_id])
 }
 
 /// Persoon of vrachtwagen op één job, op één dag.
