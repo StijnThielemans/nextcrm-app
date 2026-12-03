@@ -1,0 +1,212 @@
+const slots: unknown[] = [];
+let slot = 0;
+function resetHooks() {
+  slot = 0;
+  slots.length = 0;
+}
+jest.mock("react", () => {
+  const actual = jest.requireActual("react");
+  return {
+    ...actual,
+    useState: (init: unknown) => {
+      const i = slot++;
+      if (!(i in slots)) slots[i] = typeof init === "function" ? (init as () => unknown)() : init;
+      return [slots[i], (next: unknown) => {
+        slots[i] = typeof next === "function" ? (next as (value: unknown) => unknown)(slots[i]) : next;
+      }];
+    },
+    useRef: (init: unknown) => {
+      const i = slot++;
+      if (!(i in slots)) slots[i] = { current: init };
+      return slots[i];
+    },
+  };
+});
+
+function translator(key: string) {
+  const labels: Record<string, string> = {
+    "tabs.algemeen": "Algemeen",
+    groupPlacement: "Plaatsing",
+    "tabs.planning": "Planning",
+  };
+  return labels[key] ?? key;
+}
+translator.has = () => false;
+
+jest.mock("next-intl", () => ({ useTranslations: () => translator }));
+jest.mock("next-intl/server", () => ({ getTranslations: async () => translator }));
+jest.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ refresh: jest.fn() }),
+  Link: ({ children }: { children?: unknown }) => children ?? null,
+}));
+jest.mock("@/actions/crm/sales/actions", () => ({
+  setInstallationCrewAction: jest.fn(),
+  setProjectOverviewAction: jest.fn(),
+  setPlanningWorkDaysAction: jest.fn(),
+}));
+
+import React, { type ReactElement } from "react";
+import type { ProjectScreenData } from "@/lib/sales/projects";
+import { ProjectScreen } from "../ProjectScreen";
+
+(global as unknown as { React: typeof React }).React = React;
+
+type El = ReactElement<Record<string, unknown>> & { type: unknown };
+
+function expand(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(expand);
+  if (!node || typeof node !== "object" || !("type" in node) || !("props" in node)) return node;
+  const el = node as El;
+  if (typeof el.type === "function") {
+    const name = (el.type as { name?: string }).name;
+    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block") {
+      if (name === "ProjectDossierFields") resetHooks();
+      return expand((el.type as (props: unknown) => unknown)(el.props));
+    }
+  }
+  if (el.type === React.Fragment) return expand(el.props.children);
+  return { type: el.type, props: { ...el.props, children: expand(el.props.children) } };
+}
+
+function walk(node: unknown, visit: (el: El) => void) {
+  if (Array.isArray(node)) {
+    node.forEach((child) => walk(child, visit));
+    return;
+  }
+  if (!node || typeof node !== "object" || !("props" in node)) return;
+  const el = node as El;
+  visit(el);
+  walk(el.props.children, visit);
+}
+
+function find(node: unknown, match: (props: Record<string, unknown>) => boolean): El | undefined {
+  let found: El | undefined;
+  walk(node, (el) => {
+    if (!found && match(el.props)) found = el;
+  });
+  return found;
+}
+
+function textOf(node: unknown): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (node && typeof node === "object" && "props" in node) return textOf((node as El).props.children);
+  return "";
+}
+
+const address = {
+  name: null,
+  street: null,
+  postalCode: null,
+  city: null,
+  country: null,
+  phone: null,
+  mobile: null,
+  email: null,
+  vat: null,
+  vatChoice: null,
+  role: null,
+};
+
+function project(): ProjectScreenData {
+  return {
+    id: "p1",
+    projectNumber: "1000000126",
+    dossierNumber: "OFF-2026-0001",
+    name: "Ramen",
+    status: "GEWONNEN",
+    seller: null,
+    projectLeader: null,
+    series: [],
+    glassType: null,
+    glassNote: null,
+    glassDelivery: null,
+    measurementDate: null,
+    checkIn: null,
+    contactName: null,
+    installationCrew: [],
+    truck: null,
+    parkingBan: null,
+    aerialPlatform: null,
+    spider: null,
+    movingLift: null,
+    finishes: [],
+    trafficSigns: false,
+    hasScreens: false,
+    hasShutters: false,
+    frameColor: null,
+    screenFabric: null,
+    screenMotor: null,
+    screenBrand: null,
+    shutterSlat: null,
+    shutterMotor: null,
+    shutterBrand: null,
+    handle: null,
+    handleNote: null,
+    pull: null,
+    pullNote: null,
+    cylinder: null,
+    cylinderKeyedAlike: false,
+    slidingHandle: null,
+    slidingHandleButton: false,
+    techEpb: null,
+    techAcoustics: null,
+    techSpec: null,
+    chassisWorkDays: null,
+    glassWorkDays: null,
+    chassisPlanStart: null,
+    chassisPlanEnd: null,
+    glassPlanStart: null,
+    glassPlanEnd: null,
+    projectGroup: null,
+    priceRequestDate: null,
+    customerId: null,
+    customerName: null,
+    architectName: null,
+    architectExternalId: null,
+    customerAddress: address,
+    siteStreet: null,
+    sitePostalCode: null,
+    siteCity: null,
+    siteCountry: null,
+    billingAddress: address,
+    projectNotes: null,
+    nextStep: null,
+    quotes: [],
+    documents: [],
+    followUps: [],
+  };
+}
+
+describe("project dossier blocks", () => {
+  it("puts Plaatsing and Planning under Algemeen as their own blocks", async () => {
+    const tree = expand(await ProjectScreen({
+      project: project(),
+      tasks: [],
+      assignees: [],
+      currentUserId: "user-1",
+    }));
+
+    const sectionIds: string[] = [];
+    walk(tree, (el) => {
+      const id = el.props["data-testid"];
+      if (typeof id === "string" && id.startsWith("project-section-")) sectionIds.push(id);
+    });
+
+    expect(sectionIds.slice(0, 3)).toEqual([
+      "project-section-algemeen",
+      "project-section-plaatsing",
+      "project-section-planning",
+    ]);
+    expect(textOf(find(tree, (props) => props.id === "project-heading-algemeen"))).toBe("Algemeen");
+    expect(textOf(find(tree, (props) => props.id === "project-heading-plaatsing"))).toBe("Plaatsing");
+    expect(textOf(find(tree, (props) => props.id === "project-heading-planning"))).toBe("Planning");
+
+    const algemeen = find(tree, (props) => props["data-testid"] === "project-panel-algemeen");
+    expect(find(algemeen, (props) => props["data-testid"] === "project-dossier-fields")).toBeDefined();
+    expect(find(algemeen, (props) => props["data-testid"] === "project-placement")).toBeUndefined();
+    expect(find(algemeen, (props) => props["data-testid"] === "project-planning")).toBeUndefined();
+    expect(find(find(tree, (props) => props["data-testid"] === "project-panel-plaatsing"), (props) => props["data-testid"] === "project-placement")).toBeDefined();
+    expect(find(find(tree, (props) => props["data-testid"] === "project-panel-planning"), (props) => props["data-testid"] === "project-planning")).toBeDefined();
+  });
+});

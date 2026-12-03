@@ -155,12 +155,15 @@ function ProjectIdentity({ project, group, customerName, t, p }: { project: Proj
 }
 
 function ProjectSections({
+  before,
   sections,
 }: {
+  before?: ReactNode;
   sections: { id: string; label: string; content: ReactNode }[];
 }) {
   return (
     <div className="space-y-3" data-testid="project-sections">
+      {before}
       {sections.map((section) => (
         <section
           key={section.id}
@@ -303,41 +306,41 @@ export async function ProjectScreen({
       </section>
 
       <ProjectSections
+        before={(
+          <ProjectDossierFields
+            project={project}
+            extra={<ProjectNotesField projectId={project.id} value={project.projectNotes} />}
+            product={(
+              <ProjectSpecFields
+                projectId={project.id}
+                series={project.series}
+                glass={project.glassType}
+                glassNote={project.glassNote}
+                glassDelivery={project.glassDelivery}
+                measurementDate={project.measurementDate}
+                frameColor={project.frameColor}
+              />
+            )}
+          />
+        )}
         sections={[
           {
-            id: "algemeen",
-            label: p("tabs.algemeen"),
+            id: "planning",
+            label: p("tabs.planning"),
             content: (
-              <ProjectDossierFields
-                project={project}
-                extra={<ProjectNotesField projectId={project.id} value={project.projectNotes} />}
-                product={(
-                  <ProjectSpecFields
-                    projectId={project.id}
-                    series={project.series}
-                    glass={project.glassType}
-                    glassNote={project.glassNote}
-                    glassDelivery={project.glassDelivery}
-                    measurementDate={project.measurementDate}
-                    frameColor={project.frameColor}
-                  />
-                )}
-                planning={(
-                  <>
-                    <PlanningWorkDays
-                      projectId={project.id}
-                      chassis={project.chassisWorkDays}
-                      glass={project.glassWorkDays}
-                    />
-                    <div data-testid="planning-dates" className="contents">
-                      <GridValue label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
-                      <GridValue label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
-                      <GridValue label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
-                      <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
-                    </div>
-                  </>
-                )}
-              />
+              <section className="tilo-frame space-y-1 p-3" data-testid="project-planning">
+                <PlanningWorkDays
+                  projectId={project.id}
+                  chassis={project.chassisWorkDays}
+                  glass={project.glassWorkDays}
+                />
+                <div data-testid="planning-dates" className="contents">
+                  <GridValue label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
+                  <GridValue label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
+                  <GridValue label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
+                  <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
+                </div>
+              </section>
             ),
           },
           {
