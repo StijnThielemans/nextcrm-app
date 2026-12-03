@@ -111,6 +111,19 @@ export function spanDays(start: string, end: string): string[] {
   return days;
 }
 
+/** A person dropped on one day fills every scheduled day of that job. A truck stays on the dropped day. Days already taken are skipped. */
+export function crewDropDays(input: {
+  span: readonly string[];
+  day: string;
+  kind: "person" | "truck";
+  taken: readonly string[];
+}): string[] {
+  if (!input.span.includes(input.day)) return [];
+  const targets = input.kind === "person" ? input.span : [input.day];
+  const taken = new Set(input.taken);
+  return targets.filter((day) => !taken.has(day));
+}
+
 export function mondayOf(iso: string): string {
   const day = weekdayIndex(iso);
   const delta = day === 0 ? -6 : 1 - day;

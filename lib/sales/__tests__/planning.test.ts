@@ -14,6 +14,7 @@ import {
   workWeekDays,
   jobsFromProject,
   layoutOverlapLanes,
+  crewDropDays,
   planSpan,
   planningBlockTitle,
   planningDisplaySpan,
@@ -228,5 +229,16 @@ describe("planning views", () => {
     expect(addMonths("2026-11-01", 1)).toBe("2026-12-01");
     expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
     expect(addMonths("2026-03-31", -1)).toBe("2026-02-28");
+  });
+
+  it("puts a dropped person on every scheduled day and leaves a truck on the dropped day", () => {
+    const span = ["2026-12-01", "2026-12-02", "2026-12-03"];
+    expect(crewDropDays({ span, day: "2026-12-02", kind: "person", taken: [] })).toEqual(span);
+    expect(crewDropDays({ span, day: "2026-12-02", kind: "person", taken: ["2026-12-01"] })).toEqual([
+      "2026-12-02",
+      "2026-12-03",
+    ]);
+    expect(crewDropDays({ span, day: "2026-12-02", kind: "truck", taken: [] })).toEqual(["2026-12-02"]);
+    expect(crewDropDays({ span, day: "2026-12-09", kind: "person", taken: [] })).toEqual([]);
   });
 });

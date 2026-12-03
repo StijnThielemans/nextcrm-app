@@ -1012,7 +1012,7 @@ function CrewInBlock({
   });
   if (people.length === 0) return null;
   return (
-    <div className="mt-0.5 flex shrink-0 flex-wrap gap-1" data-testid="planning-heads">
+    <div className="mt-0.5 flex shrink-0 flex-wrap gap-x-1 gap-y-0.5" data-testid="planning-heads">
       {people.map(({ item, person }) => (
         <button
           key={item.id}
@@ -1020,12 +1020,12 @@ function CrewInBlock({
           data-testid={`planning-assignment-${item.id}`}
           title={person.name}
           aria-label={`Haal ${person.name} van deze dag`}
-          className="flex w-full items-center gap-1 text-left"
+          className="flex w-9 flex-col items-center text-center"
           onPointerDown={holdClick}
           onClick={() => onRemoveCrew(item.id)}
         >
-          <CrewPortrait person={person} size={40} />
-          <span className="min-w-0 flex-1 text-[13px] font-semibold leading-tight">{person.name}</span>
+          <CrewPortrait person={person} size={20} />
+          <span className="line-clamp-2 w-full text-[9px] font-semibold leading-none">{person.name}</span>
         </button>
       ))}
     </div>
@@ -1034,11 +1034,11 @@ function CrewInBlock({
 
 function CrewStrip() {
   return (
-    <section className="tilo-frame flex min-h-[7.75rem] shrink-0 flex-col gap-1.5 overflow-hidden px-2 py-2 md:min-h-0 md:flex-1 md:basis-0" data-testid="planning-crew">
-      <p className="shrink-0 text-sm leading-snug text-muted-foreground md:text-[11px]">
-        Ploeg. Sleep iemand of een vrachtwagen op een job voor die dag.
+    <section className="tilo-frame flex min-h-[4.75rem] shrink-0 flex-col gap-1 overflow-hidden px-1.5 py-1.5 md:min-h-0 md:flex-1 md:basis-0" data-testid="planning-crew">
+      <p className="shrink-0 text-[11px] leading-snug text-muted-foreground md:text-[10px]">
+        Ploeg. Iemand op één dag zetten, zet hem op alle dagen van die werf. Weghalen kan per dag.
       </p>
-      <div className="flex min-h-0 flex-1 gap-2 overflow-x-auto md:grid md:grid-cols-3 md:content-start md:gap-1 md:overflow-y-auto">
+      <div className="flex min-h-0 flex-1 gap-1 overflow-x-auto md:grid md:grid-cols-4 md:content-start md:gap-x-0.5 md:gap-y-1 md:overflow-y-auto">
         {PLANNING_CREW.map((person) => (
           <CrewToken key={person.id} person={person} />
         ))}
@@ -1059,19 +1059,19 @@ function CrewToken({ person }: { person: (typeof PLANNING_CREW)[number] }) {
       {...attributes}
       role="group"
       data-testid={`planning-crew-${person.id}`}
-      className={cn("flex w-16 shrink-0 cursor-grab flex-col items-center gap-1 text-center md:w-auto md:min-w-0", isDragging && "opacity-40")}
+      className={cn("flex w-11 shrink-0 cursor-grab flex-col items-center text-center md:w-auto md:min-w-0", isDragging && "opacity-40")}
     >
-      <CrewPortrait person={person} size={40} />
-      <div className="line-clamp-2 w-full text-[13px] leading-tight md:text-[12px]">{person.name}</div>
+      <CrewPortrait person={person} size={26} />
+      <div className="line-clamp-2 w-full text-[10px] leading-tight">{person.name}</div>
     </div>
   );
 }
 
 function CrewDragPreview({ person }: { person: NonNullable<ReturnType<typeof planningCrewById>> }) {
   return (
-    <div className="flex w-[4.5rem] cursor-grabbing flex-col items-center gap-1 text-center">
-      <CrewPortrait person={person} size={72} />
-      <div className="line-clamp-2 w-full rounded bg-white/95 px-0.5 text-[10px] leading-tight text-foreground">{person.name}</div>
+    <div className="flex w-12 cursor-grabbing flex-col items-center text-center">
+      <CrewPortrait person={person} size={36} />
+      <div className="line-clamp-2 w-full rounded bg-white/95 px-0.5 text-[9px] leading-tight text-foreground">{person.name}</div>
     </div>
   );
 }

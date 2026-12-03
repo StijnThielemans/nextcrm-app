@@ -11,6 +11,7 @@ import {
   assignJobColors,
   boardForChassis,
   boardForGlass,
+  crewDropDays,
   dateKey,
   jobId,
   jobsFromProject,
@@ -643,26 +644,36 @@ export async function assignPlanningCrew(
   const kind = KIND_TO_ENUM[parsed.kind];
   const board = parsed.kind === "chassis" ? boardForChassis() : boardForGlass();
   if (board !== "buitendienst") throw new SalesError("planningCrew");
-  const existing = await prismadb.crm_PlanningAssignments.findFirst({
+  const span = spanDays(start, end);
+  const existing = await prismadb.crm_PlanningAssignments.findMany({
     where: {
       resource: person.id,
-      day: asDate(input.day),
       kind,
       opportunity_id: row.id,
       item_id: null,
+      day: { in: span.map(asDate) },
     },
-    select: { id: true },
+    select: { day: true },
   });
-  if (existing) return;
-  await prismadb.crm_PlanningAssignments.create({
-    data: {
+  const missing = crewDropDays({
+    span,
+    day: input.day,
+    kind: person.kind,
+    taken: existing.flatMap((item) => {
+      const day = dateKey(item.day);
+      return day ? [day] : [];
+    }),
+  });
+  if (missing.length === 0) return;
+  await prismadb.crm_PlanningAssignments.createMany({
+    data: missing.map((day) => ({
       id: randomUUID(),
       resource: person.id,
-      day: asDate(input.day),
+      day: asDate(day),
       kind,
       opportunity_id: row.id,
       createdBy: user.id,
-    },
+    })),
   });
   await afterPlanningWrite("buitendienst", input.jobId);
 }
