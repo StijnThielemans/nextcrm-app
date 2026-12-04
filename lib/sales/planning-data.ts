@@ -51,6 +51,7 @@ import {
   resolvePlanningGoogleConnection,
 } from "./planning-google";
 import { inngest } from "@/inngest/client";
+import { listServiceQueue, loadServicePlanningJobs, moveServiceVisit } from "@/lib/service/data";
 
 const KIND_TO_ENUM = {
   chassis: "CHASSIS",
@@ -59,7 +60,7 @@ const KIND_TO_ENUM = {
   manual: "MANUAL",
 } as const;
 
-const ENUM_TO_KIND: Record<(typeof KIND_TO_ENUM)[PlanningKind], PlanningKind> = {
+const ENUM_TO_KIND: Record<(typeof KIND_TO_ENUM)[keyof typeof KIND_TO_ENUM], Exclude<PlanningKind, "service">> = {
   CHASSIS: "chassis",
   GLASS: "glass",
   OFFICE: "office",
@@ -164,6 +165,7 @@ export async function loadPlanningBoard(
   weekParam: string | undefined,
   now = new Date(),
   viewParam?: string,
+  options?: { queue?: boolean },
 ): Promise<PlanningBoardView> {
   denyPartner(user);
   if (!(PLANNING_BOARDS as readonly string[]).includes(board)) throw new SalesError("planningJob");
@@ -215,8 +217,17 @@ export async function loadPlanningBoard(
       google = pulled.status;
     }
   }
-  const colleagues = board === "binnendienst" ? await loadPlanningColleagues() : [];
-  return { board, view, weekStart, today, days, jobs: mergedJobs, assignments, colleagues, google };
+  if (board === "dienst-na-verkoop") {
+    mergedJobs = paint([...mergedJobs, ...(await loadServicePlanningJobs(user))]);
+  }
+  const colleagues = board === "binnendienst" || (board === "dienst-na-verkoop" && options?.queue)
+    ? await loadPlanningColleagues()
+    : [];
+  const serviceQueue = board === "dienst-na-verkoop" && options?.queue ? await listServiceQueue(user) : null;
+  const basePath = options?.queue && board === "dienst-na-verkoop"
+    ? "/dienst-na-verkoop/wachtlijst"
+    : `/planning/${board}`;
+  return { board, view, weekStart, today, days, jobs: mergedJobs, assignments, colleagues, google, serviceQueue, basePath };
 }
 
 async function loadPlanningColleagues(): Promise<PlanningColleague[]> {
@@ -553,6 +564,7 @@ export async function placePlanningJob(
   const parsed = parseJobId(rawJobId);
   if (!parsed) throw new SalesError("planningJob");
   if (day != null && !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new SalesError("planningDay");
+  if (parsed.kind === "service") return moveServiceVisit(user, parsed.id, day);
   if (parsed.kind === "manual") return placeManual(user, parsed.id, day);
   const row = await loadVisibleProject(user, parsed.id);
   await canWriteProject(user, row.id);

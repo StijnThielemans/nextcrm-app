@@ -13,6 +13,8 @@ import { crm_Accounts } from "@prisma/client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listDossiersForAccount } from "@/lib/sales/service";
+import { serviceBlockForAccount } from "@/lib/service/data";
+import { ServiceDossierBlock } from "@/components/service/ServiceDossierBlock";
 import { stepMessageKey } from "@/lib/sales/step-text";
 import { recordRecentOpen } from "@/lib/sales/recent-opens";
 import { serializeDecimals } from "@/lib/serialize-decimals";
@@ -33,6 +35,7 @@ const AccountDetailPage = async (props: AccountDetailPageProps) => {
   // snapshot_rate are Prisma Decimals. Client views cannot receive those.
   const account: crm_Accounts | null = serializeDecimals(await getAccount(accountId));
   const dossiers = actorUser.role === "partner" ? [] : await listDossiersForAccount(actorUser, accountId);
+  const service = actorUser.role === "partner" ? null : await serviceBlockForAccount(actorUser, accountId);
 
   const sales = await getTranslations("Sales");
   if (!account) return <div>{sales("customerNotFound")}</div>;
@@ -82,6 +85,13 @@ const AccountDetailPage = async (props: AccountDetailPageProps) => {
             </tbody>
           </table>
         </section>
+        {service && (
+          <ServiceDossierBlock
+            rows={service.rows}
+            openCount={service.openCount}
+            newHref={`/dienst-na-verkoop/dossiers/nieuw?account=${account.id}`}
+          />
+        )}
         {pluginTabs.length > 0 && (
           <Tabs defaultValue={`plugin-${pluginTabs[0].plugin.definition.id}-${pluginTabs[0].tab.id}`}>
             <TabsList>

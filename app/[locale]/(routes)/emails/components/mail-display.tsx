@@ -44,6 +44,7 @@ import {
 import type { Mail } from "@/app/[locale]/(routes)/emails/data";
 import { getEmail, deleteEmail } from "@/actions/emails/messages";
 import { ComposeModal } from "@/app/[locale]/(routes)/emails/components/ComposeModal";
+import { ServiceEmailActions } from "@/app/[locale]/(routes)/emails/components/ServiceEmailActions";
 
 interface MailDisplayProps {
   mail: Mail | null;
@@ -281,6 +282,7 @@ export function MailDisplay({ mail, activeAccountId }: MailDisplayProps) {
               </div>
             )}
           </div>
+          {mail?.id ? <ServiceEmailActions emailId={mail.id} /> : null}
           <Separator />
           <div className="flex-1 overflow-auto">
             {fullEmail?.bodyHtml ? (

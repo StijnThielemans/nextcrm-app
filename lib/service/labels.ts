@@ -1,0 +1,124 @@
+export const SERVICE_ORIGINS = ["EMAIL", "PHONE", "SITE"] as const;
+export type ServiceOrigin = (typeof SERVICE_ORIGINS)[number];
+
+export const SERVICE_STATUSES = [
+  "TE_BEOORDELEN",
+  "IN_BEHANDELING",
+  "WACHT_OP_PLANNING",
+  "GEPLAND",
+  "IN_UITVOERING",
+  "AFGEROND",
+  "GESLOTEN",
+] as const;
+export type ServiceStatus = (typeof SERVICE_STATUSES)[number];
+
+export const SERVICE_PRIORITIES = ["LAAG", "NORMAAL", "HOOG", "DRINGEND"] as const;
+export type ServicePriority = (typeof SERVICE_PRIORITIES)[number];
+
+export const SERVICE_WARRANTIES = ["TE_BEOORDELEN", "ONDER_GARANTIE", "BETALEND"] as const;
+export type ServiceWarranty = (typeof SERVICE_WARRANTIES)[number];
+
+export const SERVICE_COMPONENTS = ["GLAS", "BESLAG", "SLOT", "PROFIEL"] as const;
+export type ServiceComponent = (typeof SERVICE_COMPONENTS)[number];
+
+export const SERVICE_PLAN_STATUSES = ["WACHTLIJST", "GEPLAND", "IN_UITVOERING", "AFGEROND"] as const;
+export type ServicePlanStatus = (typeof SERVICE_PLAN_STATUSES)[number];
+
+export const SERVICE_MAILBOX = "dienstnaverkoop@thielemans.be";
+
+export const ORIGIN_LABEL: Record<ServiceOrigin, string> = {
+  EMAIL: `E-mail via ${SERVICE_MAILBOX}`,
+  PHONE: "Telefoon",
+  SITE: "Lopende werf",
+};
+
+export const STATUS_LABEL: Record<ServiceStatus, string> = {
+  TE_BEOORDELEN: "Te beoordelen",
+  IN_BEHANDELING: "In behandeling",
+  WACHT_OP_PLANNING: "Wacht op planning",
+  GEPLAND: "Gepland",
+  IN_UITVOERING: "In uitvoering",
+  AFGEROND: "Afgerond",
+  GESLOTEN: "Gesloten",
+};
+
+export const PRIORITY_LABEL: Record<ServicePriority, string> = {
+  LAAG: "Laag",
+  NORMAAL: "Normaal",
+  HOOG: "Hoog",
+  DRINGEND: "Dringend",
+};
+
+export const WARRANTY_LABEL: Record<ServiceWarranty, string> = {
+  TE_BEOORDELEN: "Te beoordelen",
+  ONDER_GARANTIE: "Onder garantie",
+  BETALEND: "Betalend",
+};
+
+export const COMPONENT_LABEL: Record<ServiceComponent, string> = {
+  GLAS: "Glas",
+  BESLAG: "Beslag",
+  SLOT: "Slot",
+  PROFIEL: "Profiel",
+};
+
+export const PLAN_LABEL: Record<ServicePlanStatus, string> = {
+  WACHTLIJST: "Wachtlijst",
+  GEPLAND: "Gepland",
+  IN_UITVOERING: "In uitvoering",
+  AFGEROND: "Afgerond",
+};
+
+export const SERVICE_ERROR_TEXT: Record<string, string> = {
+  forbidden: "Je hebt geen toegang tot dit dossier.",
+  notFound: "Dit dossier of project is niet gevonden.",
+  titleRequired: "Vul een titel in.",
+  customerRequired: "Kies een klant of maak een nieuwe klant.",
+  projectMismatch: "Dit project hoort niet bij de gekozen klant.",
+  invalidDate: "De datum klopt niet.",
+  invalidOrigin: "Kies een herkomst.",
+  invalidStatus: "Kies een status.",
+  invalidPriority: "Kies een prioriteit.",
+  invalidWarranty: "Kies een garantiebeoordeling.",
+  invalidComponent: "Kies een onderdeel.",
+  addressRequired: "Vul straat en gemeente van het interventieadres in.",
+  assignmentRequired: "Vul de opdracht in.",
+  durationInvalid: "De geschatte duur moet tussen 15 minuten en 12 uur liggen, en binnen de dag passen.",
+  technicianRequired: "Kies een technieker.",
+  clockInvalid: "Het tijdslot valt buiten de planningdag.",
+  subjectRequired: "Vul het onderwerp van de mail in.",
+  senderRequired: "Vul de afzender in.",
+  emailRequired: "Een e-mailadres is verplicht.",
+  nameRequired: "Vul de naam van de klant in.",
+  phoneOrMobileRequired: "Vul een telefoon of gsm in.",
+  vatChoiceRequired: "Kies een btw-regime.",
+  roleRequired: "Kies of dit een klant of leverancier is.",
+  fileInvalid: "Dit bestand kan niet bewaard worden.",
+  positionRequired: "Vul een positienummer of een locatie in.",
+  partRequired: "Vul het onderdeel in.",
+  noSeries: "De nummerreeks voor dienst na verkoop ontbreekt.",
+};
+
+export function isServiceOrigin(value: string): value is ServiceOrigin {
+  return (SERVICE_ORIGINS as readonly string[]).includes(value);
+}
+
+export function isServiceStatus(value: string): value is ServiceStatus {
+  return (SERVICE_STATUSES as readonly string[]).includes(value);
+}
+
+export function isServicePriority(value: string): value is ServicePriority {
+  return (SERVICE_PRIORITIES as readonly string[]).includes(value);
+}
+
+export function isServiceWarranty(value: string): value is ServiceWarranty {
+  return (SERVICE_WARRANTIES as readonly string[]).includes(value);
+}
+
+export function isServiceComponent(value: string): value is ServiceComponent {
+  return (SERVICE_COMPONENTS as readonly string[]).includes(value);
+}
+
+export function isServicePlanStatus(value: string): value is ServicePlanStatus {
+  return (SERVICE_PLAN_STATUSES as readonly string[]).includes(value);
+}
