@@ -10,7 +10,7 @@ import { newDocumentFile } from "@/lib/documents/new-document-file";
 import { inngest } from "@/inngest/client";
 import { MINIO_BUCKET, minioClient } from "@/lib/minio";
 import { prismadb } from "@/lib/prisma";
-import { readDocumentBytesById } from "@/lib/raamstudio2/store";
+import { readDocumentBytesById } from "@/lib/documents/read-bytes";
 import { SalesError } from "@/lib/sales/errors";
 import { systemTypeForFiling } from "@/lib/sales/labels";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
