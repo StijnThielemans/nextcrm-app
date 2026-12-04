@@ -77,6 +77,9 @@ v8-compile-cache-*/
 #superpowers plugin
 .superpowers/
 
+__pycache__/
+*.pyc
+
 # Internal / client material (kept locally, not published)
 /public/tmp/
 /docs/internal/

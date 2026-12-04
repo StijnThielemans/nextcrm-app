@@ -35,6 +35,7 @@ const config = [
   {
     files: [
       "app/[[]locale]/(routes)/crm/dashboard/_components/CRMKanban.tsx",
+      "app/[[]locale]/(routes)/planning/ServiceQueuePanel.tsx",
       "app/[[]locale]/(routes)/projects/boards/[[]boardId]/components/Kanban.tsx",
       "components/ui/sidebar.tsx",
     ],

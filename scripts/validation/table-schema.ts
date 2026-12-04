@@ -250,7 +250,7 @@ export const TABLE_SCHEMAS: Record<string, TableSchema> = {
     ],
     fieldDefinitions: [
       { name: 'status', type: 'Enum', enumValues: ['ACTIVE', 'INACTIVE', 'PENDING'] },
-      { name: 'document_system_type', type: 'Enum', enumValues: ['INVOICE', 'RECEIPT', 'CONTRACT', 'OFFER', 'OTHER'] },
+      { name: 'document_system_type', type: 'Enum', enumValues: ['INVOICE', 'RECEIPT', 'CONTRACT', 'OFFER', 'OTHER', 'INTERNAL_SUPPLIER_QUOTE', 'CUSTOMER_QUOTE', 'PLAN', 'PHOTO'] },
       { name: 'favourite', type: 'Boolean' },
       { name: 'tags', type: 'JSONB' },
       { name: 'createdAt', type: 'DateTime' },

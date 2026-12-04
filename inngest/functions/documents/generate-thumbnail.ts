@@ -34,7 +34,12 @@ export const generateDocumentThumbnail = inngest.createFunction(
     });
     if (!document?.key) return { skipped: "no key" };
 
-    const isImage = document.document_file_mimeType.startsWith("image/");
+    const mime = document.document_file_mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (mime === "image/heic" || mime === "image/heif" || mime === "image/heic-sequence" || mime === "image/heif-sequence") {
+      // sharp in this environment cannot decode HEVC HEIC. The numbering page converts on display.
+      return { skipped: "heic" };
+    }
+    const isImage = mime.startsWith("image/");
     if (!isImage) {
       // For non-image files (PDF, DOCX), skip thumbnail for now.
       return { skipped: "non-image file" };

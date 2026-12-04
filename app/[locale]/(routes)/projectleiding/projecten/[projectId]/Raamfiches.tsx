@@ -1,0 +1,656 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { useRouter } from "@/i18n/navigation";
+import { savePostInstallChecklistAction, saveRaamficheNoteAction, saveRaamfichePdfAction } from "@/actions/crm/projectleiding/raamfiches";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { buildRaamfichePdf } from "@/lib/projectleiding/raamfiche-pdf";
+import { PhotoWithNumbers } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
+import type { PostInstallRow } from "@/lib/projectleiding/post-install-checklist";
+import type { FichePhoto, FichePicture, Raamfiche, RaamficheBoard } from "@/lib/projectleiding/raamfiches";
+
+const column = "flex min-w-0 flex-col gap-1";
+const heading = "text-[11px] font-medium text-muted-foreground";
+const emptyBox = "flex min-h-24 items-center justify-center rounded-md border border-dashed border-[hsl(215_16%_76%)] px-2 py-3 text-center text-[11px] text-muted-foreground";
+
+function planSrc(picture: FichePicture): string {
+  const params = new URLSearchParams({
+    documentId: picture.documentId,
+    page: String(picture.page),
+    px: "1536",
+    x: String(picture.clip.x),
+    y: String(picture.clip.y),
+    w: String(picture.clip.w),
+    h: String(picture.clip.h),
+  });
+  return `/api/crm/raamstudio/plan-page?${params}`;
+}
+
+type ImageBox = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  naturalWidth: number;
+  naturalHeight: number;
+};
+
+function useImageFrame(resetKey: string) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [box, setBox] = useState<ImageBox | null>(null);
+
+  function measure() {
+    const frame = frameRef.current;
+    const img = imgRef.current;
+    if (!frame || !img) return;
+    const outer = frame.getBoundingClientRect();
+    const inner = img.getBoundingClientRect();
+    if (inner.width < 1 || inner.height < 1 || img.naturalWidth < 1 || img.naturalHeight < 1) return;
+    setBox({
+      left: inner.left - outer.left,
+      top: inner.top - outer.top,
+      width: inner.width,
+      height: inner.height,
+      naturalWidth: img.naturalWidth,
+      naturalHeight: img.naturalHeight,
+    });
+  }
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(img);
+    return () => observer.disconnect();
+  }, [resetKey]);
+
+  return { frameRef, imgRef, box, measure };
+}
+
+function Marks({ picture }: { picture: FichePicture }) {
+  return (
+    <>
+      <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+        {picture.marks.map((mark) => mark.rect ? (
+          <rect
+            key={`${mark.number}-rect`}
+            x={mark.rect.x}
+            y={mark.rect.y}
+            width={mark.rect.w}
+            height={mark.rect.h}
+            fill="rgba(242,61,54,0.12)"
+            stroke="#f23d36"
+            strokeWidth={0.008}
+          />
+        ) : null)}
+      </svg>
+      {picture.marks.map((mark) => (
+        <span
+          key={`${mark.number}-${mark.x}-${mark.y}`}
+          className={`pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#f23d36] bg-white text-[10px] font-bold text-[#f23d36] ${mark.active ? "ring-2 ring-[#f23d36]/40" : ""}`}
+          style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%` }}
+        >
+          {mark.number}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function PlanColumn({
+  title,
+  testId,
+  picture,
+  empty,
+}: {
+  title: string;
+  testId: string;
+  picture: FichePicture | null;
+  empty: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const key = picture ? `${picture.documentId}:${picture.page}:${picture.clip.x}:${picture.clip.y}:${picture.clip.w}:${picture.clip.h}` : "";
+  const frame = useImageFrame(key);
+  useEffect(() => {
+    setFailed(false);
+  }, [key]);
+
+  return (
+    <div className={column} data-testid={testId} data-empty={picture && !failed ? "false" : "true"}>
+      <h3 className={heading}>{title}</h3>
+      {!picture || failed ? (
+        <p className={emptyBox}>{failed ? "De tekening kon niet worden getoond." : empty}</p>
+      ) : (
+        <div ref={frame.frameRef} className="relative max-w-full self-start">
+          {/* The crop is a slice of the plan stored on the dossier. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            ref={frame.imgRef}
+            src={planSrc(picture)}
+            alt={title}
+            className="block h-auto max-h-72 w-auto max-w-full rounded border bg-white"
+            onLoad={() => frame.measure()}
+            onError={() => setFailed(true)}
+          />
+          {frame.box && (
+            <div
+              className="pointer-events-none absolute"
+              style={{ left: frame.box.left, top: frame.box.top, width: frame.box.width, height: frame.box.height }}
+            >
+              <Marks picture={picture} />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PhotoColumn({
+  title,
+  testId,
+  photo,
+  empty,
+}: {
+  title: string;
+  testId: string;
+  photo: FichePhoto | null;
+  empty: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [photo?.url]);
+
+  return (
+    <div className={column} data-testid={testId} data-empty={photo && !failed ? "false" : "true"}>
+      <h3 className={heading}>{title}</h3>
+      {!photo || failed ? (
+        <p className={emptyBox}>{empty}</p>
+      ) : (
+        <PhotoWithNumbers
+          src={photo.url}
+          alt={photo.name}
+          maxHeightClass="max-h-72"
+          badgeTestId="raamfiche-photo-number"
+          onError={() => setFailed(true)}
+          marks={photo.marks.flatMap((mark) => {
+            const number = mark.number.trim();
+            if (!number) return [];
+            return [{
+              number,
+              x: mark.labelX,
+              y: mark.labelY,
+              active: mark.active,
+              points: mark.points,
+              rect: mark.rect,
+            }];
+          })}
+        />
+      )}
+    </div>
+  );
+}
+
+function NoteColumn({
+  fiche,
+  projectId,
+  locked,
+}: {
+  fiche: Raamfiche;
+  projectId: string;
+  locked: boolean;
+}) {
+  const router = useRouter();
+  const [draft, setDraft] = useState(fiche.note);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setDraft(fiche.note);
+    setError(null);
+  }, [fiche.id, fiche.note]);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    const result = await saveRaamficheNoteAction(projectId, { number: fiche.number, note: draft });
+    setBusy(false);
+    if ("error" in result && result.error) {
+      setError(result.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <div className={column} data-testid="raamfiche-note">
+      <h3 className={heading}>Opmerking</h3>
+      <textarea
+        value={draft}
+        maxLength={4000}
+        disabled={locked || busy}
+        data-testid="raamfiche-note-input"
+        className="min-h-28 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 py-1 text-[13px] outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60"
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      <button
+        type="button"
+        disabled={locked || busy || draft === fiche.note}
+        data-testid="raamfiche-save"
+        className="h-7 self-start rounded-md bg-[hsl(var(--tilo))] px-2 text-[12px] font-medium text-white disabled:opacity-50"
+        onClick={() => void save()}
+      >
+        Bewaren
+      </button>
+      {error && <p className="text-[12px] text-destructive" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+export function ChecklistNaPlaatsing({
+  projectId,
+  rows,
+  locked,
+  status,
+}: {
+  projectId: string;
+  rows: PostInstallRow[];
+  locked: boolean;
+  status: RaamficheBoard["status"];
+}) {
+  const router = useRouter();
+  const [draft, setDraft] = useState(rows);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const savedKey = rows.map((row) => `${row.number}\u0000${row.ok ? "1" : "0"}\u0000${row.notes}`).join("\n");
+  useEffect(() => {
+    setDraft(rows);
+    setError(null);
+    // savedKey is the checklist content. The rows array is rebuilt on each server render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    const result = await savePostInstallChecklistAction(projectId, draft);
+    setBusy(false);
+    if ("error" in result && result.error) {
+      setError(result.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  const dirty = draft.length !== rows.length || draft.some((row, index) => {
+    const saved = rows[index];
+    return !saved || saved.ok !== row.ok || saved.notes !== row.notes || saved.number !== row.number;
+  });
+
+  return (
+    <section className="tilo-frame p-3" data-testid="checklist-na-plaatsing">
+      <p className="text-[13px] text-muted-foreground">Vink per raam aan of het in orde is, en noteer een opmerking.</p>
+      {rows.length === 0 ? (
+        <p className="mt-2 text-[13px] text-muted-foreground">
+          {status === "missing-file"
+            ? "Geen .tc-raam op het offertedossier."
+            : status === "unreadable"
+              ? "Het .tc-raam-bestand kon niet worden gelezen."
+              : "Nog geen raamnummers op dit project."}
+        </p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {draft.map((row, index) => (
+            <li key={row.number} className="grid items-center gap-2 sm:grid-cols-[7rem_4.5rem_1fr]" data-testid="checklist-row" data-number={row.number}>
+              <span className="text-sm font-medium">{row.number}</span>
+              <label className="flex items-center gap-1.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={row.ok}
+                  disabled={locked || busy}
+                  data-testid="checklist-ok"
+                  onChange={(event) => {
+                    const ok = event.target.checked;
+                    setDraft((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ok } : item));
+                  }}
+                />
+                OK
+              </label>
+              <input
+                value={row.notes}
+                maxLength={2000}
+                disabled={locked || busy}
+                placeholder="Opmerking"
+                data-testid="checklist-note"
+                className="h-8 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60"
+                onChange={(event) => {
+                  const notes = event.target.value;
+                  setDraft((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, notes } : item));
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length > 0 && (
+        <button
+          type="button"
+          disabled={locked || busy || !dirty}
+          data-testid="checklist-save"
+          className="mt-2 h-8 rounded-full bg-[hsl(var(--tilo))] px-3 text-sm disabled:opacity-50"
+          onClick={() => void save()}
+        >
+          Bewaren
+        </button>
+      )}
+      {error && <p className="mt-1 text-[12px] text-destructive" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function statusText(status: RaamficheBoard["status"]): string | null {
+  if (status === "missing-file") return "Geen .tc-raam op het offertedossier.";
+  if (status === "unreadable") return "Het .tc-raam-bestand kon niet worden gelezen.";
+  if (status === "empty") return "Geen raamnummers in het calculatieproject.";
+  return null;
+}
+
+export function Raamfiches({
+  projectId,
+  projectName = "",
+  projectNumber = "",
+  board,
+  locked,
+}: {
+  projectId: string;
+  projectName?: string;
+  projectNumber?: string;
+  board: RaamficheBoard;
+  locked: boolean;
+}) {
+  const [selected, setSelected] = useState(board.fiches[0]?.id ?? "");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const previewRun = useRef(0);
+  const fiche = board.fiches.find((item) => item.id === selected) ?? board.fiches[0] ?? null;
+  const message = statusText(board.status);
+  const renovation = board.layout === "renovatie";
+
+  async function openPreview() {
+    const run = previewRun.current + 1;
+    previewRun.current = run;
+    setPdfError(null);
+    setPreviewBytes(null);
+    setPreviewUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
+    setPreparing(true);
+    setPreviewOpen(true);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)));
+    });
+    if (previewRun.current !== run) return;
+    const included = board.fiches.filter((item) => !item.ok);
+    if (included.length === 0 && board.checklist.length === 0) {
+      setPdfError("Er zijn geen raamfiches om te tonen.");
+      setPreparing(false);
+      return;
+    }
+    try {
+      const pages = [];
+      for (const item of included) {
+        const pictures = [];
+        const slots = renovation
+          ? [
+              { title: "Foto calculatie", photo: item.calculatiePhoto },
+              { title: "Foto projectleiding", photo: item.projectPhoto },
+            ]
+          : [
+              { title: "Situering", picture: item.situering },
+              { title: "Detail", picture: item.detail },
+              { title: "Gevel/snede", picture: item.facade },
+              { title: "Werffoto", photo: item.photo },
+            ];
+        for (const slot of slots) {
+          if ("photo" in slot && slot.photo) {
+            const rendered = await markedPhoto(slot.photo);
+            if (rendered) pictures.push({ title: slot.title, ...rendered });
+          }
+          if ("picture" in slot && slot.picture) {
+            const rendered = await markedPlan(slot.picture);
+            if (rendered) pictures.push({ title: slot.title, ...rendered });
+          }
+        }
+        pages.push({ number: item.number, place: item.place, note: item.note, pictures, ok: false });
+      }
+      const bytes = await buildRaamfichePdf({
+        projectLabel: [projectNumber, projectName].filter(Boolean).join(" · "),
+        pages,
+        checklist: board.checklist,
+      });
+      if (previewRun.current !== run) return;
+      if (!bytes) {
+        setPdfError("Er zijn geen raamfiches om te tonen.");
+        return;
+      }
+      setPreviewBytes(bytes);
+      setPreviewUrl(URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" })));
+    } catch {
+      if (previewRun.current !== run) return;
+      setPdfError("De PDF-preview kon niet worden gemaakt.");
+    } finally {
+      if (previewRun.current === run) setPreparing(false);
+    }
+  }
+
+  async function savePdf() {
+    if (!previewBytes) return;
+    setPdfBusy(true);
+    setPdfError(null);
+    let binary = "";
+    for (let index = 0; index < previewBytes.length; index += 1) binary += String.fromCharCode(previewBytes[index] ?? 0);
+    const result = await saveRaamfichePdfAction(projectId, { payload: btoa(binary) });
+    setPdfBusy(false);
+    if ("error" in result && result.error) setPdfError(result.error);
+  }
+
+  function closePreview() {
+    previewRun.current += 1;
+    setPreparing(false);
+    setPreviewOpen(false);
+    setPreviewUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
+    setPreviewBytes(null);
+  }
+
+  return (
+    <section className="tilo-frame p-3" data-testid="raamfiches" data-status={board.status} data-layout={board.layout}>
+      {(board.fiches.length > 0 || board.checklist.length > 0) && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="raamfiche-pdf"
+            disabled={preparing}
+            className="inline-flex h-8 items-center rounded-full border border-border px-3 text-sm disabled:opacity-60"
+            onClick={() => void openPreview()}
+          >
+            Eerst de PDF bekijken
+          </button>
+        </div>
+      )}
+      {message || !fiche ? (
+        <p className="text-[13px] text-muted-foreground" data-testid="raamfiches-empty">{message}</p>
+      ) : (
+        <div className={`grid grid-cols-1 gap-3 ${renovation ? "xl:grid-cols-4" : "xl:grid-cols-6"}`}>
+          <div className={column} data-testid="raamfiche-overview">
+            <h3 className={heading}>Raamoverzicht</h3>
+            <ul className="max-h-80 space-y-0.5 overflow-auto text-[13px]">
+              {board.fiches.map((item) => {
+                const current = item.id === fiche.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      data-testid="raamfiche-overview-item"
+                      data-number={item.number}
+                      aria-pressed={current}
+                      data-ok={item.ok ? "true" : "false"}
+                      className={`flex w-full items-center gap-1 rounded px-1.5 py-1 text-left ${current ? "bg-[hsl(183_40%_94%)]" : "hover:bg-[hsl(210_20%_96%)]"}`}
+                      onClick={() => setSelected(item.id)}
+                    >
+                      <span>{item.number} — {item.place}</span>
+                      {item.ok ? <span className="font-bold text-green-600" data-testid="raamfiche-ok" aria-label="OK">✓</span> : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          {renovation ? (
+            <>
+              <PhotoColumn title="Foto calculatie" testId="raamfiche-calculatie" photo={fiche.calculatiePhoto} empty="Geen foto calculatie" />
+              <PhotoColumn title="Foto projectleiding" testId="raamfiche-project" photo={fiche.projectPhoto} empty="Geen foto projectleiding" />
+            </>
+          ) : (
+            <>
+              <PlanColumn title="Situering op het grondplan" testId="raamfiche-situering" picture={fiche.situering} empty="Geen grondplan" />
+              <PlanColumn title="Detail op het grondplan" testId="raamfiche-detail" picture={fiche.detail} empty="Geen detail" />
+              <PlanColumn title="Gevel/snede" testId="raamfiche-facade" picture={fiche.facade} empty="Geen gevel of snede" />
+              <PhotoColumn title="Werffoto met nummer" testId="raamfiche-photo" photo={fiche.photo} empty="Geen werffoto met dit nummer" />
+            </>
+          )}
+          <NoteColumn fiche={fiche} projectId={projectId} locked={locked} />
+        </div>
+      )}
+      <Dialog open={previewOpen} onOpenChange={(open) => { if (!open) closePreview(); }}>
+        <DialogContent className="flex h-[min(92vh,860px)] w-[min(64rem,calc(100vw-1.5rem))] max-w-none flex-col gap-3 overflow-hidden" data-testid="raamfiche-preview" data-preparing={preparing ? "true" : "false"}>
+          <DialogHeader>
+            <DialogTitle className="pr-8 text-base">Voorbeeld van de raamfiches</DialogTitle>
+            <DialogDescription>
+              {preparing ? "De PDF wordt gemaakt. Dit venster blijft open tot het voorbeeld er is." : "Bekijk de PDF voor je ze bij het project zet."}
+            </DialogDescription>
+          </DialogHeader>
+          {preparing ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3" data-testid="raamfiche-pdf-loading" role="status">
+              <Loader2 className="size-8 animate-spin text-[hsl(var(--tilo))]" aria-hidden />
+              <p className="text-sm">PDF wordt gemaakt…</p>
+            </div>
+          ) : previewUrl ? (
+            <iframe title="Voorbeeld van de raamfiches" src={previewUrl} className="min-h-0 w-full flex-1 bg-white" />
+          ) : null}
+          {pdfError ? <p className="text-sm text-destructive" role="alert">{pdfError}</p> : null}
+          {!preparing ? <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="raamfiche-pdf-save"
+              disabled={locked || pdfBusy || !previewBytes}
+              className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo))] px-4 text-sm disabled:opacity-60"
+              onClick={() => void savePdf()}
+            >
+              Zet de PDF bij het project
+            </button>
+            <button type="button" className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm" onClick={closePreview}>
+              Sluiten
+            </button>
+          </div> : null}
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
+async function loadImage(url: string): Promise<HTMLImageElement | null> {
+  const image = new Image();
+  const loaded = await new Promise<boolean>((resolve) => {
+    image.onload = () => resolve(image.naturalWidth > 0);
+    image.onerror = () => resolve(false);
+    image.src = url;
+  });
+  return loaded ? image : null;
+}
+
+async function jpegOf(image: HTMLImageElement, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void) {
+  const scale = Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight));
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0, width, height);
+  draw(ctx, width, height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!blob) return null;
+  return { jpeg: new Uint8Array(await blob.arrayBuffer()), width, height };
+}
+
+function paintNumber(ctx: CanvasRenderingContext2D, number: string, x: number, y: number) {
+  const radius = Math.max(11, Math.min(16, 10 + number.length));
+  ctx.beginPath();
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#f23d36";
+  ctx.lineWidth = 2;
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#f23d36";
+  ctx.font = `bold ${Math.round(radius)}px sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(number, x, y);
+}
+
+async function markedPhoto(photo: FichePhoto) {
+  const image = await loadImage(photo.url);
+  if (!image) return null;
+  return jpegOf(image, (ctx, width, height) => {
+    const sx = width / image.naturalWidth;
+    const sy = height / image.naturalHeight;
+    for (const mark of photo.marks) {
+      ctx.beginPath();
+      ctx.strokeStyle = "#f23d36";
+      ctx.fillStyle = "rgba(242,61,54,0.12)";
+      ctx.lineWidth = Math.max(2, width * 0.004);
+      if (mark.points && mark.points.length >= 3) {
+        mark.points.forEach((point, index) => {
+          const x = point[0] * sx;
+          const y = point[1] * sy;
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+      } else if (mark.rect) {
+        ctx.rect(mark.rect[0] * sx, mark.rect[1] * sy, (mark.rect[2] - mark.rect[0]) * sx, (mark.rect[3] - mark.rect[1]) * sy);
+      }
+      ctx.fill();
+      ctx.stroke();
+      paintNumber(ctx, mark.number, mark.labelX * sx, mark.labelY * sy);
+    }
+  });
+}
+
+async function markedPlan(picture: FichePicture) {
+  const image = await loadImage(planSrc(picture));
+  if (!image) return null;
+  return jpegOf(image, (ctx, width, height) => {
+    for (const mark of picture.marks) {
+      if (mark.rect) {
+        ctx.fillStyle = "rgba(242,61,54,0.12)";
+        ctx.strokeStyle = "#f23d36";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(mark.rect.x * width, mark.rect.y * height, mark.rect.w * width, mark.rect.h * height);
+      }
+      paintNumber(ctx, mark.number, mark.x * width, mark.y * height);
+    }
+  });
+}

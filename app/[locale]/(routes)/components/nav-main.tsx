@@ -14,6 +14,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import {
   Collapsible,
@@ -62,16 +63,22 @@ interface NavMainProps {
 
 export function NavMain({ items, dict }: NavMainProps) {
   const pathname = usePathname()
+  const { isMobile, setOpenMobile } = useSidebar()
+  const closeMobileMenu = () => {
+    if (isMobile) setOpenMobile(false)
+  }
 
   // Helper function to check if a route is active
   const isRouteActive = (url: string, exact?: boolean): boolean => {
+    // Browser paths include the locale (/en/crm/...). Menu urls do not.
+    const bare = pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "") || "/"
     if (url === "/" || url === "") {
-      return pathname === "/" || pathname === ""
+      return bare === "/"
     }
     if (exact) {
-      return pathname === url || pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "") === url
+      return bare === url
     }
-    return pathname.startsWith(url)
+    return bare.startsWith(url)
   }
 
   // Helper to check if any sub-item is active
@@ -82,7 +89,7 @@ export function NavMain({ items, dict }: NavMainProps) {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+      <SidebarGroupLabel>{dict?.navigation || "Navigation"}</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
           // Check if this is a collapsible group with sub-items
@@ -93,7 +100,7 @@ export function NavMain({ items, dict }: NavMainProps) {
               <Collapsible
                 key={item.title}
                 asChild
-                defaultOpen={hasActive}
+                defaultOpen={hasActive || item.items.some((subItem) => subItem.url.startsWith("/crm") || subItem.url.startsWith("/projectleiding") || subItem.url.startsWith("/planning"))}
                 className="group/collapsible"
               >
                 <SidebarMenuItem>
@@ -112,12 +119,12 @@ export function NavMain({ items, dict }: NavMainProps) {
                       {item.items.map((subItem) => {
                         const isActive = isRouteActive(subItem.url, subItem.exact)
                         return (
-                          <SidebarMenuSubItem key={subItem.title}>
+                          <SidebarMenuSubItem key={subItem.url}>
                             <SidebarMenuSubButton
                               asChild
                               isActive={isActive}
                             >
-                              <Link href={subItem.url}>
+                              <Link href={subItem.url} onClick={closeMobileMenu}>
                                 <span>{subItem.title}</span>
                               </Link>
                             </SidebarMenuSubButton>
@@ -141,7 +148,7 @@ export function NavMain({ items, dict }: NavMainProps) {
                 tooltip={item.title}
                 isActive={isActive}
               >
-                <Link href={item.url}>
+                <Link href={item.url} onClick={closeMobileMenu}>
                   {item.icon && <item.icon />}
                   <span>{item.title}</span>
                 </Link>

@@ -42,6 +42,15 @@ model crm_Accounts {
   case_study_candidate Boolean   @default(false)
   case_study_approved  Boolean   @default(false)
   type                 String?   @default("Customer")
+  /// Particulier of bedrijf. Leeg op rijen van vóór de Thielemans-verkoopflow.
+  customer_kind        crm_Customer_Kind?
+  /// Klant, leverancier, of beide. Leeg op bestaande rijen.
+  account_role         crm_Account_Role?
+  mobile_phone         String?
+  tax_rate_id          String?                 @db.Uuid
+  tax_rate             Invoice_TaxRates?       @relation(fields: [tax_rate_id], references: [id], onDelete: SetNull)
+  /// Excl. 21%, excl. 6%, of medecontractant (verlegging, geen percentage).
+  vat_choice           crm_Vat_Choice?
   vat                  String?
   website              String?
   /// Id of this account's record in another system (set by integrations, e.g. over MCP).
@@ -68,6 +77,7 @@ model crm_Accounts {
   accountProducts    crm_AccountProducts[]
   invoices           Invoices[]
   orders crm_Orders[]
+  service_dossiers   crm_ServiceDossiers[]
 
   @@index([assigned_to])
   @@index([partnerUserId])
@@ -79,6 +89,7 @@ model crm_Accounts {
   @@index([createdAt])
   @@index([deletedAt])
   @@index([external_ref])
+  @@index([tax_rate_id])
   pricelist_id String?         @db.Uuid
   pricelist    crm_PriceLists? @relation(fields: [pricelist_id], references: [id], onDelete: SetNull)
 
@@ -252,6 +263,98 @@ model crm_Opportunities {
   type             String?                 @db.Uuid
   status           crm_Opportunity_Status? @default(ACTIVE)
 
+  /// Thielemans offertedossier. Bestaande deals blijven false en volgen de oude stadia.
+  is_dossier           Boolean                 @default(false)
+  dossier_number       String?                 @unique
+  dossier_status       crm_Dossier_Status?
+  project_street       String?
+  project_postal_code  String?
+  project_city         String?
+  project_country      String?
+  request_date         DateTime?               @db.Date
+  /// Datum waarop de prijsaanvraag bij de leverancier vertrekt.
+  price_request_date   DateTime?               @db.Date
+  project_group        crm_Project_Group?
+  /// Gekozen verkoper, ook als die naam geen gebruikersaccount heeft.
+  seller_name          String?
+  /// Architect uit het openbare register op vind.architect.be. Leeg mag.
+  architect_name         String?
+  /// Stamnummer van die architect, het stabiele nummer uit het register.
+  architect_external_id  String?
+  source_channel       crm_Request_Channel?
+  follow_up_date       DateTime?               @db.Date
+  internal_notes       String?
+  lost_reason          String?
+  won_at               DateTime?
+  lost_at              DateTime?
+  accepted_quote_id    String?                 @db.Uuid
+  /// Tien cijfers: 1 + volgnummer van 7 + jaar van 2. Leeg tot het project gemaakt is.
+  execution_project_number String?             @unique
+  project_created_at   DateTime?
+  /// Verkoop zet dit aan. Alleen samen met een projectnummer komt het dossier in Projectbox.
+  projectleiding_action Boolean?
+  /// Gekozen projectleider, als naam. Leeg tot Projectleiding iemand toewijst.
+  project_leader       String?
+  /// Opslaan op Projectbox. De rij verlaat de box; Actie projectleiding en de projectleider blijven.
+  projectbox_saved     Boolean?
+  /// Geschatte werkdagen chassis. Leeg mag.
+  chassis_work_days    Int?
+  /// Geschatte werkdagen glas. Leeg mag.
+  glass_work_days      Int?
+  /// Eerste en laatste plandag chassis. Leeg tot de job op de kalender staat.
+  chassis_plan_start   DateTime? @db.Date
+  chassis_plan_end     DateTime? @db.Date
+  /// Eerste en laatste plandag glas. Leeg tot de job op de kalender staat.
+  glass_plan_start     DateTime? @db.Date
+  glass_plan_end       DateTime? @db.Date
+  /// Binnendienst, alleen zolang chassis en glas nog leeg zijn.
+  /// Het projectoverzicht toont deze datums niet.
+  office_plan_start    DateTime? @db.Date
+  office_plan_end      DateTime? @db.Date
+  /// Profielreeksen op het projectoverzicht. Meerdere tegelijk. Leeg tot iemand kiest.
+  series_choices       String[]  @default([])
+  /// Type glas op het projectoverzicht. Leeg mag.
+  glass_type           crm_Glass_Type?
+  /// Vrije toelichting als het glas Andere is.
+  glass_note           String?
+  /// Glaslevering: werf of Thielemans.
+  glass_delivery       crm_Glass_Delivery?
+  /// Opmeetdatum. Volgt de binnendienstkaart zolang die kaart bestaat.
+  measurement_date     DateTime? @db.Date
+  /// Vrije tekst voor Check-in at work. Leeg mag.
+  check_in_at_work     String?
+  /// Vrachtwagen op het projectdossier. Los van de vrachtwagens op de kalender.
+  truck                crm_Project_Truck?
+  parking_ban          String?
+  aerial_platform      String?
+  spider               String?
+  moving_lift          String?
+  /// Afwerkingen. Meerdere tegelijk.
+  finishes             String[]  @default([])
+  traffic_signs        Boolean   @default(false)
+  /// Screens op dit project. Uit verbergt doek, motor en merk; die waarden blijven staan.
+  has_screens          Boolean   @default(false)
+  /// Rolluiken op dit project. Uit verbergt lamel, motor en merk; die waarden blijven staan.
+  has_shutters         Boolean   @default(false)
+  frame_color          String?
+  screen_fabric        String?
+  screen_motor         crm_Motor_Drive?
+  screen_brand         crm_Shading_Brand?
+  shutter_slat         String?
+  shutter_motor        crm_Motor_Drive?
+  shutter_brand        crm_Shading_Brand?
+  handle_kind          crm_Handle_Kind?
+  handle_note          String?
+  pull_kind            crm_Pull_Kind?
+  pull_note            String?
+  cylinder_kind        crm_Cylinder_Kind?
+  cylinder_keyed_alike Boolean   @default(false)
+  sliding_handle       crm_Sliding_Handle?
+  sliding_handle_button Boolean  @default(false)
+  tech_epb             String?
+  tech_acoustics       String?
+  tech_spec            String?
+
   assigned_type        crm_Opportunities_Type?         @relation(fields: [type], references: [id])
   assigned_sales_stage crm_Opportunities_Sales_Stages? @relation("assinged_sales_stage", fields: [sales_stage], references: [id])
   assigned_to_user     Users?                          @relation("assigned_to_user_relation", fields: [assigned_to], references: [id])
@@ -264,6 +367,17 @@ model crm_Opportunities {
   embedding            crm_Embeddings_Opportunities?
   lineItems            crm_OpportunityLineItems[]
   tasks                crm_Accounts_Tasks[]
+  channel_events       crm_DossierChannelEvents[]
+  quote_families       crm_ExternalQuoteFamilies[]
+  quote_sends          crm_QuoteSends[]
+  offertebox_items     crm_OfferteboxItems[]
+  accepted_quote       crm_ExternalQuotes?             @relation("AcceptedQuote", fields: [accepted_quote_id], references: [id], onDelete: Restrict)
+  planning_items       crm_PlanningItems[]
+  planning_assignments crm_PlanningAssignments[]
+  /// Raamnummers op de werffoto's. De fotobestanden blijven de documenten van het dossier.
+  werffoto_numbering   crm_WerffotoNumbering?
+  service_dossiers     crm_ServiceDossiers[]
+
   deletedAt            DateTime?
   deletedBy            String?   @db.Uuid
 
@@ -279,6 +393,24 @@ model crm_Opportunities {
   @@index([close_date])
   @@index([status, sales_stage])
   @@index([deletedAt])
+  @@index([is_dossier, dossier_status])
+  @@index([is_dossier, assigned_to])
+  @@index([is_dossier, follow_up_date])
+  @@index([is_dossier, request_date])
+  @@index([accepted_quote_id])
+}
+
+/// Numbering on the dossier's existing site photos. Photo bytes stay on Documents.
+model crm_WerffotoNumbering {
+  id             String   @id @default(uuid()) @db.Uuid
+  opportunity_id String   @unique @db.Uuid
+  floor_code     String   @default("0")
+  next_number    String   @default("0.1")
+  photos         Json     @default("[]")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  opportunity crm_Opportunities @relation(fields: [opportunity_id], references: [id], onDelete: Cascade)
 }
 
 enum crm_Approval_Status {
@@ -293,6 +425,113 @@ enum crm_Opportunity_Status {
   INACTIVE
   PENDING
   CLOSED
+}
+
+enum crm_Dossier_Status {
+  NIEUW
+  IN_OPMAAK
+  WACHTEN_OP_INFORMATIE
+  OFFERTE_KLAAR
+  OFFERTE_VERSTUURD
+  OPVOLGING
+  IN_ONDERHANDELING
+  GEWONNEN
+  VERLOREN
+}
+
+enum crm_Request_Channel {
+  PHONE
+  EMAIL_OFFERTE
+  EMAIL_SELLER
+  SITE_VISIT
+  SHOWROOM
+}
+
+enum crm_Customer_Kind {
+  COMPANY
+  PRIVATE
+}
+
+enum crm_Account_Role {
+  CUSTOMER
+  SUPPLIER
+  BOTH
+}
+
+/// Klant-btw. MEDECONTRACTANT is verlegging van heffing, geen tarief.
+enum crm_Vat_Choice {
+  EXCL_21
+  EXCL_6
+  MEDECONTRACTANT
+}
+
+enum crm_Project_Group {
+  AFHALING
+  HAROL
+  NIEUWBOUW
+  PROJECT
+  RENOVATIE
+}
+
+/// Type glas op het projectoverzicht. Het menu is Dubbel, Tripel of Andere. BEIDE blijft zodat een oude waarde niet breekt.
+enum crm_Glass_Type {
+  DUBBEL
+  TRIEPEL
+  BEIDE
+  ANDERE
+}
+
+enum crm_Project_Truck {
+  DAF
+  VOLVO
+}
+
+enum crm_Motor_Drive {
+  IO
+  SWITCH
+}
+
+enum crm_Shading_Brand {
+  HAROL
+  RENSON
+  ROMA
+}
+
+enum crm_Handle_Kind {
+  TOUCH
+  HORIZON
+  OTHER
+}
+
+enum crm_Pull_Kind {
+  REYNAERS
+  PUSH_PULL
+  FENEKO
+}
+
+enum crm_Cylinder_Kind {
+  STANDARD
+  SECURITY
+}
+
+enum crm_Sliding_Handle {
+  CUP
+  INSIDE_OUTSIDE
+}
+
+enum crm_Glass_Delivery {
+  WERF
+  THIELEMANS
+}
+
+enum crm_ExternalQuote_Status {
+  ACTIVE
+  HISTORICAL
+}
+
+enum crm_QuoteSend_Method {
+  MANUAL
+  EMAIL
 }
 
 enum crm_Product_Type {
@@ -811,6 +1050,7 @@ model Documents {
   assigned_to_user     Users?                        @relation("assigned_to_user", fields: [assigned_user], references: [id])
   documents_type       Documents_Types?              @relation(fields: [document_type], references: [id])
   document_system_type DocumentSystemType?           @default(OTHER)
+  filing_category      String?
   opportunities        DocumentsToOpportunities[]
   contacts             DocumentsToContacts[]
   tasks                DocumentsToTasks[]
@@ -821,6 +1061,9 @@ model Documents {
   child_versions       Documents[]                   @relation("DocumentVersions")
   chunks               crm_Document_Chunks[]
   embedding_record     crm_Embeddings_Documents?
+  supplier_quote_pdfs  crm_ExternalQuotes[]          @relation("QuotePdf")
+  customer_quote_sends crm_QuoteSends[]              @relation("SendDocument")
+  service_attachments  crm_ServiceAttachments[]
 
   @@index([created_by_user])
   @@index([assigned_user])
@@ -842,6 +1085,10 @@ enum DocumentSystemType {
   CONTRACT
   OFFER
   OTHER
+  INTERNAL_SUPPLIER_QUOTE
+  CUSTOMER_QUOTE
+  PLAN
+  PHOTO
 }
 
 enum DocumentProcessingStatus {
@@ -1014,6 +1261,8 @@ model Users {
   username         String?
   userStatus       ActiveStatus @default(PENDING)
   userLanguage     Language     @default(en)
+  /// Column order and hidden columns per list, for this user only.
+  table_layouts    Json?
   banned           Boolean      @default(false)
   banReason        String?
   banExpires       DateTime?
@@ -1061,6 +1310,12 @@ model Users {
   invoiceAttachments           Invoice_Attachments[] @relation("InvoiceAttachmentUploadedBy")
   invoiceActivity              Invoice_Activity[]    @relation("InvoiceActivityActor")
   ordersOwned crm_Orders[] @relation("OrderOwner")
+  dossier_channel_events crm_DossierChannelEvents[] @relation("ChannelSeller")
+  quote_sends_made       crm_QuoteSends[]           @relation("QuoteSender")
+  recent_opens           crm_RecentOpens[]
+  assigned_planning_items crm_PlanningItems[]       @relation("PlanningAssignee")
+  service_assigned        crm_ServiceDossiers[]     @relation("ServiceAssignee")
+  service_technician      crm_ServiceInterventions[] @relation("ServiceTechnician")
 
   @@index([email])
   @@index([userStatus])
@@ -1547,6 +1802,7 @@ model Email {
   embedding EmailEmbedding?
   contacts  EmailsToContacts[]
   accounts  EmailsToAccounts[]
+  service_emails crm_ServiceEmails[]
 
   @@unique([emailAccountId, rfcMessageId])
   @@index([userId])
@@ -2027,6 +2283,7 @@ model Invoice_TaxRates {
 
   lineItems   Invoice_LineItems[]
   defaultForSettings Invoice_Settings[]
+  accounts    crm_Accounts[]
 }
 
 model Invoice_Series {
@@ -2302,4 +2559,518 @@ model crm_OrderLines {
 
   @@index([orderId])
   @@index([productId])
+}
+
+/// Eén contactmoment op een offertedossier. Het oorspronkelijke kanaal heeft is_original.
+model crm_DossierChannelEvents {
+  id          String              @id @default(uuid()) @db.Uuid
+  dossier_id  String              @db.Uuid
+  channel     crm_Request_Channel
+  occurred_at DateTime
+  seller_id   String              @db.Uuid
+  note        String?
+  is_original Boolean             @default(false)
+  createdAt   DateTime            @default(now())
+  createdBy   String?             @db.Uuid
+
+  dossier crm_Opportunities @relation(fields: [dossier_id], references: [id], onDelete: Restrict)
+  seller  Users             @relation("ChannelSeller", fields: [seller_id], references: [id], onDelete: Restrict)
+
+  @@index([dossier_id])
+  @@index([seller_id])
+  @@index([occurred_at])
+}
+
+/// Eén externe offerte (leverancier + leveranciersreferentie). Een alternatief is een nieuwe rij.
+model crm_ExternalQuoteFamilies {
+  id                  String   @id @default(uuid()) @db.Uuid
+  dossier_id          String   @db.Uuid
+  supplier            String
+  configurator_name   String
+  supplier_reference  String
+  createdAt           DateTime @default(now())
+  createdBy           String?  @db.Uuid
+
+  dossier crm_Opportunities   @relation(fields: [dossier_id], references: [id], onDelete: Restrict)
+  quotes  crm_ExternalQuotes[]
+
+  @@unique([dossier_id, supplier, supplier_reference])
+  @@index([dossier_id])
+}
+
+/// Eén versie. Kost, verkoopprijs, btw, totaal bruto, PDF en notities worden na insert niet meer gewijzigd.
+model crm_ExternalQuotes {
+  id              String                   @id @default(uuid()) @db.Uuid
+  family_id       String                   @db.Uuid
+  version         Int
+  quote_number    String
+  quote_date      DateTime                 @db.Date
+  pdf_document_id String                   @db.Uuid
+  cost_excl_vat   Decimal                  @db.Decimal(14, 2)
+  sell_excl_vat   Decimal                  @db.Decimal(14, 2)
+  vat_rate        Decimal                  @db.Decimal(5, 2)
+  /// Totaal bruto (incl. BTW). Gezet bij de PDF-upload, leeg bij oudere rijen.
+  total_bruto     Decimal?                 @db.Decimal(14, 2)
+  margin_euro     Decimal                  @db.Decimal(14, 2)
+  margin_percent  Decimal?                 @db.Decimal(7, 2)
+  currency        String                   @default("EUR") @db.VarChar(3)
+  internal_notes  String?
+  status          crm_ExternalQuote_Status @default(ACTIVE)
+  createdAt       DateTime                 @default(now())
+  createdBy       String?                  @db.Uuid
+  deletedAt       DateTime?
+  /// Deze offerte is gewonnen. Andere offertes van hetzelfde dossier blijven zoals ze zijn.
+  won_at          DateTime?
+
+  family            crm_ExternalQuoteFamilies @relation(fields: [family_id], references: [id], onDelete: Restrict)
+  pdf               Documents                 @relation("QuotePdf", fields: [pdf_document_id], references: [id], onDelete: Restrict)
+  sends             crm_QuoteSends[]
+  accepted_by       crm_Opportunities[]       @relation("AcceptedQuote")
+  planning_items    crm_PlanningItems[]
+
+  @@unique([family_id, version])
+  @@index([family_id])
+  @@index([pdf_document_id])
+  @@index([status])
+  @@index([deletedAt])
+}
+
+/// Welke versie wanneer naar de klant ging. Alleen een klantofferte-PDF.
+model crm_QuoteSends {
+  id             String               @id @default(uuid()) @db.Uuid
+  dossier_id     String               @db.Uuid
+  quote_id       String               @db.Uuid
+  document_id    String               @db.Uuid
+  method         crm_QuoteSend_Method
+  sent_at        DateTime
+  follow_up_date DateTime             @db.Date
+  email_to       String?
+  sent_by        String               @db.Uuid
+  createdAt      DateTime             @default(now())
+
+  dossier  crm_Opportunities @relation(fields: [dossier_id], references: [id], onDelete: Restrict)
+  quote    crm_ExternalQuotes @relation(fields: [quote_id], references: [id], onDelete: Restrict)
+  document Documents          @relation("SendDocument", fields: [document_id], references: [id], onDelete: Restrict)
+  sender   Users              @relation("QuoteSender", fields: [sent_by], references: [id], onDelete: Restrict)
+
+  @@index([dossier_id, sent_at])
+  @@index([quote_id])
+  @@index([document_id])
+  @@index([sent_by])
+}
+
+enum crm_RecentOpen_Kind {
+  ACCOUNT
+  DOSSIER
+}
+
+/// Mail uit offerte@thielemans.be. Blijft in de Offertebox tot het gekoppelde dossier een offerte verstuurd heeft.
+model crm_OfferteboxItems {
+  id          String   @id @default(uuid()) @db.Uuid
+  message_key String   @unique
+  from_name   String?
+  from_email  String?
+  subject     String
+  received_at DateTime
+  preview     String?
+  /// Volledige leesbare tekst van de mail. Leeg bij een handmatige prijsaanvraag.
+  body_text   String?
+  /// Opgeschoonde HTML van de mail. cid:-verwijzingen wijzen naar een bijlage. Leeg als de mail alleen platte tekst had.
+  body_html   String?
+  seller_name String?
+  dossier_id  String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dossier     crm_Opportunities?        @relation(fields: [dossier_id], references: [id], onDelete: SetNull)
+  attachments crm_OfferteboxAttachments[]
+
+  @@index([received_at])
+  @@index([dossier_id])
+}
+
+/// Bijlage uit een gesleepte mail. Het bestand staat in MinIO; de sleutel komt nooit van de bestandsnaam.
+model crm_OfferteboxAttachments {
+  id           String   @id @default(uuid()) @db.Uuid
+  item_id      String   @db.Uuid
+  file_name    String
+  content_type String
+  size         Int
+  storage_key  String
+  is_image     Boolean  @default(false)
+  /// Content-ID van een afbeelding in de mail, zonder haakjes. Leeg bij een gewone bijlage.
+  content_id   String?
+  /// De afbeelding staat in de mailtekst en wordt niet nog eens als bestand getoond.
+  inline       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  item crm_OfferteboxItems @relation(fields: [item_id], references: [id], onDelete: Cascade)
+
+  @@index([item_id])
+}
+
+/// One row per user and record. Opening the page again updates opened_at.
+/// record_id is a crm_Accounts id when kind is ACCOUNT, otherwise a dossier id.
+model crm_RecentOpens {
+  id        String              @id @default(uuid()) @db.Uuid
+  user_id   String              @db.Uuid
+  kind      crm_RecentOpen_Kind
+  record_id String              @db.Uuid
+  opened_at DateTime            @default(now())
+
+  user Users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, kind, record_id])
+  @@index([user_id, kind, opened_at])
+}
+
+/// Kalender waarop een handmatig planningitem staat. Automatische jobs blijven op het dossier.
+enum crm_PlanningBoard {
+  BINNENDIENST
+  BUITENDIENST
+  DIENST_NA_VERKOOP
+}
+
+enum crm_PlanningKind {
+  CHASSIS
+  GLASS
+  OFFICE
+  MANUAL
+}
+
+/// Item dat iemand zelf op de planning zet. Chassis en glas blijven velden op het project.
+model crm_PlanningItems {
+  id             String            @id @default(uuid()) @db.Uuid
+  board          crm_PlanningBoard
+  text           String
+  opportunity_id String?           @db.Uuid
+  quote_id       String?           @db.Uuid
+  plan_start     DateTime?         @db.Date
+  plan_end       DateTime?         @db.Date
+  /// Minutes from midnight. Null keeps the existing 08:00–16:00 display and does not rewrite the row.
+  start_minutes  Int?
+  end_minutes    Int?
+  assignee_id    String?           @db.Uuid
+  createdAt      DateTime          @default(now())
+  createdBy      String?           @db.Uuid
+  updatedAt      DateTime?         @updatedAt
+  deletedAt      DateTime?
+
+  opportunity crm_Opportunities?       @relation(fields: [opportunity_id], references: [id], onDelete: Restrict)
+  quote       crm_ExternalQuotes?      @relation(fields: [quote_id], references: [id], onDelete: Restrict)
+  assignee    Users?                   @relation("PlanningAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
+  assignments crm_PlanningAssignments[]
+
+  @@index([board, deletedAt])
+  @@index([opportunity_id])
+  @@index([quote_id])
+  @@index([assignee_id])
+}
+
+/// Persoon of vrachtwagen op één job, op één dag.
+model crm_PlanningAssignments {
+  id             String           @id @default(uuid()) @db.Uuid
+  resource       String
+  day            DateTime         @db.Date
+  kind           crm_PlanningKind
+  opportunity_id String?          @db.Uuid
+  item_id        String?          @db.Uuid
+  createdAt      DateTime         @default(now())
+  createdBy      String?          @db.Uuid
+
+  opportunity crm_Opportunities? @relation(fields: [opportunity_id], references: [id], onDelete: Cascade)
+  item        crm_PlanningItems? @relation(fields: [item_id], references: [id], onDelete: Cascade)
+
+  @@index([opportunity_id, kind, day])
+  @@index([item_id, day])
+  @@index([day])
+}
+
+/// Maps a TILO planning job to one Google Calendar event (per board).
+model crm_PlanningGoogleLinks {
+  id                 String            @id @default(uuid()) @db.Uuid
+  board              crm_PlanningBoard
+  job_key            String
+  google_event_id    String
+  google_calendar_id String
+  connection_id      String            @db.Uuid
+  etag               String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@unique([board, job_key], map: "board_job_key")
+  @@index([google_event_id])
+  @@index([connection_id])
+}
+
+/// Last Google pull/push status per planning board.
+model crm_PlanningGoogleSyncMeta {
+  board          crm_PlanningBoard @id
+  last_synced_at DateTime?
+  last_error     String?
+  updatedAt      DateTime          @updatedAt
+}
+
+/// Zelf toegevoegde naam op het broodjesrad, naast de gebruikers. Alleen de naam.
+model BroodjesPerson {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  /// Kleine letters, zodat "Lotte" en "lotte" dezelfde persoon zijn.
+  nameKey   String   @unique(map: "BroodjesPerson_name_key_key") @map("name_key")
+  createdAt DateTime @default(now())
+}
+
+/// Wie deze vrijdag de bestelling haalt. Eén rij per vrijdag.
+/// friday is YYYY-MM-DD van die vrijdag, geteld in Europe/Brussels.
+/// lineup zijn de personKeys die op het rad stonden.
+model BroodjesFridayPick {
+  id        String   @id @default(uuid()) @db.Uuid
+  friday    String   @unique(map: "BroodjesFridayPick_friday_key")
+  name      String
+  /// user:<id> of name:<sleutel>. Daarop weegt het rad.
+  personKey String   @map("person_key")
+  lineup    String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([personKey], map: "BroodjesFridayPick_person_key_idx")
+}
+
+/// Broodje van één persoon op één vrijdag. Alleen die tekst, geen extra velden.
+model BroodjesSandwich {
+  id        String   @id @default(uuid()) @db.Uuid
+  friday    String
+  personKey String   @map("person_key")
+  name      String
+  sandwich  String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([friday, personKey], map: "BroodjesSandwich_friday_person_key")
+}
+
+/// Herkomst van een servicedossier. E-mail is de bus dienstnaverkoop@thielemans.be.
+enum crm_ServiceOrigin {
+  EMAIL
+  PHONE
+  SITE
+}
+
+/// Dossierstatus. Garantie is een apart veld en hoort hier niet bij.
+enum crm_ServiceStatus {
+  TE_BEOORDELEN
+  IN_BEHANDELING
+  WACHT_OP_PLANNING
+  GEPLAND
+  IN_UITVOERING
+  AFGEROND
+  GESLOTEN
+}
+
+enum crm_ServicePriority {
+  LAAG
+  NORMAAL
+  HOOG
+  DRINGEND
+}
+
+/// Garantiebeoordeling, los van de dossierstatus.
+enum crm_ServiceWarranty {
+  TE_BEOORDELEN
+  ONDER_GARANTIE
+  BETALEND
+}
+
+enum crm_ServiceComponent {
+  GLAS
+  BESLAG
+  SLOT
+  PROFIEL
+}
+
+/// Planningsstatus van één interventie. Een dossier kan er meerdere hebben.
+enum crm_ServicePlanStatus {
+  WACHTLIJST
+  GEPLAND
+  IN_UITVOERING
+  AFGEROND
+}
+
+enum crm_ServiceFileKind {
+  PHOTO
+  DOCUMENT
+}
+
+/// Servicemelding (helpdesk-ticket). De uitvoerbare interventie staat apart.
+model crm_ServiceDossiers {
+  id              String                @id @default(uuid()) @db.Uuid
+  number          String                @unique
+  reported_at     DateTime              @db.Date
+  account_id      String                @db.Uuid
+  opportunity_id  String?               @db.Uuid
+  origin          crm_ServiceOrigin
+  title           String
+  description     String?
+  street          String?
+  postal_code     String?
+  city            String?
+  country         String?
+  status          crm_ServiceStatus     @default(TE_BEOORDELEN)
+  assignee_id     String?               @db.Uuid
+  priority        crm_ServicePriority   @default(NORMAAL)
+  next_action     String?
+  follow_up_date  DateTime?             @db.Date
+  warranty        crm_ServiceWarranty   @default(TE_BEOORDELEN)
+  contact_name    String?
+  contact_phone   String?
+  contact_email   String?
+  internal_notes  String?
+  createdAt       DateTime              @default(now())
+  createdBy       String?               @db.Uuid
+  updatedAt       DateTime              @updatedAt
+  updatedBy       String?               @db.Uuid
+
+  account       crm_Accounts             @relation(fields: [account_id], references: [id], onDelete: Restrict)
+  project       crm_Opportunities?       @relation(fields: [opportunity_id], references: [id], onDelete: Restrict)
+  assignee      Users?                   @relation("ServiceAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
+  positions     crm_ServicePositions[]
+  emails        crm_ServiceEmails[]
+  attachments   crm_ServiceAttachments[]
+  interventions crm_ServiceInterventions[]
+  history       crm_ServiceHistory[]
+
+  @@index([account_id])
+  @@index([opportunity_id])
+  @@index([status])
+  @@index([assignee_id])
+  @@index([origin])
+  @@index([priority])
+  @@index([follow_up_date])
+  @@index([reported_at])
+}
+
+/// Raam of deur op het dossier. Positie komt uit het project als die er is.
+model crm_ServicePositions {
+  id              String                @id @default(uuid()) @db.Uuid
+  dossier_id      String                @db.Uuid
+  position_number String?
+  location        String?
+  component       crm_ServiceComponent?
+  note            String?
+  createdAt       DateTime              @default(now())
+  createdBy       String?               @db.Uuid
+
+  dossier     crm_ServiceDossiers    @relation(fields: [dossier_id], references: [id], onDelete: Cascade)
+  attachments crm_ServiceAttachments[]
+
+  @@index([dossier_id])
+}
+
+model crm_ServiceEmails {
+  id         String   @id @default(uuid()) @db.Uuid
+  dossier_id String   @db.Uuid
+  subject    String
+  from_name  String?
+  from_email String?
+  /// Mail uit de e-mailmodule. Leeg bij een handmatig geregistreerde mail.
+  email_id   String?  @db.Uuid
+  createdAt  DateTime @default(now())
+  createdBy  String?  @db.Uuid
+
+  dossier     crm_ServiceDossiers    @relation(fields: [dossier_id], references: [id], onDelete: Cascade)
+  email       Email?                 @relation(fields: [email_id], references: [id], onDelete: SetNull)
+  attachments crm_ServiceAttachments[]
+
+  @@unique([dossier_id, email_id])
+  @@index([dossier_id])
+  @@index([email_id])
+}
+
+model crm_ServiceAttachments {
+  id              String              @id @default(uuid()) @db.Uuid
+  dossier_id      String              @db.Uuid
+  position_id     String?             @db.Uuid
+  intervention_id String?             @db.Uuid
+  service_email_id String?            @db.Uuid
+  document_id     String              @db.Uuid
+  kind            crm_ServiceFileKind
+  createdAt       DateTime            @default(now())
+  createdBy       String?             @db.Uuid
+
+  dossier      crm_ServiceDossiers      @relation(fields: [dossier_id], references: [id], onDelete: Cascade)
+  position     crm_ServicePositions?    @relation(fields: [position_id], references: [id], onDelete: Cascade)
+  intervention crm_ServiceInterventions? @relation(fields: [intervention_id], references: [id], onDelete: Cascade)
+  service_email crm_ServiceEmails?      @relation(fields: [service_email_id], references: [id], onDelete: Cascade)
+  document     Documents                @relation(fields: [document_id], references: [id], onDelete: Restrict)
+
+  @@index([dossier_id])
+  @@index([position_id])
+  @@index([intervention_id])
+  @@index([service_email_id])
+  @@index([document_id])
+}
+
+/// Uitvoerbare interventie vanuit een goedgekeurd dossier. Eigen opdracht en planningsstatus.
+model crm_ServiceInterventions {
+  id                String                 @id @default(uuid()) @db.Uuid
+  dossier_id        String                 @db.Uuid
+  assignment        String
+  duration_minutes  Int
+  street            String?
+  postal_code       String?
+  city              String?
+  country           String?
+  status            crm_ServicePlanStatus  @default(WACHTLIJST)
+  queued_at         DateTime               @default(now())
+  /// Zelfde goedkeuring (opdracht, duur, adres) maakt geen tweede interventie.
+  approval_key      String
+  plan_day          DateTime?              @db.Date
+  start_minutes     Int?
+  end_minutes       Int?
+  technician_id     String?                @db.Uuid
+  work_done         String?
+  report            String?
+  createdAt         DateTime               @default(now())
+  createdBy         String?                @db.Uuid
+  updatedAt         DateTime               @updatedAt
+
+  dossier     crm_ServiceDossiers    @relation(fields: [dossier_id], references: [id], onDelete: Cascade)
+  technician  Users?                 @relation("ServiceTechnician", fields: [technician_id], references: [id], onDelete: Restrict)
+  parts       crm_ServiceParts[]
+  attachments crm_ServiceAttachments[]
+  history     crm_ServiceHistory[]
+
+  @@unique([dossier_id, approval_key])
+  @@index([dossier_id])
+  @@index([status])
+  @@index([plan_day])
+  @@index([technician_id])
+  @@index([queued_at])
+}
+
+model crm_ServiceParts {
+  id              String   @id @default(uuid()) @db.Uuid
+  intervention_id String   @db.Uuid
+  name            String
+  quantity        String?
+  createdAt       DateTime @default(now())
+
+  intervention crm_ServiceInterventions @relation(fields: [intervention_id], references: [id], onDelete: Cascade)
+
+  @@index([intervention_id])
+}
+
+model crm_ServiceHistory {
+  id              String   @id @default(uuid()) @db.Uuid
+  dossier_id      String   @db.Uuid
+  intervention_id String?  @db.Uuid
+  message         String
+  createdAt       DateTime @default(now())
+  createdBy       String?  @db.Uuid
+
+  dossier      crm_ServiceDossiers       @relation(fields: [dossier_id], references: [id], onDelete: Cascade)
+  intervention crm_ServiceInterventions? @relation(fields: [intervention_id], references: [id], onDelete: SetNull)
+
+  @@index([dossier_id, createdAt])
+  @@index([intervention_id])
 }
