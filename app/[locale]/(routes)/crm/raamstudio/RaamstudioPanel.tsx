@@ -1,12 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { raamstudioDossierMatches } from "@/lib/raamstudio/dossier-list-search";
 import type { RaamstudioDossierOpen } from "@/lib/raamstudio/dossier-plans";
 import { RaamstudioWorkspace } from "./RaamstudioWorkspace";
 import {
@@ -24,18 +22,15 @@ export type RaamstudioDossierChoice = {
 };
 
 export function RaamstudioPanel({
-  dossiers,
   selected,
   missing,
-  intro,
 }: {
-  dossiers: RaamstudioDossierChoice[];
+  dossiers?: RaamstudioDossierChoice[];
   selected: RaamstudioDossierOpen | null;
   missing: boolean;
   intro?: string | null;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
   const [over, setOver] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [project, setProject] = useState<RaamstudioProject | null>(null);
@@ -54,60 +49,18 @@ export function RaamstudioPanel({
     }
   }
 
-  const visible = useMemo(
-    () => dossiers.filter((dossier) => raamstudioDossierMatches(dossier, query)),
-    [dossiers, query],
-  );
-
   return (
     <div className={cn("mx-auto flex w-full flex-col", selected ? "max-w-none gap-2" : "max-w-4xl gap-6")}>
       {selected ? null : (
-      <section className="space-y-2">
-        <div className="tilo-frame px-3 py-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="flex shrink-0 items-center gap-2 text-base font-medium leading-none tracking-[-0.02em]">
-              <span aria-hidden className="h-4 w-[3px] shrink-0 rounded-full bg-[hsl(var(--tilo))]" />
-              RaamStudio
-            </h2>
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Zoeken …"
-              aria-label="Zoeken"
-              className="h-11 w-full rounded-full bg-[hsl(var(--canvas))] px-3 text-base sm:w-64 md:h-8 md:w-52 md:text-xs"
-              data-testid="raamstudio-dossier-search"
-            />
-          </div>
-        </div>
-        {intro ? <p className="px-1 text-sm text-muted-foreground">{intro}</p> : null}
-        {dossiers.length ? (
-          visible.length ? (
-            <ul className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.06] bg-card" data-testid="raamstudio-dossiers">
-              {visible.map((dossier) => (
-                <li key={dossier.id}>
-                  <Link
-                    href={`/crm/raamstudio?dossier=${dossier.id}`}
-                    className="block px-4 py-3 text-base hover:bg-accent md:text-sm"
-                  >
-                    <span className="font-medium">{dossier.number ?? "Zonder nummer"}</span>
-                    <span className="text-muted-foreground"> · {dossier.name ?? "Zonder projectbeschrijving"}</span>
-                    {dossier.customer ? <span className="mt-1 block text-sm text-muted-foreground md:text-xs">{dossier.customer}</span> : null}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">Geen offertedossier gevonden.</p>
-          )
-        ) : (
-          <p className="text-sm text-muted-foreground">Nog geen offertedossiers.</p>
-        )}
-      </section>
+        <p className="text-sm text-muted-foreground">
+          Open RaamStudio vanuit een offertedossier.{" "}
+          <Link href="/crm/dossiers" className="underline">Offertedossiers</Link>
+        </p>
       )}
 
       {missing ? <p className="text-sm text-muted-foreground">Dit dossier is niet gevonden.</p> : null}
 
-      {selected ? <RaamstudioWorkspace key={selected.id} dossier={selected} dossiers={dossiers} /> : null}
+      {selected ? <RaamstudioWorkspace key={selected.id} dossier={selected} /> : null}
 
       {selected ? null : (
       <>

@@ -212,7 +212,7 @@ describe("readRaamstudioProject", () => {
 });
 
 describe("RaamStudio menu", () => {
-  it("adds one sidebar item and leaves the sales items in place", () => {
+  it("stays out of the sidebar and leaves the sales items in place", () => {
     const item = getCrmMenuItem({
       localizations: {
         title: "Verkoop",
@@ -229,7 +229,7 @@ describe("RaamStudio menu", () => {
       ["Offertedossiers", "/crm/dossiers"],
       ["Offertes", "/crm/offertes"],
       ["Offertebox", "/crm/offertebox"],
-      ["RaamStudio", "/crm/raamstudio"],
     ]);
+    expect(item.items?.some((entry) => entry.url === "/crm/raamstudio")).toBe(false);
   });
 });

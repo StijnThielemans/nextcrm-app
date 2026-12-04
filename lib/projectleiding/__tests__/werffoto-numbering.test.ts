@@ -8,6 +8,7 @@ import {
   isHeicWerffotoName,
   isWerffotoFileName,
   parseWerffotoNumberingPayload,
+  sitePhotoWindowNumbers,
   werffotoDisplayQuery,
   werffotoPdfPayload,
   wheelZoom,
@@ -347,5 +348,26 @@ describe("bestanden photos", () => {
     expect(parseWerffotoNumberingPayload("{\"floorCode\":\"0\"}")).toBeNull();
     expect(werffotoPdfPayload({ payload: "JVBERi0" })).toBe("JVBERi0");
     expect(werffotoPdfPayload("JVBERi0")).toBeNull();
+  });
+
+  it("lists only numbers that already stand on a site photo", () => {
+    const stored = [{
+      documentId: "photo-1",
+      annotations: [
+        { number: "0.1", rect: [0, 0, 8, 8] },
+        { number: "geen-nummer", rect: [0, 0, 8, 8] },
+      ],
+    }, {
+      documentId: "missing",
+      annotations: [{ number: "0.4", rect: [0, 0, 8, 8] }],
+    }, {
+      documentId: "plan",
+      annotations: [{ number: "0.5", rect: [0, 0, 8, 8] }],
+    }];
+    expect(sitePhotoWindowNumbers(stored, [
+      { id: "photo-1", name: "werf.jpg" },
+      { id: "plan", name: "grondplan.pdf" },
+    ])).toEqual([{ number: "0.1", photoName: "werf.jpg" }]);
+    expect(sitePhotoWindowNumbers([], [{ id: "photo-1", name: "werf.jpg" }])).toEqual([]);
   });
 });
