@@ -6,17 +6,15 @@ import { FacturatieBlok, FacturatieScherm } from "@/components/facturatie/Factur
 import getFacturatieMenuItem from "@/app/[locale]/(routes)/components/menu-items/Facturatie";
 import {
   FACTURATIE_SCHERMEN,
-  LEGE_BEDRAG,
   OUDERDOM_EMMERS,
   STATUS_TEGELS,
 } from "@/lib/facturatie/scherm";
+import { bedrag, euro, inclCent, tegelCent, VOORBEELD_FACTUREN } from "@/lib/facturatie/voorbeelden";
 
 jest.mock("@/i18n/navigation", () => ({
   Link: ({ href, children, ...rest }: { href: string; children?: React.ReactNode }) =>
     React.createElement("a", { href, ...rest }, children),
 }));
-
-const bedrag = /€|\b\d+[.,]\d{2}\b/;
 
 function html(node: React.ReactElement) {
   return renderToStaticMarkup(node);
@@ -36,45 +34,62 @@ describe("Facturatie zoals Exact", () => {
     ]);
   });
 
-  it("toont factuur, klant, datum, openstaand, betaald en vervallen zonder bedragen", () => {
-    const page = html(<FacturatieScherm stap="openstaand" />);
-    expect(page).toContain("Factuur");
-    expect(page).toContain("Klant");
-    expect(page).toContain("Datum");
-    expect(page).toContain("Openstaand");
-    expect(page).toContain("Betaald");
-    expect(page).toContain("Vervallen");
-    expect(page).toContain("Achterstallig");
-    expect(page).not.toMatch(bedrag);
-    expect(page.match(new RegExp(LEGE_BEDRAG, "g"))!.length).toBeGreaterThan(0);
+  it("toont voorbeeldfacturen met klant, datum, regels en bedragen", () => {
+    const open = html(<FacturatieScherm stap="openstaand" />);
+    expect(open).toContain("Voorbeeldklant De Linde");
+    expect(open).toContain("Voorbeeldklant Hofstraat");
+    expect(open).toContain("12-11-2026");
+    expect(open).toContain("Glas helder");
+    expect(open).toContain(bedrag(inclCent(VOORBEELD_FACTUREN[1])));
+    expect(open).not.toContain("Voorbeeldklant Parkzicht");
+    expect(open).toContain("Geen echte boeking");
+
+    const betaald = html(<FacturatieScherm stap="betaald" />);
+    expect(betaald).toContain("Voorbeeldklant Parkzicht");
+    expect(betaald).toContain("Onderhoud draai-kiep");
+    expect(betaald).toContain(bedrag(inclCent(VOORBEELD_FACTUREN[3])));
+
+    const vervallen = html(<FacturatieScherm stap="vervallen" />);
+    expect(vervallen).toContain("64 dagen");
+    expect(vervallen).toContain("Schuifraam");
+
+    const totalen = tegelCent();
+    const overzicht = html(<FacturatieScherm stap="overzicht" />);
+    expect(overzicht).toContain(euro(totalen.openstaand));
+    expect(overzicht).toContain(euro(totalen.betaald));
+    expect(overzicht).toContain(euro(totalen.vervallen));
+    expect(overzicht).toContain("Chassis voorgevel");
 
     for (const scherm of FACTURATIE_SCHERMEN) {
-      const view = html(<FacturatieScherm stap={scherm.id} />);
-      expect(view).not.toMatch(bedrag);
-      expect(view).toContain(scherm.pad.replaceAll(">", "&gt;"));
+      expect(html(<FacturatieScherm stap={scherm.id} />)).toContain("Geen echte boeking");
     }
   });
 
-  it("zet hetzelfde lege blok op een project en een servicedossier", () => {
+  it("zet hetzelfde gevulde voorbeeld op een project en een servicedossier", () => {
     const blok = html(<FacturatieBlok scope={{ soort: "project", naam: "1000000126" }} />);
     expect(blok).toContain('data-testid="facturatie-blok"');
     expect(blok).toContain("1000000126");
-    expect(blok).toContain("Nog geen conceptfacturen");
+    expect(blok).toContain("data-testid=\"facturatie-regel\"");
+    expect(blok).toContain("Voorbeeldklant Ramenshop");
+    expect(blok).toContain(euro(tegelCent().openstaand));
     for (const tegel of STATUS_TEGELS) expect(blok).toContain(tegel.label);
-    expect(blok).not.toMatch(bedrag);
 
     const dienst = html(<FacturatieBlok scope={{ soort: "dienst-na-verkoop", naam: "DNV-1" }} />);
     expect(dienst).toContain("dossier DNV-1");
-    expect(dienst).not.toMatch(bedrag);
+    expect(dienst).toContain("Plaatsing");
+    expect(dienst).toContain("Geen echte boeking");
   });
 
-  it("houdt de ouderdomsemmers en de factuurflow leeg", () => {
+  it("vult aanmaken, afdrukken en de ouderdom met het voorbeeld", () => {
     const page = html(<FacturatieScherm stap="ouderdom" />);
     for (const emmer of OUDERDOM_EMMERS) expect(page).toContain(emmer);
+    expect(page).toContain(euro(tegelCent().vervallen));
     const aanmaken = html(<FacturatieScherm stap="aanmaken" />);
-    expect(aanmaken).toContain("Besteld door");
-    expect(aanmaken).toContain("Factuur voor");
+    expect(aanmaken).toContain("Voorbeeldklant Ramenshop");
+    expect(aanmaken).toContain("value=\"1.250,00\"");
+    expect(aanmaken).toContain("Chassis voorgevel");
     expect(html(<FacturatieScherm stap="aanmaken" actie="opslaan" />)).toContain("Nog niet opgeslagen");
     expect(html(<FacturatieScherm stap="afdrukken" />)).toContain("Peppol");
+    expect(html(<FacturatieScherm stap="afdrukken" />)).toContain("VOORBEELD-CONCEPT");
   });
 });
