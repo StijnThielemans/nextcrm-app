@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
 import { euro } from "@/lib/sales/labels";
 import { newestQuotePdf, type QuotePositionView } from "@/lib/sales/quote-positions";
 
@@ -53,32 +54,30 @@ export function QuotePositionsSection({ dossierId, quotes }: { dossierId: string
   }, [dossierId, pdfId]);
 
   return (
-    <section className="tilo-frame min-w-0 space-y-4 p-5 text-sm" aria-label={t("positions.title")} data-quote-positions="">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-sm font-medium">
-            <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-            {t("positions.title")}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t("positions.lead")}</p>
-        </div>
-        {pdfs.length > 0 && (
-          <label className="w-full max-w-sm space-y-1 text-sm">
-            <span>{t("positions.choose")}</span>
-            <select
-              className="flex h-9 w-full rounded-md border bg-transparent px-2"
-              value={pdfId}
-              data-quote-pdf=""
-              onChange={(event) => setPdfId(event.target.value)}
-            >
-              <option value="">{t("positions.placeholder")}</option>
-              {pdfs.map((quote) => (
-                <option key={quote.pdfId} value={quote.pdfId}>{quote.pdfName}</option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+    <CollapsibleBlock
+      title={t("positions.title")}
+      titleClassName="text-sm font-medium"
+      className="tilo-frame min-w-0 space-y-4 p-5 text-sm"
+      bodyClassName="space-y-4"
+      quotePositions
+      actions={pdfs.length > 0 ? (
+        <label className="w-full max-w-sm space-y-1 text-sm">
+          <span>{t("positions.choose")}</span>
+          <select
+            className="flex h-9 w-full rounded-md border bg-transparent px-2"
+            value={pdfId}
+            data-quote-pdf=""
+            onChange={(event) => setPdfId(event.target.value)}
+          >
+            <option value="">{t("positions.placeholder")}</option>
+            {pdfs.map((quote) => (
+              <option key={quote.pdfId} value={quote.pdfId}>{quote.pdfName}</option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+    >
+      <p className="text-sm text-muted-foreground">{t("positions.lead")}</p>
       {pdfs.length === 0 && (
         <p className="text-sm" data-quote-positions-empty="">{t("positions.noQuotePdf")}</p>
       )}
@@ -118,6 +117,6 @@ export function QuotePositionsSection({ dossierId, quotes }: { dossierId: string
           })}
         </ul>
       )}
-    </section>
+    </CollapsibleBlock>
   );
 }

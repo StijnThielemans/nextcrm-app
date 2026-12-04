@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
+import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
 import { setInstallationCrewAction, setProjectOverviewAction } from "@/actions/crm/sales/actions";
 import {
   FINISHES,
@@ -32,15 +33,6 @@ const control =
 const line = "grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2";
 const sheet = "grid grid-cols-1 gap-px bg-[hsl(215_14%_84%)] md:grid-cols-2 xl:grid-cols-3 dark:bg-[hsl(210_8%_26%)]";
 const cell = "min-w-0 bg-white p-3 dark:bg-card";
-
-function CardTitle({ children }: { children: ReactNode }) {
-  return (
-    <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
-      <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-      {children}
-    </h3>
-  );
-}
 
 type Draft = {
   truck: TruckId | "";
@@ -123,12 +115,35 @@ type FieldBlock = "algemeen" | "plaatsing";
 
 function Block({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
-    <section className="space-y-2" data-testid={`project-section-${id}`} aria-labelledby={`project-heading-${id}`}>
-      <h2 id={`project-heading-${id}`} className="flex items-center gap-2 text-xs font-medium">
-        <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-        {label}
-      </h2>
-      <div data-testid={`project-panel-${id}`}>{children}</div>
+    <CollapsibleBlock
+      title={label}
+      titleId={`project-heading-${id}`}
+      testId={`project-section-${id}`}
+      panelTestId={`project-panel-${id}`}
+      className="space-y-2"
+      titleClassName="text-xs font-medium"
+    >
+      {children}
+    </CollapsibleBlock>
+  );
+}
+
+function FieldCard({
+  testId,
+  title,
+  leading,
+  children,
+}: {
+  testId?: string;
+  title: ReactNode;
+  leading?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <section className={cell} data-testid={testId}>
+      <CollapsibleBlock title={title} heading="h3" leading={leading} titleClassName="text-xs font-medium" className="space-y-2">
+        {children}
+      </CollapsibleBlock>
     </section>
   );
 }
@@ -251,21 +266,21 @@ export function ProjectDossierFields({
         <section className="tilo-frame overflow-hidden" data-testid="project-dossier-fields">
           <div className={sheet}>
             <div className={cell}>{product}</div>
-            <section className={cell} data-testid="project-screens">
-              <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
-                <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="size-5 md:size-3.5"
-                    checked={draft.hasScreens}
-                    disabled={pending}
-                    data-field="has-screens"
-                    onChange={(event) => edit({ hasScreens: event.target.checked }, true, "algemeen")}
-                  />
-                  {p("screens")}
-                </label>
-              </h3>
+            <FieldCard
+              testId="project-screens"
+              title={p("screens")}
+              leading={(
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0 md:size-3.5"
+                  checked={draft.hasScreens}
+                  disabled={pending}
+                  data-field="has-screens"
+                  aria-label={p("screens")}
+                  onChange={(event) => edit({ hasScreens: event.target.checked }, true, "algemeen")}
+                />
+              )}
+            >
               {draft.hasScreens && (
                 <div className="space-y-1">
                   <TextField label={p("screenFabric")} field="screen-fabric" value={draft.screenFabric} disabled={pending} onChange={(screenFabric) => edit({ screenFabric }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
@@ -277,22 +292,22 @@ export function ProjectDossierFields({
                   </Choice>
                 </div>
               )}
-            </section>
-            <section className={cell} data-testid="project-shutters">
-              <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
-                <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="size-5 md:size-3.5"
-                    checked={draft.hasShutters}
-                    disabled={pending}
-                    data-field="has-shutters"
-                    onChange={(event) => edit({ hasShutters: event.target.checked }, true, "algemeen")}
-                  />
-                  {p("shutters")}
-                </label>
-              </h3>
+            </FieldCard>
+            <FieldCard
+              testId="project-shutters"
+              title={p("shutters")}
+              leading={(
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0 md:size-3.5"
+                  checked={draft.hasShutters}
+                  disabled={pending}
+                  data-field="has-shutters"
+                  aria-label={p("shutters")}
+                  onChange={(event) => edit({ hasShutters: event.target.checked }, true, "algemeen")}
+                />
+              )}
+            >
               {draft.hasShutters && (
                 <div className="space-y-1">
                   <TextField label={p("shutterSlat")} field="shutter-slat" value={draft.shutterSlat} disabled={pending} onChange={(shutterSlat) => edit({ shutterSlat }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
@@ -304,9 +319,8 @@ export function ProjectDossierFields({
                   </Choice>
                 </div>
               )}
-            </section>
-            <section className={cell} data-testid="project-hardware">
-              <CardTitle>{p("groupHardware")}</CardTitle>
+            </FieldCard>
+            <FieldCard testId="project-hardware" title={p("groupHardware")}>
               <div className="space-y-1">
                 <Choice label={p("handles")} field="handle" value={draft.handle} disabled={pending} onChange={(handle) => edit({ handle: handle as HandleId | "", handleNote: handle === "OTHER" ? latest.current.handleNote : "" }, true, "algemeen")}>
                   <option value="TOUCH">{p("handleTouch")}</option>
@@ -337,15 +351,14 @@ export function ProjectDossierFields({
                 </Choice>
                 <Flag label={p("slidingButton")} field="sliding-button" checked={draft.slidingHandleButton} disabled={pending} onChange={(slidingHandleButton) => edit({ slidingHandleButton }, true, "algemeen")} />
               </div>
-            </section>
-            <section className={cell} data-testid="project-technical">
-              <CardTitle>{p("technical")}</CardTitle>
+            </FieldCard>
+            <FieldCard testId="project-technical" title={p("technical")}>
               <div className="space-y-1">
                 <TextField label={p("techEpb")} field="tech-epb" value={draft.techEpb} maxLength={TECH_MAX} disabled={pending} onChange={(techEpb) => edit({ techEpb }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
                 <TextField label={p("techAcoustics")} field="tech-acoustics" value={draft.techAcoustics} maxLength={TECH_MAX} disabled={pending} onChange={(techAcoustics) => edit({ techAcoustics }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
                 <TextField label={p("techSpec")} field="tech-spec" value={draft.techSpec} maxLength={TECH_MAX} disabled={pending} onChange={(techSpec) => edit({ techSpec }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
               </div>
-            </section>
+            </FieldCard>
             {extra ? <div className={cell}>{extra}</div> : null}
           </div>
           {errorAt === "algemeen" && error ? <div className="px-3 py-2">{blockError("algemeen")}</div> : null}

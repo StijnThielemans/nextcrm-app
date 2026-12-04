@@ -46,6 +46,7 @@ import type { PendingOfferteboxAttachment } from "@/lib/sales/offertebox-filing"
 import { DossierFiles } from "./DossierFiles";
 import { QuotePositionsSection } from "./QuotePositionsSection";
 import { DossierProjectDialog } from "./DossierProjectDialog";
+import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
 import { AddressLink } from "@/components/crm/AddressLink";
 import { playLostCry } from "@/components/crm/lost-cry";
 import { playWinConfetti } from "@/components/crm/win-confetti";
@@ -80,15 +81,6 @@ function AcceptedQuoteName({ dossier }: { dossier: DossierDetail }) {
         );
       })}
     </>
-  );
-}
-
-function SectionTitle({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="flex items-center gap-2 text-sm font-medium">
-      <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-      {children}
-    </h2>
   );
 }
 
@@ -457,22 +449,23 @@ export function DossierPanel({
         </DialogContent>
       </Dialog>
       <section className="grid items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-        <div className="tilo-frame p-3 text-sm xl:col-span-2">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <SectionTitle>{t("customerAndDossier")}</SectionTitle>
-            {!dossier.terminal && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="rounded-full"
-                data-testid="edit-dossier-project"
-                onClick={() => setEditingProject(true)}
-              >
-                {t("editDossier")}
-              </Button>
-            )}
-          </div>
+        <CollapsibleBlock
+          title={t("customerAndDossier")}
+          titleClassName="text-sm font-medium"
+          className="tilo-frame space-y-2 p-3 text-sm xl:col-span-2"
+          actions={!dossier.terminal ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="rounded-full"
+              data-testid="edit-dossier-project"
+              onClick={() => setEditingProject(true)}
+            >
+              {t("editDossier")}
+            </Button>
+          ) : null}
+        >
           <div className="grid gap-x-12 gap-y-1 lg:grid-cols-2">
           <div className="space-y-1">
           <Fact label={t("customer")}><Link className="underline-offset-4 hover:underline" href={`/crm/accounts/${dossier.customer.id}`}>{dossier.customer.name}</Link></Fact>
@@ -545,11 +538,14 @@ export function DossierPanel({
               }}
             />
           )}
-        </div>
+        </CollapsibleBlock>
 
         <div className="contents xl:grid xl:min-w-0 xl:content-start xl:items-start xl:gap-4">
-        <div
+        <CollapsibleBlock
+          title={t("quotes")}
+          titleClassName="text-sm font-medium"
           className={`tilo-frame min-w-0 space-y-4 p-5 text-sm max-xl:order-1 ${quoteDragging ? "bg-[hsl(183_42%_97%)]" : ""}`}
+          bodyClassName="space-y-4"
           onDragOver={(event) => {
             if (dossier.terminal) return;
             event.preventDefault();
@@ -563,10 +559,8 @@ export function DossierPanel({
             setQuoteDragging(false);
             void storeOfferte(event.dataTransfer.files[0]);
           }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <SectionTitle>{t("quotes")}</SectionTitle>
-            {!dossier.terminal && (
+          actions={!dossier.terminal ? (
+            <>
               <Button
                 type="button"
                 size="icon"
@@ -578,18 +572,19 @@ export function DossierPanel({
               >
                 <Plus />
               </Button>
-            )}
-            <input
-              ref={quoteInput}
-              className="sr-only"
-              type="file"
-              accept="application/pdf,.pdf"
-              onChange={(event) => {
-                void storeOfferte(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
-          </div>
+              <input
+                ref={quoteInput}
+                className="sr-only"
+                type="file"
+                accept="application/pdf,.pdf"
+                onChange={(event) => {
+                  void storeOfferte(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+            </>
+          ) : null}
+        >
           {quoteRows.length === 0 && <p className="text-muted-foreground">{t("noQuotes")}</p>}
           {quoteRows.length > 0 && (
             <div className="overflow-x-auto">
@@ -769,7 +764,7 @@ export function DossierPanel({
               </form>
             </DialogContent>
           </Dialog>
-        </div>
+        </CollapsibleBlock>
 
         <div className="min-w-0 max-xl:order-3">
         <DossierFiles
@@ -785,8 +780,12 @@ export function DossierPanel({
           <DossierPlanningAppointments appointments={appointments} testId="dossier-appointments" />
         </div>
 
-        <section className="tilo-frame min-w-0 space-y-4 p-5 max-xl:order-5" aria-label={t("followUp")}>
-          <SectionTitle>{t("followUp")}</SectionTitle>
+        <CollapsibleBlock
+          title={t("followUp")}
+          titleClassName="text-sm font-medium"
+          className="tilo-frame min-w-0 space-y-4 p-5 text-sm max-xl:order-5"
+          bodyClassName="space-y-4"
+        >
           <ul className="tilo-rows text-sm">
             {dossier.channels.map((event) => (
               <li key={event.id} className="py-2">
@@ -822,7 +821,7 @@ export function DossierPanel({
               <Button type="submit" variant="secondary" disabled={busy}>{t("addFollowUp")}</Button>
             </form>
           )}
-        </section>
+        </CollapsibleBlock>
         </div>
 
         <div className="contents xl:grid xl:min-w-0 xl:content-start xl:items-start xl:gap-4">

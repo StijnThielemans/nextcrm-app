@@ -63,7 +63,7 @@ function expand(node: unknown): unknown {
   const el = node as El;
   if (typeof el.type === "function") {
     const name = (el.type as { name?: string }).name;
-    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block") {
+    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock") {
       if (name === "ProjectDossierFields") resetHooks();
       return expand((el.type as (props: unknown) => unknown)(el.props));
     }

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
+import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
 import { setProjectOverviewAction } from "@/actions/crm/sales/actions";
 import {
   CHECK_IN_MAX,
@@ -113,11 +114,13 @@ export function ProjectSpecFields({
   }
 
   return (
-    <div data-testid="project-joinery">
-      <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
-        <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-        {p("groupJoinery")}
-      </h3>
+    <CollapsibleBlock
+      title={p("groupJoinery")}
+      testId="project-joinery"
+      heading="h3"
+      titleClassName="text-xs font-medium"
+      className="space-y-2"
+    >
       <div className="space-y-1">
       <div className={line} data-field="measurement-date" data-empty={date ? "false" : "true"}>
         <label className={fieldLabel} htmlFor="project-measurement-date">
@@ -256,7 +259,7 @@ export function ProjectSpecFields({
         </p>
       )}
       </div>
-    </div>
+    </CollapsibleBlock>
   );
 }
 
@@ -293,9 +296,13 @@ export function ProjectNotesField({ projectId, value }: { projectId: string; val
   }
 
   return (
-    <div className={`${line} md:items-start`} data-field="remark-project" data-empty={text.trim() ? "false" : "true"}>
-      <label className={fieldLabel} htmlFor="project-notes">{p("remarkProject")}</label>
-      <div className="min-w-0">
+    <CollapsibleBlock
+      title={p("remarkProject")}
+      heading="h3"
+      titleClassName="text-xs font-medium"
+      className="space-y-2"
+    >
+      <div data-field="remark-project" data-empty={text.trim() ? "false" : "true"}>
         <textarea
           id="project-notes"
           data-testid="project-notes"
@@ -303,6 +310,7 @@ export function ProjectNotesField({ projectId, value }: { projectId: string; val
           maxLength={PROJECT_NOTE_MAX}
           rows={4}
           disabled={pending}
+          aria-label={p("remarkProject")}
           onChange={(event) => {
             latest.current = event.target.value;
             setText(event.target.value);
@@ -315,7 +323,7 @@ export function ProjectNotesField({ projectId, value }: { projectId: string; val
         />
         {error && <p className="mt-1 text-[12px] text-destructive" role="alert">{error}</p>}
       </div>
-    </div>
+    </CollapsibleBlock>
   );
 }
 

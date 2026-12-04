@@ -16,6 +16,7 @@ import { DossierFiles } from "../../../crm/dossiers/[dossierId]/DossierFiles";
 import { ProjectDossierFields } from "./ProjectDossierFields";
 import { CheckInField, ProjectNotesField, ProjectSpecFields } from "./ProjectOverviewFields";
 import { PlanningWorkDays } from "./PlanningWorkDays";
+import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
 import { ServiceDossierBlock } from "@/components/service/ServiceDossierBlock";
 import type { ServiceBlock } from "@/lib/service/data";
 import { Positieoverzicht } from "./Positieoverzicht";
@@ -56,8 +57,7 @@ function AddressLines({
   lines: { label: string; field: string; value?: string | null; node?: ReactNode }[];
 }) {
   return (
-    <div data-testid={testId}>
-      <BlockTitle>{title}</BlockTitle>
+    <CollapsibleBlock title={title} testId={testId} titleClassName="text-xs font-medium" className="space-y-2">
       <dl className="space-y-1">
         {lines.map((line) => {
           const shown = text(line.value);
@@ -70,7 +70,7 @@ function AddressLines({
           );
         })}
       </dl>
-    </div>
+    </CollapsibleBlock>
   );
 }
 
@@ -148,8 +148,13 @@ function ReadRow({ label, field, value, children, testId }: { label: string; fie
 
 function ProjectIdentity({ project, group, customerName, t, p }: { project: ProjectScreenData; group: string; customerName: ReactNode; t: SalesText; p: SalesText }) {
   return (
-    <div data-testid="project-identity">
-      <h3 className="pb-1 text-sm font-medium md:text-[13px]">{p("groupProject")}</h3>
+    <CollapsibleBlock
+      title={p("groupProject")}
+      testId="project-identity"
+      heading="h3"
+      titleClassName="text-sm font-medium md:text-[13px]"
+      className="space-y-1"
+    >
       <ReadRow label={t("name")} field="name" value={project.name} />
       <ReadRow label={t("customer")} field="customer" value={project.customerName}>{customerName}</ReadRow>
       <ReadRow label={p("contact")} field="contact" value={project.contactName} />
@@ -158,7 +163,7 @@ function ProjectIdentity({ project, group, customerName, t, p }: { project: Proj
       <ReadRow label={p("type")} field="type" value={group} />
       <ReadRow label={t("priceRequestDate")} field="price-request-date" value={project.priceRequestDate} />
       <CheckInField projectId={project.id} value={project.checkIn} />
-    </div>
+    </CollapsibleBlock>
   );
 }
 
@@ -173,21 +178,17 @@ function ProjectSections({
     <div className="space-y-3" data-testid="project-sections">
       {before}
       {sections.map((section) => (
-        <section
+        <CollapsibleBlock
           key={section.id}
+          title={section.label}
+          titleId={`project-heading-${section.id}`}
+          testId={`project-section-${section.id}`}
+          panelTestId={`project-panel-${section.id}`}
           className="space-y-2"
-          data-testid={`project-section-${section.id}`}
-          aria-labelledby={`project-heading-${section.id}`}
+          titleClassName="text-xs font-medium"
         >
-          <h2
-            id={`project-heading-${section.id}`}
-            className="flex items-center gap-2 text-xs font-medium"
-          >
-            <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-            {section.label}
-          </h2>
-          <div data-testid={`project-panel-${section.id}`}>{section.content}</div>
-        </section>
+          {section.content}
+        </CollapsibleBlock>
       ))}
     </div>
   );
