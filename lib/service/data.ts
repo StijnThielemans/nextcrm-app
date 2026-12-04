@@ -10,6 +10,7 @@ import { isAccountRole, isVatChoice, type AccountRole, type VatChoice } from "@/
 import { asDate, dateKey, jobId, planningColleagueName, type PlanningJobDraft, type ServiceQueueCard } from "@/lib/sales/planning";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
 import { ServiceError } from "./errors";
+import { pickDossierAddress, type MapDossierInput } from "./kaart";
 import {
   COMPONENT_LABEL,
   isServiceComponent,
@@ -641,6 +642,52 @@ export async function listServiceDossiers(user: AuthzUser, filter: {
     mapped = mapped.filter((row) => todayIds.has(row.id));
   }
   return mapped;
+}
+
+export async function listOpenMapDossiers(user: AuthzUser): Promise<MapDossierInput[]> {
+  const rows = await prismadb.crm_ServiceDossiers.findMany({
+    where: { ...serviceWhere(user), status: { notIn: ["AFGEROND", "GESLOTEN"] } },
+    select: {
+      id: true,
+      number: true,
+      title: true,
+      status: true,
+      street: true,
+      postal_code: true,
+      city: true,
+      country: true,
+      account: { select: { name: true } },
+      assignee: { select: { name: true, email: true, account_name: true } },
+      interventions: {
+        select: { street: true, postal_code: true, city: true, country: true, status: true },
+        orderBy: { queued_at: "desc" },
+      },
+    },
+    orderBy: { reported_at: "desc" },
+    take: 500,
+  });
+  return rows.filter((row) => isOpenStatus(row.status)).map((row) => {
+    const address = pickDossierAddress(
+      { street: row.street, postalCode: row.postal_code, city: row.city, country: row.country },
+      row.interventions.map((visit) => ({
+        street: visit.street,
+        postalCode: visit.postal_code,
+        city: visit.city,
+        country: visit.country,
+        finished: visit.status === "AFGEROND",
+      })),
+    );
+    return {
+      id: row.id,
+      number: row.number,
+      title: row.title,
+      status: row.status,
+      statusLabel: STATUS_LABEL[row.status],
+      customer: row.account.name,
+      assignee: personName(row.assignee),
+      ...address,
+    };
+  });
 }
 
 export type ServiceBlock = {

@@ -12,9 +12,14 @@ export default async function ServiceDashboardPage(props: { searchParams: Promis
       title="Dienst na verkoop"
       description="Servicemeldingen en interventies."
       actions={
-        <Link href="/dienst-na-verkoop/dossiers/nieuw" className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm">
-          + Nieuw dossier
-        </Link>
+        <span className="flex flex-wrap gap-2">
+          <Link href="/dienst-na-verkoop/kaart" className="inline-flex min-h-11 items-center rounded-full bg-[hsl(var(--tilo-deep))] px-4 text-sm text-white">
+            Kaart
+          </Link>
+          <Link href="/dienst-na-verkoop/dossiers/nieuw" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm">
+            + Nieuw dossier
+          </Link>
+        </span>
       }
     >
       <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
