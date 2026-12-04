@@ -107,9 +107,21 @@ describe("service map", () => {
     expect(open.dossiers[0]?.nearestExample).toMatch(/Voorbeeldwagen/);
     expect(open.dossiers[0]?.nearestExample).toMatch(/Geen live positie/);
 
-    const closed = buildServiceMap([dossier({ status: "GESLOTEN", customer: "Gesloten Klant" })], 4);
-    expect(closed.dossiers).toEqual([]);
-    expect(closed.interventions).toEqual([]);
+    const closed = buildServiceMap([
+      dossier({ id: "closed", status: "GESLOTEN", statusLabel: "Gesloten", customer: "Gesloten Klant", city: "Aalst", postalCode: "9300" }),
+      dossier({ id: "done", number: "DNV-8", status: "AFGEROND", statusLabel: "Afgerond", customer: "Klaar Klant", city: "Kortrijk", postalCode: "8500" }),
+    ], 4);
+    expect(closed.dossiers.map((row) => row.status).sort()).toEqual(["AFGEROND", "GESLOTEN"]);
+    expect(closed.dossiers.find((row) => row.status === "GESLOTEN")?.color).toBe(STATUS_COLOR.GESLOTEN);
+    expect(closed.dossiers.find((row) => row.status === "AFGEROND")?.color).toBe(STATUS_COLOR.AFGEROND);
+    expect(closed.dossiers.find((row) => row.status === "GESLOTEN")?.municipality).toBe("Aalst");
+    const closedPage = html(<ServiceKaart model={closed} />);
+    expect(closedPage).toContain("Gesloten Klant");
+    expect(closedPage).toContain("Klaar Klant");
+    expect(closedPage).toContain(`fill="${STATUS_COLOR.GESLOTEN}"`);
+    expect(closedPage).toContain(`fill="${STATUS_COLOR.AFGEROND}"`);
+    expect(closedPage).toContain('data-status="GESLOTEN"');
+    expect(closedPage).toContain('data-status="AFGEROND"');
 
     const abroad = buildServiceMap([dossier({ city: "Gent", country: "Nederland", customer: "Buitenland" })], 4);
     expect(abroad.dossiers[0]?.lat).toBeNull();

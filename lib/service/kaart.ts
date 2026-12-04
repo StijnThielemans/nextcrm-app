@@ -1,7 +1,6 @@
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import { worldPixel } from "./google-map";
 import { STATUS_COLOR, type ServicePlanStatus, type ServiceStatus } from "./labels";
-import { isOpenStatus } from "./rules";
 
 /** Approximate center of a Flemish municipality. A public place, not a customer address. */
 export type FlemishMunicipality = {
@@ -134,7 +133,7 @@ export const EXAMPLE_VAN_COUNT = 5;
 export const TRACK_AND_TRACE_NOTICE =
   "De koppeling met track and trace moet nog gemaakt worden. De wagens op de kaart zijn voorbeeldwagens in willekeurige Vlaamse gemeenten, geen live posities van collega's.";
 
-export const NO_OPEN_DOSSIERS = "Geen echte openstaande dossiers of interventies.";
+export const NO_OPEN_DOSSIERS = "Geen dossiers.";
 
 export const MUNICIPALITY_PIN_NOTE =
   "Een punt staat op de gemeente uit het dossier of de interventie, niet op een huisadres.";
@@ -446,8 +445,7 @@ function visitParts(dossier: AddressParts, visit: AddressParts): AddressParts {
 }
 
 export function buildServiceMap(rows: MapDossierInput[], seed: number): ServiceMapModel {
-  const open = rows.filter((row) => isOpenStatus(row.status));
-  const dossiers = open.map((row): DossierMapPoint => ({
+  const dossiers = rows.map((row): DossierMapPoint => ({
     id: row.id,
     dossierId: row.id,
     kind: "dossier",
@@ -462,7 +460,7 @@ export function buildServiceMap(rows: MapDossierInput[], seed: number): ServiceM
     nearestExample: null,
     ...locate(row),
   }));
-  const interventions = open.flatMap((row) => (row.visits ?? [])
+  const interventions = rows.flatMap((row) => (row.visits ?? [])
     .filter((visit) => visit.status !== "AFGEROND")
     .map((visit): DossierMapPoint => ({
       id: visit.id,
