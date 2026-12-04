@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { saveRaamficheNoteAction } from "@/actions/crm/projectleiding/raamfiches";
+import { saveRaamficheNoteAction, saveRaamfichePdfAction } from "@/actions/crm/projectleiding/raamfiches";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { buildRaamfichePdf } from "@/lib/projectleiding/raamfiche-pdf";
 import type { FichePhoto, FichePicture, Raamfiche, RaamficheBoard } from "@/lib/projectleiding/raamfiches";
 
 const column = "flex min-w-0 flex-col gap-1";
@@ -20,6 +22,48 @@ function planSrc(picture: FichePicture): string {
     h: String(picture.clip.h),
   });
   return `/api/crm/raamstudio/plan-page?${params}`;
+}
+
+type ImageBox = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  naturalWidth: number;
+  naturalHeight: number;
+};
+
+function useImageFrame(resetKey: string) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [box, setBox] = useState<ImageBox | null>(null);
+
+  function measure() {
+    const frame = frameRef.current;
+    const img = imgRef.current;
+    if (!frame || !img) return;
+    const outer = frame.getBoundingClientRect();
+    const inner = img.getBoundingClientRect();
+    if (inner.width < 1 || inner.height < 1 || img.naturalWidth < 1 || img.naturalHeight < 1) return;
+    setBox({
+      left: inner.left - outer.left,
+      top: inner.top - outer.top,
+      width: inner.width,
+      height: inner.height,
+      naturalWidth: img.naturalWidth,
+      naturalHeight: img.naturalHeight,
+    });
+  }
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(img);
+    return () => observer.disconnect();
+  }, [resetKey]);
+
+  return { frameRef, imgRef, box, measure };
 }
 
 function Marks({ picture }: { picture: FichePicture }) {
@@ -65,6 +109,7 @@ function PlanColumn({
 }) {
   const [failed, setFailed] = useState(false);
   const key = picture ? `${picture.documentId}:${picture.page}:${picture.clip.x}:${picture.clip.y}:${picture.clip.w}:${picture.clip.h}` : "";
+  const frame = useImageFrame(key);
   useEffect(() => {
     setFailed(false);
   }, [key]);
@@ -75,74 +120,111 @@ function PlanColumn({
       {!picture || failed ? (
         <p className={emptyBox}>{failed ? "De tekening kon niet worden getoond." : empty}</p>
       ) : (
-        <div className="relative inline-block max-w-full">
+        <div ref={frame.frameRef} className="relative max-w-full self-start">
           {/* The crop is a slice of the plan stored on the dossier. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            ref={frame.imgRef}
             src={planSrc(picture)}
             alt={title}
             className="block h-auto max-h-72 w-auto max-w-full rounded border bg-white"
+            onLoad={() => frame.measure()}
             onError={() => setFailed(true)}
           />
-          <Marks picture={picture} />
+          {frame.box && (
+            <div
+              className="pointer-events-none absolute"
+              style={{ left: frame.box.left, top: frame.box.top, width: frame.box.width, height: frame.box.height }}
+            >
+              <Marks picture={picture} />
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function PhotoColumn({ photo }: { photo: FichePhoto | null }) {
+function PhotoColumn({
+  title,
+  testId,
+  photo,
+  empty,
+}: {
+  title: string;
+  testId: string;
+  photo: FichePhoto | null;
+  empty: string;
+}) {
   const [failed, setFailed] = useState(false);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const frame = useImageFrame(photo?.url ?? "");
   useEffect(() => {
     setFailed(false);
-    setSize(null);
-  }, [photo?.documentId, photo?.number]);
+  }, [photo?.url]);
 
   return (
-    <div className={column} data-testid="raamfiche-photo" data-empty={photo && !failed ? "false" : "true"}>
-      <h3 className={heading}>Werffoto met nummer</h3>
+    <div className={column} data-testid={testId} data-empty={photo && !failed ? "false" : "true"}>
+      <h3 className={heading}>{title}</h3>
       {!photo || failed ? (
-        <p className={emptyBox}>Geen werffoto met dit nummer</p>
+        <p className={emptyBox}>{empty}</p>
       ) : (
-        <div className="relative inline-block max-w-full">
+        <div ref={frame.frameRef} className="relative max-w-full self-start">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            ref={frame.imgRef}
             src={photo.url}
             alt={photo.name}
             className="block h-auto max-h-72 w-auto max-w-full rounded border bg-white"
-            onLoad={(event) => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
+            onLoad={() => frame.measure()}
             onError={() => setFailed(true)}
           />
-          {size && size.width > 0 && size.height > 0 && (
-            <>
-              <svg viewBox={`0 0 ${size.width} ${size.height}`} className="pointer-events-none absolute inset-0 h-full w-full">
-                {photo.points && photo.points.length >= 3 ? (
-                  <polygon
-                    points={photo.points.map((point) => point.join(",")).join(" ")}
-                    fill="rgba(242,61,54,0.12)"
-                    stroke="#f23d36"
-                    strokeWidth={Math.max(2, size.width * 0.004)}
-                  />
-                ) : photo.rect && (
-                  <rect
-                    x={photo.rect[0]}
-                    y={photo.rect[1]}
-                    width={photo.rect[2] - photo.rect[0]}
-                    height={photo.rect[3] - photo.rect[1]}
-                    fill="rgba(242,61,54,0.12)"
-                    stroke="#f23d36"
-                    strokeWidth={Math.max(2, size.width * 0.004)}
-                  />
-                )}
-              </svg>
-              <span
-                className="pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#f23d36] bg-white text-[10px] font-bold text-[#f23d36]"
-                style={{ left: `${(photo.labelX / size.width) * 100}%`, top: `${(photo.labelY / size.height) * 100}%` }}
+          {frame.box && (
+            <div
+              className="pointer-events-none absolute"
+              style={{ left: frame.box.left, top: frame.box.top, width: frame.box.width, height: frame.box.height }}
+            >
+              <svg
+                viewBox={`0 0 ${frame.box.naturalWidth} ${frame.box.naturalHeight}`}
+                preserveAspectRatio="none"
+                className="absolute inset-0 h-full w-full"
               >
-                {photo.number}
-              </span>
-            </>
+                {photo.marks.map((mark, index) => mark.points && mark.points.length >= 3 ? (
+                  <polygon
+                    key={`${mark.number}-shape-${index}`}
+                    points={mark.points.map((point) => point.join(",")).join(" ")}
+                    fill="rgba(242,61,54,0.12)"
+                    stroke="#f23d36"
+                    strokeWidth={Math.max(2, frame.box?.naturalWidth ? frame.box.naturalWidth * 0.004 : 2)}
+                  />
+                ) : mark.rect ? (
+                  <rect
+                    key={`${mark.number}-shape-${index}`}
+                    x={mark.rect[0]}
+                    y={mark.rect[1]}
+                    width={mark.rect[2] - mark.rect[0]}
+                    height={mark.rect[3] - mark.rect[1]}
+                    fill="rgba(242,61,54,0.12)"
+                    stroke="#f23d36"
+                    strokeWidth={Math.max(2, frame.box?.naturalWidth ? frame.box.naturalWidth * 0.004 : 2)}
+                  />
+                ) : null)}
+              </svg>
+              {photo.marks.map((mark, index) => (
+                <span
+                  key={`${mark.number}-${index}`}
+                  data-testid="raamfiche-photo-number"
+                  data-number={mark.number}
+                  data-active={mark.active ? "true" : "false"}
+                  className={`pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#f23d36] bg-white text-[10px] font-bold text-[#f23d36] ${mark.active ? "ring-2 ring-[#f23d36]/40" : ""}`}
+                  style={{
+                    left: `${(mark.labelX / frame.box!.naturalWidth) * 100}%`,
+                    top: `${(mark.labelY / frame.box!.naturalHeight) * 100}%`,
+                  }}
+                >
+                  {mark.number}
+                </span>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -214,23 +296,105 @@ function statusText(status: RaamficheBoard["status"]): string | null {
 
 export function Raamfiches({
   projectId,
+  projectName = "",
+  projectNumber = "",
   board,
   locked,
 }: {
   projectId: string;
+  projectName?: string;
+  projectNumber?: string;
   board: RaamficheBoard;
   locked: boolean;
 }) {
   const [selected, setSelected] = useState(board.fiches[0]?.id ?? "");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const fiche = board.fiches.find((item) => item.id === selected) ?? board.fiches[0] ?? null;
   const message = statusText(board.status);
+  const renovation = board.layout === "renovatie";
+
+  async function openPreview() {
+    if (board.fiches.length === 0) return;
+    setPdfError(null);
+    try {
+      const pages = [];
+      for (const item of board.fiches) {
+        const pictures = [];
+        const slots = renovation
+          ? [
+              { title: "Foto calculatie", photo: item.calculatiePhoto },
+              { title: "Foto projectleiding", photo: item.projectPhoto },
+            ]
+          : [
+              { title: "Situering", picture: item.situering },
+              { title: "Detail", picture: item.detail },
+              { title: "Gevel/snede", picture: item.facade },
+              { title: "Werffoto", photo: item.photo },
+            ];
+        for (const slot of slots) {
+          if ("photo" in slot && slot.photo) {
+            const rendered = await markedPhoto(slot.photo);
+            if (rendered) pictures.push({ title: slot.title, ...rendered });
+          }
+          if ("picture" in slot && slot.picture) {
+            const rendered = await markedPlan(slot.picture);
+            if (rendered) pictures.push({ title: slot.title, ...rendered });
+          }
+        }
+        pages.push({ number: item.number, place: item.place, note: item.note, pictures });
+      }
+      const bytes = await buildRaamfichePdf({ projectLabel: [projectNumber, projectName].filter(Boolean).join(" · "), pages });
+      if (!bytes) {
+        setPdfError("Er zijn geen raamfiches om te tonen.");
+        return;
+      }
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setPreviewBytes(bytes);
+      setPreviewUrl(URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" })));
+    } catch {
+      setPdfError("De PDF-preview kon niet worden gemaakt.");
+    }
+  }
+
+  async function savePdf() {
+    if (!previewBytes) return;
+    setPdfBusy(true);
+    setPdfError(null);
+    let binary = "";
+    for (let index = 0; index < previewBytes.length; index += 1) binary += String.fromCharCode(previewBytes[index] ?? 0);
+    const result = await saveRaamfichePdfAction(projectId, { payload: btoa(binary) });
+    setPdfBusy(false);
+    if ("error" in result && result.error) setPdfError(result.error);
+  }
+
+  function closePreview() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
+    setPreviewBytes(null);
+  }
 
   return (
-    <section className="tilo-frame p-3" data-testid="raamfiches" data-status={board.status}>
+    <section className="tilo-frame p-3" data-testid="raamfiches" data-status={board.status} data-layout={board.layout}>
+      {board.fiches.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="raamfiche-pdf"
+            className="inline-flex h-8 items-center rounded-full border border-border px-3 text-sm"
+            onClick={() => void openPreview()}
+          >
+            Eerst de PDF bekijken
+          </button>
+          {pdfError && !previewUrl ? <p className="text-[12px] text-destructive" role="alert">{pdfError}</p> : null}
+        </div>
+      )}
       {message || !fiche ? (
         <p className="text-[13px] text-muted-foreground" data-testid="raamfiches-empty">{message}</p>
       ) : (
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-6">
+        <div className={`grid grid-cols-1 gap-3 ${renovation ? "xl:grid-cols-4" : "xl:grid-cols-6"}`}>
           <div className={column} data-testid="raamfiche-overview">
             <h3 className={heading}>Raamoverzicht</h3>
             <ul className="max-h-80 space-y-0.5 overflow-auto text-[13px]">
@@ -253,13 +417,133 @@ export function Raamfiches({
               })}
             </ul>
           </div>
-          <PlanColumn title="Situering op het grondplan" testId="raamfiche-situering" picture={fiche.situering} empty="Geen grondplan" />
-          <PlanColumn title="Detail op het grondplan" testId="raamfiche-detail" picture={fiche.detail} empty="Geen detail" />
-          <PlanColumn title="Gevel/snede" testId="raamfiche-facade" picture={fiche.facade} empty="Geen gevel of snede" />
-          <PhotoColumn photo={fiche.photo} />
+          {renovation ? (
+            <>
+              <PhotoColumn title="Foto calculatie" testId="raamfiche-calculatie" photo={fiche.calculatiePhoto} empty="Geen foto calculatie" />
+              <PhotoColumn title="Foto projectleiding" testId="raamfiche-project" photo={fiche.projectPhoto} empty="Geen foto projectleiding" />
+            </>
+          ) : (
+            <>
+              <PlanColumn title="Situering op het grondplan" testId="raamfiche-situering" picture={fiche.situering} empty="Geen grondplan" />
+              <PlanColumn title="Detail op het grondplan" testId="raamfiche-detail" picture={fiche.detail} empty="Geen detail" />
+              <PlanColumn title="Gevel/snede" testId="raamfiche-facade" picture={fiche.facade} empty="Geen gevel of snede" />
+              <PhotoColumn title="Werffoto met nummer" testId="raamfiche-photo" photo={fiche.photo} empty="Geen werffoto met dit nummer" />
+            </>
+          )}
           <NoteColumn fiche={fiche} projectId={projectId} locked={locked} />
         </div>
       )}
+      <Dialog open={previewUrl != null} onOpenChange={(open) => { if (!open) closePreview(); }}>
+        <DialogContent className="flex h-[min(92vh,860px)] w-[min(64rem,calc(100vw-1.5rem))] max-w-none flex-col gap-3 overflow-hidden" data-testid="raamfiche-preview">
+          <DialogHeader>
+            <DialogTitle className="pr-8 text-base">Voorbeeld van de raamfiches</DialogTitle>
+            <DialogDescription>Bekijk de PDF voor je ze bij het project zet.</DialogDescription>
+          </DialogHeader>
+          {previewUrl ? <iframe title="Voorbeeld van de raamfiches" src={previewUrl} className="min-h-0 w-full flex-1 bg-white" /> : null}
+          {pdfError ? <p className="text-sm text-destructive" role="alert">{pdfError}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="raamfiche-pdf-save"
+              disabled={locked || pdfBusy || !previewBytes}
+              className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo))] px-4 text-sm disabled:opacity-60"
+              onClick={() => void savePdf()}
+            >
+              Zet de PDF bij het project
+            </button>
+            <button type="button" className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm" onClick={closePreview}>
+              Sluiten
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
+}
+
+async function loadImage(url: string): Promise<HTMLImageElement | null> {
+  const image = new Image();
+  const loaded = await new Promise<boolean>((resolve) => {
+    image.onload = () => resolve(image.naturalWidth > 0);
+    image.onerror = () => resolve(false);
+    image.src = url;
+  });
+  return loaded ? image : null;
+}
+
+async function jpegOf(image: HTMLImageElement, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void) {
+  const scale = Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight));
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0, width, height);
+  draw(ctx, width, height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!blob) return null;
+  return { jpeg: new Uint8Array(await blob.arrayBuffer()), width, height };
+}
+
+function paintNumber(ctx: CanvasRenderingContext2D, number: string, x: number, y: number) {
+  const radius = Math.max(11, Math.min(16, 10 + number.length));
+  ctx.beginPath();
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#f23d36";
+  ctx.lineWidth = 2;
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#f23d36";
+  ctx.font = `bold ${Math.round(radius)}px sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(number, x, y);
+}
+
+async function markedPhoto(photo: FichePhoto) {
+  const image = await loadImage(photo.url);
+  if (!image) return null;
+  return jpegOf(image, (ctx, width, height) => {
+    const sx = width / image.naturalWidth;
+    const sy = height / image.naturalHeight;
+    for (const mark of photo.marks) {
+      ctx.beginPath();
+      ctx.strokeStyle = "#f23d36";
+      ctx.fillStyle = "rgba(242,61,54,0.12)";
+      ctx.lineWidth = Math.max(2, width * 0.004);
+      if (mark.points && mark.points.length >= 3) {
+        mark.points.forEach((point, index) => {
+          const x = point[0] * sx;
+          const y = point[1] * sy;
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+      } else if (mark.rect) {
+        ctx.rect(mark.rect[0] * sx, mark.rect[1] * sy, (mark.rect[2] - mark.rect[0]) * sx, (mark.rect[3] - mark.rect[1]) * sy);
+      }
+      ctx.fill();
+      ctx.stroke();
+      paintNumber(ctx, mark.number, mark.labelX * sx, mark.labelY * sy);
+    }
+  });
+}
+
+async function markedPlan(picture: FichePicture) {
+  const image = await loadImage(planSrc(picture));
+  if (!image) return null;
+  return jpegOf(image, (ctx, width, height) => {
+    for (const mark of picture.marks) {
+      if (mark.rect) {
+        ctx.fillStyle = "rgba(242,61,54,0.12)";
+        ctx.strokeStyle = "#f23d36";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(mark.rect.x * width, mark.rect.y * height, mark.rect.w * width, mark.rect.h * height);
+      }
+      paintNumber(ctx, mark.number, mark.x * width, mark.y * height);
+    }
+  });
 }

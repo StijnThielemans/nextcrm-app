@@ -7,6 +7,7 @@ import { assertCanWriteOpportunity, opportunityReadScopeWhere } from "@/lib/auth
 import { projectLeaderNameForUser } from "./projectbox";
 import { currentDossierStep, type DashboardStep } from "./dossier-step";
 import { SalesError } from "./errors";
+import { scopeNumbered } from "@/lib/projectleiding/werffoto-numbering";
 import { formatProjectNumber, projectCreationAllowed, projectNumberYear } from "./project-number";
 import { asDate, dateKey, workDaySpanUpdate } from "./planning";
 import { alignOfficePlanWithMeasurement, applyWorkDaySpanCrew } from "./planning-data";
@@ -543,6 +544,8 @@ export type ProjectScreenData = {
   quotes: ProjectScreenQuote[];
   documents: ProjectDocumentLine[];
   followUps: ProjectFollowUpLine[];
+  /** A number already sits on a Fotos projectleiding photo of this project. */
+  werffotoProjectUsed: boolean;
 };
 
 export async function getProjectScreen(user: AuthzUser, projectId: string): Promise<ProjectScreenData | null> {
@@ -663,6 +666,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
           document: { select: { id: true, document_name: true, filing_category: true, document_system_type: true } },
         },
       },
+      werffoto_numbering: { select: { photos: true } },
       channel_events: {
         orderBy: { occurred_at: "desc" },
         take: 8,
@@ -787,6 +791,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       note: event.note,
       original: event.is_original,
     })),
+    werffotoProjectUsed: scopeNumbered(row.werffoto_numbering?.photos, documents, "projectleiding"),
   };
 }
 

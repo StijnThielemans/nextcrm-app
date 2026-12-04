@@ -4,7 +4,7 @@
  * Site photos come only from Werffoto's nummeren.
  */
 
-import type { PhotoAnnotation } from "./werffoto-numbering";
+import { parseAnnotation, type PhotoAnnotation } from "./werffoto-numbering";
 
 export const RAAMFICHE_NOTE_MAX = 4000;
 
@@ -17,6 +17,8 @@ export type NumberedPhoto = {
   name: string;
   url: string;
   annotations: PhotoAnnotation[];
+  /** Which photo folder this file belongs to. Unassigned stays out of a named column. */
+  folder?: "offerte" | "projectleiding" | "unassigned";
 };
 
 export type NormRect = { x: number; y: number; w: number; h: number };
@@ -36,20 +38,29 @@ export type FichePicture = {
   marks: FicheMark[];
 };
 
-export type FichePhoto = {
-  documentId: string;
-  url: string;
-  name: string;
+/** One number from Werffoto's nummeren, in the original photo pixels. */
+export type FichePhotoMark = {
   number: string;
   labelX: number;
   labelY: number;
   rect: [number, number, number, number] | null;
   points: [number, number][] | null;
+  active: boolean;
 };
+
+export type FichePhoto = {
+  documentId: string;
+  url: string;
+  name: string;
+  marks: FichePhotoMark[];
+};
+
+export type RaamficheLayout = "nieuwbouw" | "renovatie";
 
 export type RaamficheBoard = {
   status: "missing-file" | "unreadable" | "empty" | "ready";
   documentId: string | null;
+  layout: RaamficheLayout;
   fiches: Raamfiche[];
 };
 
@@ -62,6 +73,8 @@ export type Raamfiche = {
   detail: FichePicture | null;
   facade: FichePicture | null;
   photo: FichePhoto | null;
+  calculatiePhoto: FichePhoto | null;
+  projectPhoto: FichePhoto | null;
 };
 
 type Marker = Record<string, unknown>;
@@ -389,21 +402,30 @@ function picture(
   return { documentId: plan.id, page: page + 1, clip, marks };
 }
 
+function photoMark(annotation: PhotoAnnotation, number: string): FichePhotoMark {
+  return {
+    number: annotation.number.trim(),
+    labelX: annotation.label_x,
+    labelY: annotation.label_y,
+    rect: annotation.rect.length === 4 ? annotation.rect : null,
+    points: annotation.points && annotation.points.length >= 3 ? annotation.points : null,
+    active: annotation.number.trim() === number,
+  };
+}
+
+/** The site photo that carries this window, with every number stored on that photo. */
 function photoFor(number: string, photos: readonly NumberedPhoto[]): FichePhoto | null {
   for (const photo of photos) {
-    const annotation = photo.annotations.find((item) => item.number.trim() === number);
-    if (!annotation) continue;
-    const rect = annotation.rect.length === 4 ? annotation.rect : null;
-    const points = annotation.points && annotation.points.length >= 3 ? annotation.points : null;
+    const hit = photo.annotations.some((item) => item.number.trim() === number);
+    if (!hit) continue;
     return {
       documentId: photo.documentId,
       url: photo.url,
       name: photo.name,
-      number,
-      labelX: annotation.label_x,
-      labelY: annotation.label_y,
-      rect,
-      points,
+      marks: photo.annotations.flatMap((item) => {
+        const mark = photoMark(item, number);
+        return mark.number ? [mark] : [];
+      }),
     };
   }
   return null;
@@ -500,6 +522,46 @@ function facadePicture(
   return picture(chosen.plan, chosen.page, clip, marksOn(clip, onSheet.length ? onSheet : [chosen], chosen, page));
 }
 
+export function raamficheLayout(payload: Record<string, unknown>): RaamficheLayout {
+  const details = isRecord(payload.project_details) ? payload.project_details : {};
+  const type = (text(payload.project_type) ?? text(details.project_type) ?? "").toLowerCase();
+  if (type === "renovatie") return "renovatie";
+  if (records(payload.renovation_measurements).length || records(payload.renovation_windows).length) return "renovatie";
+  return "nieuwbouw";
+}
+
+function sameFileName(left: string, right: string): boolean {
+  return baseName(left).toLowerCase() === baseName(right).toLowerCase();
+}
+
+function annotationsOn(record: Marker): PhotoAnnotation[] {
+  return records(record.annotations).flatMap((item) => {
+    const parsed = parseAnnotation(item);
+    return parsed ? [parsed] : [];
+  });
+}
+
+/** A photo named in the .tc-raam, only when that image is really on the dossier. */
+function photoNamedIn(
+  number: string,
+  rows: readonly Marker[],
+  photos: readonly NumberedPhoto[],
+  skipNames: ReadonlySet<string>,
+): FichePhoto | null {
+  for (const row of rows) {
+    const name = text(row.name);
+    if (!name || skipNames.has(baseName(name).toLowerCase())) continue;
+    const fileMarks = annotationsOn(row);
+    const named = fileMarks.some((item) => item.number.trim() === number);
+    const doc = photos.find((photo) => sameFileName(photo.name, name));
+    if (!doc) continue;
+    const stored = doc.annotations.some((item) => item.number.trim() === number);
+    if (!named && !stored) continue;
+    return photoFor(number, [stored ? doc : { ...doc, annotations: fileMarks }]);
+  }
+  return null;
+}
+
 /** One fiche per window stored in the calculatie project. Nothing is added. */
 export function raamfichesFromPayload(
   payload: Record<string, unknown>,
@@ -512,6 +574,11 @@ export function raamfichesFromPayload(
   const rows = stored.length ? stored : renovationRows(payload);
   const windows = rows.map((record, index) => placeMarker(record, plans, boxes, index)).filter((marker) => marker.number);
   const facades = records(payload.facade_markers).map((record, index) => placeMarker(record, plans, boxes, index)).filter((marker) => marker.number);
+  const layout = raamficheLayout(payload);
+  const calculatieNames = new Set(records(payload.renovation_photos).flatMap((photo) => {
+    const name = text(photo.name);
+    return name ? [baseName(name).toLowerCase()] : [];
+  }));
   return windows.map((marker, index) => {
     const limit = marker.plan ? floorClip(marker, selections, boxes) : null;
     const onPlan = marker.plan ? windows.filter((item) => sameSheet(item, marker.plan as PlanFile, marker.page)) : [];
@@ -520,15 +587,26 @@ export function raamfichesFromPayload(
       ? { x: marker.opening.x + marker.opening.w / 2, y: marker.opening.y + marker.opening.h / 2 }
       : null);
     const detail = limit && center ? detailClip(limit, center, marker.opening, page) : null;
+    const calculatiePhoto = layout === "renovatie"
+      ? photoNamedIn(marker.number, records(payload.renovation_photos), photos, new Set())
+        ?? photoFor(marker.number, photos.filter((photo) => photo.folder === "offerte"))
+      : null;
+    const projectPhoto = layout === "renovatie"
+      ? photoNamedIn(marker.number, records(payload.project_leader_photos), photos, new Set())
+        ?? photoNamedIn(marker.number, records(payload.report_photos), photos, calculatieNames)
+        ?? photoFor(marker.number, photos.filter((photo) => photo.folder === "projectleiding"))
+      : null;
     return {
       id: String(index),
       number: marker.number,
       place: placeLabel(marker, selections),
       note: marker.note,
-      situering: picture(marker.plan, marker.page, limit, limit ? marksOn(limit, onPlan, marker, page) : []),
-      detail: picture(marker.plan, marker.page, detail, detail ? marksOn(detail, onPlan, marker, page) : []),
-      facade: facadePicture(marker, facades, selections, boxes),
-      photo: photoFor(marker.number, photos),
+      situering: layout === "renovatie" ? null : picture(marker.plan, marker.page, limit, limit ? marksOn(limit, onPlan, marker, page) : []),
+      detail: layout === "renovatie" ? null : picture(marker.plan, marker.page, detail, detail ? marksOn(detail, onPlan, marker, page) : []),
+      facade: layout === "renovatie" ? null : facadePicture(marker, facades, selections, boxes),
+      photo: layout === "renovatie" ? null : photoFor(marker.number, photos),
+      calculatiePhoto,
+      projectPhoto,
     };
   });
 }

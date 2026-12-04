@@ -191,7 +191,7 @@ function ProjectSections({
   );
 }
 
-const emptyRaamfiches: RaamficheBoard = { status: "missing-file", documentId: null, fiches: [] };
+const emptyRaamfiches: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [] };
 
 export async function ProjectScreen({
   project,
@@ -256,9 +256,10 @@ export async function ProjectScreen({
             <Link
               href={`/projectleiding/werffotos/${project.id}`}
               data-testid="project-werffotos"
-              className="inline-flex h-8 items-center rounded-md border border-[hsl(215_14%_84%)] bg-white px-3 text-sm font-medium"
+              data-werffotos={project.werffotoProjectUsed ? "used" : "empty"}
+              className={`inline-flex h-8 items-center rounded-md px-3 text-sm font-medium text-white ${project.werffotoProjectUsed ? "bg-green-600" : "bg-red-600"}`}
             >
-              {"Werffoto's nummeren"}
+              {"Werffoto's projectleiding"}
             </Link>
             <span className="inline-flex items-center rounded-full bg-[hsl(183_40%_94%)] px-2.5 py-0.5 text-xs font-medium text-[hsl(190_28%_24%)]" data-testid="project-status">
               {status}
@@ -370,6 +371,8 @@ export async function ProjectScreen({
             content: (
               <Raamfiches
                 projectId={project.id}
+                projectName={project.name ?? ""}
+                projectNumber={project.projectNumber}
                 board={raamfiches}
                 locked={project.status === "VERLOREN"}
               />

@@ -16,19 +16,26 @@ import { ProjectJsonError, replaceProjectJson } from "@/lib/raamstudio/project-a
 import { RaamstudioFileError, readRaamstudioPayload } from "@/lib/raamstudio/read-project";
 import { planPageBox } from "@/lib/raamstudio/render-plan-page";
 import { SalesError } from "@/lib/sales/errors";
+import { systemTypeForFiling } from "@/lib/sales/labels";
+import { inngest } from "@/inngest/client";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
 import {
   planPagesToMeasure,
+  raamficheLayout,
   raamfichesFromPayload,
   withProjectleaderNote,
   type PageBox,
   type RaamficheBoard,
 } from "./raamfiches";
-import { isWerffotoFileName, parseStoredPhotos } from "./werffoto-numbering";
+import { raamfichePdfName } from "./raamfiche-pdf";
+import { isWerffotoFileName, parseStoredPhotos, werffotoDisplayQuery, werffotoVisibleInScope } from "./werffoto-numbering";
 
 const RAAMSTUDIO_MIME = "application/zip";
+const PDF_BYTE_LIMIT = 12_000_000;
+export const RAAMFICHE_PDF_DESCRIPTION = "Raamfiches";
+const RAAMFICHE_PDF_CATEGORY = "PLAATSINGSFICHE" as const;
 
-const EMPTY_BOARD: RaamficheBoard = { status: "missing-file", documentId: null, fiches: [] };
+const EMPTY_BOARD: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [] };
 
 function denyPartner(user: AuthzUser) {
   if (user.role === "partner") throw new SalesError("forbidden");
@@ -138,28 +145,43 @@ export async function getRaamfiches(user: AuthzUser, projectId: string): Promise
   const file = tcRaamFile(documents);
   if (!file) return EMPTY_BOARD;
   const bytes = await readDocumentBytesById(file.id).catch(() => null);
-  if (!bytes) return { status: "unreadable", documentId: file.id, fiches: [] };
+  if (!bytes) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [] };
   let payload: Record<string, unknown>;
   try {
     payload = await readRaamstudioPayload(bytes);
   } catch (error) {
-    if (error instanceof RaamstudioFileError) return { status: "unreadable", documentId: file.id, fiches: [] };
+    if (error instanceof RaamstudioFileError) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [] };
     throw error;
   }
   const plans = plansOnDossier(documents).filter((plan) => plan.kind === "plan").map((plan) => ({ id: plan.id, name: plan.name }));
   const stored = parseStoredPhotos(row.werffoto_numbering?.photos);
   const annotations = new Map(stored.map((photo) => [photo.documentId, photo.annotations]));
-  const photos = documents.filter((document) => isWerffotoFileName(document.name)).map((document) => ({
-    documentId: document.id,
-    name: document.name,
-    url: documentFileRoute(document.id),
-    annotations: annotations.get(document.id) ?? [],
-  }));
+  const photos = documents.flatMap((document) => {
+    if (!isWerffotoFileName(document.name)) return [];
+    const offerte = werffotoVisibleInScope(document.category, "offerte");
+    const project = werffotoVisibleInScope(document.category, "projectleiding");
+    const folder = document.category === "FOTOS_OFFERTE"
+      ? "offerte" as const
+      : document.category === "FOTOS_PROJECTLEIDING"
+        ? "projectleiding" as const
+        : offerte || project
+          ? "unassigned" as const
+          : null;
+    if (!folder) return [];
+    return [{
+      documentId: document.id,
+      name: document.name,
+      url: `${documentFileRoute(document.id)}${werffotoDisplayQuery(document.name)}`,
+      annotations: annotations.get(document.id) ?? [],
+      folder,
+    }];
+  });
   const boxes = await pageBoxes(payload, plans);
   const fiches = raamfichesFromPayload(payload, plans, photos, boxes);
   return {
     status: fiches.length ? "ready" : "empty",
     documentId: file.id,
+    layout: raamficheLayout(payload),
     fiches,
   };
 }
@@ -219,4 +241,99 @@ export async function saveRaamficheNote(user: AuthzUser, projectId: string, numb
     changes: [{ field: "raamfiche_note", old: null, new: number.trim() }],
     userId: user.id,
   });
+}
+
+/** Store the PDF the user already previewed. Replaces the previous raamfiches PDF. */
+export async function saveRaamfichePdf(
+  user: AuthzUser,
+  projectId: string,
+  pdfBase64: string,
+): Promise<{ fileName: string }> {
+  denyPartner(user);
+  await guardProjectWrite(user, projectId);
+  const row = await prismadb.crm_Opportunities.findFirst({
+    where: {
+      id: projectId,
+      is_dossier: true,
+      execution_project_number: { not: null },
+      ...projectReadWhere(user),
+    },
+    select: { id: true, name: true, execution_project_number: true, dossier_status: true },
+  });
+  if (!row) throw new SalesError("notFound");
+  if (row.dossier_status === "VERLOREN") throw new SalesError("terminal");
+  const bytes = Buffer.from(pdfBase64, "base64");
+  if (bytes.length < 8 || bytes.length > PDF_BYTE_LIMIT || bytes.subarray(0, 5).toString("utf8") !== "%PDF-") {
+    throw new SalesError("invalidPdf");
+  }
+  if (!MINIO_BUCKET) throw new SalesError("file");
+  const fileName = raamfichePdfName(row.name ?? "", row.execution_project_number ?? "");
+  const key = `documents/${randomUUID()}.pdf`;
+  const stored = await newDocumentFile(key);
+  await minioClient.send(new PutObjectCommand({
+    Bucket: MINIO_BUCKET,
+    Key: key,
+    Body: bytes,
+    ContentType: "application/pdf",
+  }));
+  const existing = await prismadb.documents.findFirst({
+    where: {
+      deletedAt: null,
+      description: RAAMFICHE_PDF_DESCRIPTION,
+      opportunities: { some: { opportunity_id: projectId } },
+    },
+    select: { id: true, key: true },
+  });
+  let documentId = existing?.id;
+  if (existing) {
+    await prismadb.documents.update({
+      where: { id: existing.id },
+      data: {
+        document_name: fileName,
+        description: RAAMFICHE_PDF_DESCRIPTION,
+        ...stored,
+        size: bytes.length,
+        document_file_mimeType: "application/pdf",
+        filing_category: RAAMFICHE_PDF_CATEGORY,
+        document_system_type: systemTypeForFiling(RAAMFICHE_PDF_CATEGORY),
+      },
+    });
+  } else {
+    const doc = await prismadb.documents.create({
+      data: {
+        v: 0,
+        document_name: fileName,
+        description: RAAMFICHE_PDF_DESCRIPTION,
+        ...stored,
+        size: bytes.length,
+        document_file_mimeType: "application/pdf",
+        document_system_type: systemTypeForFiling(RAAMFICHE_PDF_CATEGORY),
+        filing_category: RAAMFICHE_PDF_CATEGORY,
+        processing_status: "PENDING",
+        createdBy: user.id,
+        assigned_user: user.id,
+        opportunities: { create: { opportunity_id: projectId } },
+      },
+      select: { id: true },
+    });
+    documentId = doc.id;
+  }
+  if (existing?.key && existing.key !== key) {
+    await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: existing.key })).catch(() => undefined);
+  }
+  await writeAuditLog({
+    entityType: "opportunity",
+    entityId: projectId,
+    action: existing ? "updated" : "relation_added",
+    changes: [{ field: "raamfiche_pdf", old: existing?.id ?? null, new: documentId ?? null }],
+    userId: user.id,
+  });
+  if (documentId) {
+    try {
+      await inngest.send({ name: "document/uploaded", data: { documentId } });
+    } catch (error) {
+      console.error("[raamfiche] document enrich event failed", error);
+    }
+  }
+  return { fileName };
 }

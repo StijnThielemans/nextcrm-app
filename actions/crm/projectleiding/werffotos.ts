@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
 import { SalesError } from "@/lib/sales/errors";
-import { saveWerffotoNumbering, saveWerffotoPdf, suggestWerffotoOpening } from "@/lib/projectleiding/werffoto-data";
+import { saveRenovationCalculatie, saveWerffotoNumbering, saveWerffotoPdf, suggestWerffotoOpening } from "@/lib/projectleiding/werffoto-data";
+import type { RenovationLabelInput, RenovationMeasureInput } from "@/lib/projectleiding/renovation-calculatie";
+import type { PhotoAnnotation } from "@/lib/projectleiding/werffoto-numbering";
 import { parseWerffotoNumberingPayload, werffotoPdfPayload, type WerffotoPhotoScope } from "@/lib/projectleiding/werffoto-numbering";
 
 const INVALID_NUMBER = "Gebruik bijvoorbeeld 0.1, 0.2a, -1.3b of P0.1.";
@@ -45,6 +47,25 @@ export async function saveWerffotoPdfAction(projectId: string, input: { payload:
   }
 }
 
+export async function saveRenovationCalculatieAction(
+  dossierId: string,
+  input: {
+    photos: { name: string; annotations: PhotoAnnotation[] }[];
+    measures: RenovationMeasureInput[];
+    labels: RenovationLabelInput[];
+  },
+) {
+  try {
+    const user = await requireAuthenticated();
+    await saveRenovationCalculatie(user, dossierId, input);
+    revalidateWerffotos();
+    revalidatePath("/[locale]/(routes)/crm/dossiers/[dossierId]", "page");
+    return { ok: true as const };
+  } catch (error) {
+    return fail(error, "De maten en raaminfo konden niet worden opgeslagen.");
+  }
+}
+
 function revalidateWerffotos() {
   revalidatePath("/[locale]/(routes)/projectleiding/werffotos", "page");
   revalidatePath("/[locale]/(routes)/projectleiding/werffotos/[projectId]", "page");
@@ -62,6 +83,8 @@ function fail(error: unknown, fallback: string) {
     if (error.code === "tooLarge") return { error: "De foto's zijn te groot om bij Fotos op te slaan." };
     if (error.code === "invalidPdf") return { error: "De PDF is niet geldig." };
     if (error.code === "file") return { error: "Het bestand kon niet bij Fotos worden gezet." };
+    if (error.code === "terminal") return { error: "Dit dossier is afgesloten." };
+    if (error.code === "unreadable") return { error: "Het calculatieproject kon niet worden gelezen." };
   }
   console.error("[werffoto]", error);
   return { error: fallback };

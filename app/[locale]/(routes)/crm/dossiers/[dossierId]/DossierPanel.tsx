@@ -355,16 +355,15 @@ export function DossierPanel({
           </Button>
           <Button
             size="sm"
-            variant="outline"
             asChild
             data-testid="dossier-werffotos"
-            data-project={dossier.executionProjectNumber ?? ""}
-            className="h-10 px-3 text-sm md:h-6 md:px-1.5 md:text-[11px]"
+            data-werffotos={dossier.werffotoOfferteUsed ? "used" : "empty"}
+            className={cn(
+              "h-10 px-3 text-sm text-white md:h-6 md:px-1.5 md:text-[11px]",
+              dossier.werffotoOfferteUsed ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700",
+            )}
           >
-            <Link href={`/crm/dossiers/${dossier.id}/werffotos`}>
-              {"Werffoto's nummeren"}
-              {dossier.executionProjectNumber ? ` · ${dossier.executionProjectNumber}` : ""}
-            </Link>
+            <Link href={`/crm/dossiers/${dossier.id}/werffotos`}>{"Werffoto's offerte"}</Link>
           </Button>
           {acceptedPrice && (
             <span className="whitespace-nowrap text-base font-semibold tabular-nums leading-none md:text-[12px]" data-accepted-price="">{acceptedPrice}</span>
