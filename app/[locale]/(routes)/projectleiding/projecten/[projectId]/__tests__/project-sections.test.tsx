@@ -44,6 +44,9 @@ jest.mock("@/actions/crm/sales/actions", () => ({
   setProjectOverviewAction: jest.fn(),
   setPlanningWorkDaysAction: jest.fn(),
 }));
+jest.mock("@/actions/crm/projectleiding/order-follow", () => ({
+  setOrderFollowStatusAction: jest.fn(),
+}));
 jest.mock("@/actions/crm/projectleiding/raamfiches", () => ({
   saveRaamficheNoteAction: jest.fn(),
   saveRaamfichePdfAction: jest.fn(),
@@ -224,5 +227,7 @@ describe("project dossier blocks", () => {
     expect(textOf(find(tree, (props) => props.id === "project-heading-materiaallijst"))).toBe("Materiaallijst");
     expect(textOf(find(tree, (props) => props.id === "project-heading-raamfiches"))).toBe("Raamfiches");
     expect(textOf(find(tree, (props) => props.id === "project-heading-positieoverzicht"))).toBe("Positieoverzicht");
+    expect(textOf(find(tree, (props) => props.id === "project-heading-bestellingen"))).toBe("Bestellingen");
+    expect(sectionIds).toEqual(expect.arrayContaining(["project-section-bestellingen"]));
   });
 });

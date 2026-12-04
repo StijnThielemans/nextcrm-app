@@ -230,6 +230,8 @@ export type ProjectDocumentLine = {
   id: string;
   name: string;
   category: string | null;
+  /** Set only for a bestelling or orderbevestiging that already has a follow status. */
+  followStatus?: string | null;
 };
 
 /** Stored project fields only. Nothing here is calculated into a new price. */
@@ -663,7 +665,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       documents: {
         where: { document: { deletedAt: null } },
         select: {
-          document: { select: { id: true, document_name: true, filing_category: true, document_system_type: true } },
+          document: { select: { id: true, document_name: true, filing_category: true, document_system_type: true, status: true } },
         },
       },
       werffoto_numbering: { select: { photos: true } },
@@ -700,6 +702,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
     id: link.document.id,
     name: link.document.document_name,
     category: link.document.filing_category ?? link.document.document_system_type,
+    followStatus: link.document.status,
   }));
   return {
     id: row.id,
