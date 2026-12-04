@@ -16,6 +16,7 @@ import {
   MAP_H,
   MAP_W,
   matchMunicipality,
+  matchPostal,
   NO_OPEN_DOSSIERS,
   pickDossierAddress,
   pinPositions,
@@ -111,17 +112,22 @@ describe("service map", () => {
       dossier({ id: "closed", status: "GESLOTEN", statusLabel: "Gesloten", customer: "Gesloten Klant", city: "Aalst", postalCode: "9300" }),
       dossier({ id: "done", number: "DNV-8", status: "AFGEROND", statusLabel: "Afgerond", customer: "Klaar Klant", city: "Kortrijk", postalCode: "8500" }),
     ], 4);
-    expect(closed.dossiers.map((row) => row.status).sort()).toEqual(["AFGEROND", "GESLOTEN"]);
-    expect(closed.dossiers.find((row) => row.status === "GESLOTEN")?.color).toBe(STATUS_COLOR.GESLOTEN);
-    expect(closed.dossiers.find((row) => row.status === "AFGEROND")?.color).toBe(STATUS_COLOR.AFGEROND);
-    expect(closed.dossiers.find((row) => row.status === "GESLOTEN")?.municipality).toBe("Aalst");
-    const closedPage = html(<ServiceKaart model={closed} />);
-    expect(closedPage).toContain("Gesloten Klant");
-    expect(closedPage).toContain("Klaar Klant");
-    expect(closedPage).toContain(`fill="${STATUS_COLOR.GESLOTEN}"`);
-    expect(closedPage).toContain(`fill="${STATUS_COLOR.AFGEROND}"`);
-    expect(closedPage).toContain('data-status="GESLOTEN"');
-    expect(closedPage).toContain('data-status="AFGEROND"');
+    expect(closed.dossiers).toEqual([]);
+    expect(closed.interventions).toEqual([]);
+
+    const gent = dossier({ id: "dnv1", number: "DNV-2026-0001", street: "Kerkstraat 12", postalCode: "9000", city: "Gent" });
+    const dilbeek = dossier({ id: "dnv2", number: "DNV-2026-0002", street: "Beukenbossen 20", postalCode: "1701", city: "Dilbeek" });
+    const both = buildServiceMap([gent, dilbeek], 4);
+    expect(both.dossiers).toHaveLength(2);
+    expect(both.dossiers.find((row) => row.number === "DNV-2026-0001")?.municipality).toBe("Gent");
+    expect(both.dossiers.find((row) => row.number === "DNV-2026-0002")?.municipality).toBe("Dilbeek");
+    expect(both.dossiers.find((row) => row.number === "DNV-2026-0002")?.lat).not.toBeNull();
+    expect(matchMunicipality("Itterbeek")?.name).toBe("Dilbeek");
+    expect(matchPostal("1701")?.name).toBe("Dilbeek");
+    const bothPage = html(<ServiceKaart model={both} />);
+    expect(bothPage.match(/data-testid="service-map-pin"/g)).toHaveLength(2);
+    expect(bothPage).toContain("Beukenbossen 20");
+    expect(bothPage).not.toContain("Alleen een Vlaamse gemeente krijgt een stip");
 
     const abroad = buildServiceMap([dossier({ city: "Gent", country: "Nederland", customer: "Buitenland" })], 4);
     expect(abroad.dossiers[0]?.lat).toBeNull();

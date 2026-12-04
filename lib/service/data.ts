@@ -646,7 +646,7 @@ export async function listServiceDossiers(user: AuthzUser, filter: {
 
 export async function listOpenMapDossiers(user: AuthzUser): Promise<MapDossierInput[]> {
   const rows = await prismadb.crm_ServiceDossiers.findMany({
-    where: serviceWhere(user),
+    where: { ...serviceWhere(user), status: { notIn: ["AFGEROND", "GESLOTEN"] } },
     select: {
       id: true,
       number: true,
@@ -673,7 +673,7 @@ export async function listOpenMapDossiers(user: AuthzUser): Promise<MapDossierIn
     },
     orderBy: { reported_at: "desc" },
   });
-  return rows.map((row) => {
+  return rows.filter((row) => isOpenStatus(row.status)).map((row) => {
     const address = pickDossierAddress(
       { street: row.street, postalCode: row.postal_code, city: row.city, country: row.country },
       row.interventions.map((visit) => ({
