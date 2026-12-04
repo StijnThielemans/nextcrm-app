@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
-import { saveRaamficheNote, saveRaamfichePdf } from "@/lib/projectleiding/raamfiche-data";
+import { savePostInstallChecklist, saveRaamficheNote, saveRaamfichePdf } from "@/lib/projectleiding/raamfiche-data";
+import type { PostInstallRow } from "@/lib/projectleiding/post-install-checklist";
 import { SalesError } from "@/lib/sales/errors";
 
 export async function saveRaamficheNoteAction(projectId: string, input: { number: string; note: string }) {
@@ -25,6 +26,28 @@ export async function saveRaamficheNoteAction(projectId: string, input: { number
     }
     console.error("[raamfiche]", error);
     return { error: "De opmerking kon niet worden bewaard." };
+  }
+}
+
+export async function savePostInstallChecklistAction(projectId: string, rows: PostInstallRow[]) {
+  try {
+    const user = await requireAuthenticated();
+    await savePostInstallChecklist(user, projectId, rows);
+    revalidatePath("/[locale]/(routes)/projectleiding/projecten/[projectId]", "page");
+    return { ok: true as const };
+  } catch (error) {
+    if (error instanceof AuthenticationError) return { error: "Je bent niet aangemeld." };
+    if (error instanceof SalesError) {
+      if (error.code === "notFound") return { error: "Dit project is niet gevonden." };
+      if (error.code === "forbidden") return { error: "Je hebt geen toegang." };
+      if (error.code === "terminal") return { error: "Dit project is afgesloten." };
+      if (error.code === "missingFile") return { error: "Het .tc-raam-bestand ontbreekt." };
+      if (error.code === "unreadable") return { error: "Het .tc-raam-bestand kon niet worden gelezen." };
+      if (error.code === "invalidNumber") return { error: "Een raamnummer staat niet op dit project." };
+      if (error.code === "file") return { error: "De checklist kon niet worden bewaard." };
+    }
+    console.error("[raamfiche] checklist", error);
+    return { error: "De checklist kon niet worden bewaard." };
   }
 }
 

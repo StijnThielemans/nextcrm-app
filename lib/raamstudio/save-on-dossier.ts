@@ -95,8 +95,8 @@ async function createProject(
       ...stored,
       size,
       document_file_mimeType: RAAMSTUDIO_MIME,
-      document_system_type: systemTypeForFiling("CALCULATIE"),
-      filing_category: "CALCULATIE",
+      document_system_type: systemTypeForFiling("RAAMSTUDIO"),
+      filing_category: "RAAMSTUDIO",
       processing_status: "PENDING",
       createdBy: user.id,
       assigned_user: user.id,
@@ -131,8 +131,8 @@ async function replaceProject(
       ...stored,
       size,
       document_file_mimeType: RAAMSTUDIO_MIME,
-      filing_category: "CALCULATIE",
-      document_system_type: systemTypeForFiling("CALCULATIE"),
+      filing_category: "RAAMSTUDIO",
+      document_system_type: systemTypeForFiling("RAAMSTUDIO"),
     },
   });
   await notify(existing.id);

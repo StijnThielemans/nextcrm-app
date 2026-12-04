@@ -9,12 +9,12 @@ import { detectOpening } from "@/lib/projectleiding/opening-detect";
 import { buildNumberedPhotoPdf } from "@/lib/projectleiding/werffoto-pdf";
 import {
   addOpening,
+  annotationCenter,
   applyNumber,
   clampZoom,
   displaySize,
   fitZoom,
   labelRadius,
-  moveLabel,
   moveOpeningCorner,
   photoPoint,
   wheelZoom,
@@ -36,7 +36,6 @@ const EMPTY_ANNOTATIONS: PhotoAnnotation[] = [];
 
 const RED = "rgb(242, 61, 54)";
 const RED_FILL = "rgba(242, 61, 54, 0.255)";
-const LEADER = "rgb(190, 30, 45)";
 const INK = "rgb(150, 0, 25)";
 const HANDLE_HIT = 12;
 /** Used only before the photo frame has been measured. fitZoom keeps a 20px margin inside the frame. */
@@ -112,32 +111,13 @@ function hitCorner(annotations: PhotoAnnotation[], pos: Point, sx: number, sy: n
 function hitLabel(annotations: PhotoAnnotation[], pos: Point, sx: number, sy: number) {
   for (let index = annotations.length - 1; index >= 0; index -= 1) {
     const ann = annotations[index];
-    const cx = ann.label_x * sx;
-    const cy = ann.label_y * sy;
+    const [labelX, labelY] = annotationCenter(ann);
+    const cx = labelX * sx;
+    const cy = labelY * sy;
     const radius = labelRadius(ann.number) + 5;
     if ((cx - pos.x) ** 2 + (cy - pos.y) ** 2 <= radius ** 2) return index;
   }
   return null;
-}
-
-function nearestOnPolygon(points: Point[], pos: Point): Point {
-  let best = points[0];
-  let bestDist = Number.POSITIVE_INFINITY;
-  for (let index = 0; index < points.length; index += 1) {
-    const a = points[index];
-    const b = points[(index + 1) % points.length];
-    const vx = b.x - a.x;
-    const vy = b.y - a.y;
-    const denom = vx * vx + vy * vy;
-    const t = denom <= 1e-9 ? 0 : Math.max(0, Math.min(1, ((pos.x - a.x) * vx + (pos.y - a.y) * vy) / denom));
-    const candidate = { x: a.x + t * vx, y: a.y + t * vy };
-    const dist = (candidate.x - pos.x) ** 2 + (candidate.y - pos.y) ** 2;
-    if (dist < bestDist) {
-      best = candidate;
-      bestDist = dist;
-    }
-  }
-  return best;
 }
 
 function drawCornerHandles(
@@ -178,7 +158,8 @@ function drawMarks(
   showNumbers: boolean,
 ) {
   annotations.forEach((ann, index) => {
-    const center = { x: ann.label_x * sx, y: ann.label_y * sy };
+    const [labelX, labelY] = annotationCenter(ann);
+    const center = { x: labelX * sx, y: labelY * sy };
     ctx.lineWidth = dragging?.index === index ? 2 : 1.6;
     ctx.strokeStyle = RED;
     ctx.fillStyle = RED_FILL;
@@ -194,23 +175,6 @@ function drawMarks(
     }
     ctx.fill();
     ctx.stroke();
-    if (!ann.label_centered) {
-      const anchor = points.length >= 3
-        ? nearestOnPolygon(points, center)
-        : (() => {
-            const rect = openingRect(ann, sx, sy);
-            return {
-              x: Math.min(Math.max(center.x, rect.left), rect.right),
-              y: Math.min(Math.max(center.y, rect.top), rect.bottom),
-            };
-          })();
-      ctx.beginPath();
-      ctx.strokeStyle = LEADER;
-      ctx.lineWidth = 1.4;
-      ctx.moveTo(anchor.x, anchor.y);
-      ctx.lineTo(center.x, center.y);
-      ctx.stroke();
-    }
     if (!showNumbers) return;
     const radius = labelRadius(ann.number);
     ctx.beginPath();
@@ -323,6 +287,7 @@ type WerffotoScreen = {
   floorCode: string;
   nextNumber: string;
   photos: ScreenPhoto[];
+  projectNumbers?: string[];
 };
 
 export function WerffotoNumbering({
@@ -599,21 +564,8 @@ export function WerffotoNumbering({
     }
     const labelHit = hitLabel(annotations, pos, sx, sy);
     if (labelHit != null) {
-      dragRef.current = {
-        kind: "label",
-        index: labelHit,
-        photo: index,
-        lastX: pos.x,
-        lastY: pos.y,
-        moved: false,
-        originX: 0,
-        originY: 0,
-      };
-      setDragging({ kind: "label", index: labelHit });
       setSelected(labelHit);
       setNumberDraft(annotations[labelHit].number);
-      event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
     for (let marker = annotations.length - 1; marker >= 0; marker -= 1) {
@@ -665,22 +617,6 @@ export function WerffotoNumbering({
         });
         return;
       }
-      const dx = (pos.x - drag.lastX) / Math.max(sx, 0.0001);
-      const dy = (pos.y - drag.lastY) / Math.max(sy, 0.0001);
-      drag.lastX = pos.x;
-      drag.lastY = pos.y;
-      drag.moved = drag.moved || Math.abs(dx) + Math.abs(dy) > 0.3;
-      setPhotos((current) => current.map((item, itemIndex) => {
-        if (itemIndex !== index) return item;
-        return {
-          ...item,
-          annotations: item.annotations.map((ann, annIndex) => (
-            annIndex === drag.index ? moveLabel(ann, dx, dy, image.naturalWidth, image.naturalHeight) : ann
-          )),
-        };
-      }));
-      setDirty(true);
-      return;
     }
     const overCorner = hitCorner(photos[index]?.annotations ?? EMPTY_ANNOTATIONS, pos, sx, sy) != null;
     setHandleHover((current) => {
@@ -916,6 +852,33 @@ export function WerffotoNumbering({
 
       <div className="flex min-h-0 w-full flex-1 flex-col items-stretch gap-3 lg:flex-row">
         <section className="tilo-frame flex w-full shrink-0 flex-col gap-2 overflow-visible p-2.5 text-sm leading-snug lg:w-80 lg:self-start">
+          {workspace.photoScope === "projectleiding" && (
+            <div>
+              <h2 className="text-sm font-medium">Raamnummers op dit project</h2>
+              <p className="text-xs text-muted-foreground">Groen staat al op een foto. De andere moeten nog.</p>
+              {(workspace.projectNumbers ?? []).length === 0 ? (
+                <p className="mt-1 text-xs text-muted-foreground">Nog geen raamnummers op dit project.</p>
+              ) : (
+                <ul className="mt-1 flex flex-wrap gap-1" data-testid="werffoto-project-numbers">
+                  {(workspace.projectNumbers ?? []).map((number) => {
+                    const onPhoto = photos.some((photo) => photo.annotations.some((ann) => ann.number.trim() === number));
+                    return (
+                      <li
+                        key={number}
+                        data-number={number}
+                        data-on-photo={onPhoto ? "true" : "false"}
+                        className={onPhoto
+                          ? "rounded-full bg-green-600 px-2 py-0.5 text-xs font-medium text-white"
+                          : "rounded-full border border-border px-2 py-0.5 text-xs"}
+                      >
+                        {number}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
           <div>
             <h2 className="text-sm font-medium">1. Volgend nummer</h2>
             <p className="text-xs text-muted-foreground">Dit nummer komt op het volgende raam.</p>
@@ -1230,11 +1193,10 @@ function SitePhoto({
               naturalHeight={image.naturalHeight}
               displayWidth={size.width}
               displayHeight={size.height}
-              marks={photo.annotations.map((annotation) => ({
-                number: annotation.number,
-                x: annotation.label_x,
-                y: annotation.label_y,
-              }))}
+              marks={photo.annotations.map((annotation) => {
+                const [x, y] = annotationCenter(annotation);
+                return { number: annotation.number, x, y };
+              })}
             />
           )}
           {!image && !failed && <p className="p-4 text-sm text-muted-foreground">Foto laden…</p>}

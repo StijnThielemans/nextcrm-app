@@ -32,9 +32,11 @@ import {
   type RenovationLabelInput,
   type RenovationMeasureInput,
 } from "./renovation-calculatie";
-import { RaamstudioFileError, readZipProjectJson } from "@/lib/raamstudio/read-project";
+import { RAAMSTUDIO_DOCUMENT_DESCRIPTION } from "@/lib/raamstudio/workspace-model";
+import { RaamstudioFileError, readRaamstudioPayload, readZipProjectJson } from "@/lib/raamstudio/read-project";
 import { ProjectJsonError, replaceProjectJson } from "@/lib/raamstudio/project-archive";
 import {
+  calculationWindowNumbers,
   isWerffotoFileName,
   mergeWerffotoPhotos,
   numberingToSave,
@@ -86,6 +88,8 @@ export type WerffotoWorkspace = {
   nextNumber: string;
   photos: WerffotoPhoto[];
   photoScope: WerffotoPhotoScope;
+  /** Window numbers already stored on the RaamStudio project. Empty outside projectleiding. */
+  projectNumbers: string[];
   /** Set on a renovation dossier. Null on projectleiding and on other dossiers. */
   renovation: { measures: RenovationMeasureInput[]; labels: RenovationLabelInput[] } | null;
 };
@@ -159,10 +163,32 @@ export async function getWerffotoWorkspace(
     nextNumber: row.werffoto_numbering?.next_number ?? "0.1",
     photos,
     photoScope,
+    projectNumbers: photoScope === "projectleiding"
+      ? await projectWindowNumbers(row.documents.map((link) => link.document))
+      : [],
     renovation: row.project_group === "RENOVATIE" && photoScope === "offerte"
       ? await renovationPayload(row.documents.map((link) => link.document))
       : null,
   };
+}
+
+async function projectWindowNumbers(
+  documents: readonly { id: string; document_name: string; description: string | null }[],
+): Promise<string[]> {
+  const files = documents.filter((document) => document.document_name.toLowerCase().endsWith(".tc-raam"));
+  const file = files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION && document.document_name.startsWith("RaamStudio "))
+    ?? files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION)
+    ?? files.find((document) => document.document_name.startsWith("RaamStudio "))
+    ?? files[0];
+  if (!file) return [];
+  const bytes = await readDocumentBytesById(file.id).catch(() => null);
+  if (!bytes) return [];
+  try {
+    return calculationWindowNumbers(await readRaamstudioPayload(bytes));
+  } catch (error) {
+    if (error instanceof RaamstudioFileError) return [];
+    throw error;
+  }
 }
 
 async function renovationPayload(documents: readonly { id: string; document_name: string; description: string | null }[]) {

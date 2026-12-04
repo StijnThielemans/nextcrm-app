@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { saveRaamficheNoteAction, saveRaamfichePdfAction } from "@/actions/crm/projectleiding/raamfiches";
+import { savePostInstallChecklistAction, saveRaamficheNoteAction, saveRaamfichePdfAction } from "@/actions/crm/projectleiding/raamfiches";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildRaamfichePdf } from "@/lib/projectleiding/raamfiche-pdf";
 import { PhotoWithNumbers } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
+import type { PostInstallRow } from "@/lib/projectleiding/post-install-checklist";
 import type { FichePhoto, FichePicture, Raamfiche, RaamficheBoard } from "@/lib/projectleiding/raamfiches";
 
 const column = "flex min-w-0 flex-col gap-1";
@@ -247,6 +248,107 @@ function NoteColumn({
   );
 }
 
+export function ChecklistNaPlaatsing({
+  projectId,
+  rows,
+  locked,
+  status,
+}: {
+  projectId: string;
+  rows: PostInstallRow[];
+  locked: boolean;
+  status: RaamficheBoard["status"];
+}) {
+  const router = useRouter();
+  const [draft, setDraft] = useState(rows);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const savedKey = rows.map((row) => `${row.number}\u0000${row.ok ? "1" : "0"}\u0000${row.notes}`).join("\n");
+  useEffect(() => {
+    setDraft(rows);
+    setError(null);
+    // savedKey is the checklist content. The rows array is rebuilt on each server render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    const result = await savePostInstallChecklistAction(projectId, draft);
+    setBusy(false);
+    if ("error" in result && result.error) {
+      setError(result.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  const dirty = draft.length !== rows.length || draft.some((row, index) => {
+    const saved = rows[index];
+    return !saved || saved.ok !== row.ok || saved.notes !== row.notes || saved.number !== row.number;
+  });
+
+  return (
+    <section className="tilo-frame p-3" data-testid="checklist-na-plaatsing">
+      <p className="text-[13px] text-muted-foreground">Vink per raam aan of het in orde is, en noteer een opmerking.</p>
+      {rows.length === 0 ? (
+        <p className="mt-2 text-[13px] text-muted-foreground">
+          {status === "missing-file"
+            ? "Geen .tc-raam op het offertedossier."
+            : status === "unreadable"
+              ? "Het .tc-raam-bestand kon niet worden gelezen."
+              : "Nog geen raamnummers op dit project."}
+        </p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {draft.map((row, index) => (
+            <li key={row.number} className="grid items-center gap-2 sm:grid-cols-[7rem_4.5rem_1fr]" data-testid="checklist-row" data-number={row.number}>
+              <span className="text-sm font-medium">{row.number}</span>
+              <label className="flex items-center gap-1.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={row.ok}
+                  disabled={locked || busy}
+                  data-testid="checklist-ok"
+                  onChange={(event) => {
+                    const ok = event.target.checked;
+                    setDraft((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ok } : item));
+                  }}
+                />
+                OK
+              </label>
+              <input
+                value={row.notes}
+                maxLength={2000}
+                disabled={locked || busy}
+                placeholder="Opmerking"
+                data-testid="checklist-note"
+                className="h-8 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60"
+                onChange={(event) => {
+                  const notes = event.target.value;
+                  setDraft((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, notes } : item));
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length > 0 && (
+        <button
+          type="button"
+          disabled={locked || busy || !dirty}
+          data-testid="checklist-save"
+          className="mt-2 h-8 rounded-full bg-[hsl(var(--tilo))] px-3 text-sm disabled:opacity-50"
+          onClick={() => void save()}
+        >
+          Bewaren
+        </button>
+      )}
+      {error && <p className="mt-1 text-[12px] text-destructive" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 function statusText(status: RaamficheBoard["status"]): string | null {
   if (status === "missing-file") return "Geen .tc-raam op het offertedossier.";
   if (status === "unreadable") return "Het .tc-raam-bestand kon niet worden gelezen.";
@@ -277,11 +379,12 @@ export function Raamfiches({
   const renovation = board.layout === "renovatie";
 
   async function openPreview() {
-    if (board.fiches.length === 0) return;
+    const included = board.fiches.filter((item) => !item.ok);
+    if (included.length === 0 && board.checklist.length === 0) return;
     setPdfError(null);
     try {
       const pages = [];
-      for (const item of board.fiches) {
+      for (const item of included) {
         const pictures = [];
         const slots = renovation
           ? [
@@ -304,9 +407,13 @@ export function Raamfiches({
             if (rendered) pictures.push({ title: slot.title, ...rendered });
           }
         }
-        pages.push({ number: item.number, place: item.place, note: item.note, pictures });
+        pages.push({ number: item.number, place: item.place, note: item.note, pictures, ok: false });
       }
-      const bytes = await buildRaamfichePdf({ projectLabel: [projectNumber, projectName].filter(Boolean).join(" · "), pages });
+      const bytes = await buildRaamfichePdf({
+        projectLabel: [projectNumber, projectName].filter(Boolean).join(" · "),
+        pages,
+        checklist: board.checklist,
+      });
       if (!bytes) {
         setPdfError("Er zijn geen raamfiches om te tonen.");
         return;
@@ -338,7 +445,7 @@ export function Raamfiches({
 
   return (
     <section className="tilo-frame p-3" data-testid="raamfiches" data-status={board.status} data-layout={board.layout}>
-      {board.fiches.length > 0 && (
+      {(board.fiches.length > 0 || board.checklist.length > 0) && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -367,10 +474,12 @@ export function Raamfiches({
                       data-testid="raamfiche-overview-item"
                       data-number={item.number}
                       aria-pressed={current}
-                      className={`w-full rounded px-1.5 py-1 text-left ${current ? "bg-[hsl(183_40%_94%)]" : "hover:bg-[hsl(210_20%_96%)]"}`}
+                      data-ok={item.ok ? "true" : "false"}
+                      className={`flex w-full items-center gap-1 rounded px-1.5 py-1 text-left ${current ? "bg-[hsl(183_40%_94%)]" : "hover:bg-[hsl(210_20%_96%)]"}`}
                       onClick={() => setSelected(item.id)}
                     >
-                      {item.number} — {item.place}
+                      <span>{item.number} — {item.place}</span>
+                      {item.ok ? <span className="font-bold text-green-600" data-testid="raamfiche-ok" aria-label="OK">✓</span> : null}
                     </button>
                   </li>
                 );

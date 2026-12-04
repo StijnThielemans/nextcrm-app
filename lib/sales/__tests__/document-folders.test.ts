@@ -24,6 +24,18 @@ describe("dossier document folders", () => {
     expect(folders.find((folder) => folder.label === "Bestellingen")?.files).toHaveLength(1);
   });
 
+  it("keeps a RaamStudio project in its own folder", () => {
+    const folders = groupDocumentsIntoFolders([
+      { id: "1", name: "RaamStudio OFF-2026-0008.tc-raam", category: "RAAMSTUDIO" },
+      { id: "2", name: "gevel.jpg", category: "FOTOS_OFFERTE" },
+      { id: "3", name: "werf.jpg", category: "FOTOS_PROJECTLEIDING" },
+    ]);
+    expect(folders.map((folder) => folder.label)).toEqual(["Fotos offerte", "Fotos projectleiding", "Raamstudio"]);
+    expect(folders.find((folder) => folder.label === "Raamstudio")?.files.map((file) => file.name)).toEqual([
+      "RaamStudio OFF-2026-0008.tc-raam",
+    ]);
+  });
+
   it("folds a legacy plan type into the Plannen folder", () => {
     const folders = groupDocumentsIntoFolders([
       { id: "1", name: "nieuw.pdf", category: "PLANNEN" },

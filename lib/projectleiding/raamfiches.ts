@@ -4,6 +4,7 @@
  * Site photos come only from Werffoto's nummeren.
  */
 
+import { postInstallRows } from "./post-install-checklist";
 import { parseAnnotation, type PhotoAnnotation } from "./werffoto-numbering";
 
 export const RAAMFICHE_NOTE_MAX = 4000;
@@ -62,6 +63,7 @@ export type RaamficheBoard = {
   documentId: string | null;
   layout: RaamficheLayout;
   fiches: Raamfiche[];
+  checklist: { number: string; ok: boolean; notes: string }[];
 };
 
 export type Raamfiche = {
@@ -75,6 +77,8 @@ export type Raamfiche = {
   photo: FichePhoto | null;
   calculatiePhoto: FichePhoto | null;
   projectPhoto: FichePhoto | null;
+  /** True when the checklist na plaatsing marks this window OK. */
+  ok: boolean;
 };
 
 type Marker = Record<string, unknown>;
@@ -575,6 +579,7 @@ export function raamfichesFromPayload(
   const windows = rows.map((record, index) => placeMarker(record, plans, boxes, index)).filter((marker) => marker.number);
   const facades = records(payload.facade_markers).map((record, index) => placeMarker(record, plans, boxes, index)).filter((marker) => marker.number);
   const layout = raamficheLayout(payload);
+  const okNumbers = new Set(postInstallRows(payload).filter((row) => row.ok).map((row) => row.number));
   const calculatieNames = new Set(records(payload.renovation_photos).flatMap((photo) => {
     const name = text(photo.name);
     return name ? [baseName(name).toLowerCase()] : [];
@@ -607,6 +612,7 @@ export function raamfichesFromPayload(
       photo: layout === "renovatie" ? null : photoFor(marker.number, photos),
       calculatiePhoto,
       projectPhoto,
+      ok: okNumbers.has(marker.number),
     };
   });
 }

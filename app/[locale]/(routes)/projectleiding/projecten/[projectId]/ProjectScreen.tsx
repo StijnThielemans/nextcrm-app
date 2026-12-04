@@ -17,7 +17,7 @@ import { PlanningWorkDays } from "./PlanningWorkDays";
 import { ServiceDossierBlock } from "@/components/service/ServiceDossierBlock";
 import type { ServiceBlock } from "@/lib/service/data";
 import { Positieoverzicht } from "./Positieoverzicht";
-import { Raamfiches } from "./Raamfiches";
+import { ChecklistNaPlaatsing, Raamfiches } from "./Raamfiches";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -191,7 +191,7 @@ function ProjectSections({
   );
 }
 
-const emptyRaamfiches: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [] };
+const emptyRaamfiches: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [], checklist: [] };
 
 export async function ProjectScreen({
   project,
@@ -363,6 +363,18 @@ export async function ProjectScreen({
                   <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
                 </div>
               </section>
+            ),
+          },
+          {
+            id: "checklist-na-plaatsing",
+            label: "Checklist na plaatsing",
+            content: (
+              <ChecklistNaPlaatsing
+                projectId={project.id}
+                rows={raamfiches.checklist}
+                locked={project.status === "VERLOREN" || raamfiches.status === "missing-file" || raamfiches.status === "unreadable"}
+                status={raamfiches.status}
+              />
             ),
           },
           {

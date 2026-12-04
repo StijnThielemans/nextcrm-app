@@ -367,10 +367,17 @@ export function moveOpeningCorner(
   ));
   const xs = nextPoints.map((point) => point[0]);
   const ys = nextPoints.map((point) => point[1]);
-  return {
+  const next: PhotoAnnotation = {
     ...ann,
     points: nextPoints,
     rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+  };
+  if (!ann.label_centered) return next;
+  const [cx, cy] = annotationCenter(next);
+  return {
+    ...next,
+    label_x: Math.max(0, Math.min(width, cx)),
+    label_y: Math.max(0, Math.min(height, cy)),
   };
 }
 
