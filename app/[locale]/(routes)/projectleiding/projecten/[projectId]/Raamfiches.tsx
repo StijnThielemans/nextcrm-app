@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { savePostInstallChecklistAction, saveRaamficheNoteAction, saveRaamfichePdfAction } from "@/actions/crm/projectleiding/raamfiches";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -370,18 +371,38 @@ export function Raamfiches({
   locked: boolean;
 }) {
   const [selected, setSelected] = useState(board.fiches[0]?.id ?? "");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const previewRun = useRef(0);
   const fiche = board.fiches.find((item) => item.id === selected) ?? board.fiches[0] ?? null;
   const message = statusText(board.status);
   const renovation = board.layout === "renovatie";
 
   async function openPreview() {
-    const included = board.fiches.filter((item) => !item.ok);
-    if (included.length === 0 && board.checklist.length === 0) return;
+    const run = previewRun.current + 1;
+    previewRun.current = run;
     setPdfError(null);
+    setPreviewBytes(null);
+    setPreviewUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
+    setPreparing(true);
+    setPreviewOpen(true);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)));
+    });
+    if (previewRun.current !== run) return;
+    const included = board.fiches.filter((item) => !item.ok);
+    if (included.length === 0 && board.checklist.length === 0) {
+      setPdfError("Er zijn geen raamfiches om te tonen.");
+      setPreparing(false);
+      return;
+    }
     try {
       const pages = [];
       for (const item of included) {
@@ -414,15 +435,18 @@ export function Raamfiches({
         pages,
         checklist: board.checklist,
       });
+      if (previewRun.current !== run) return;
       if (!bytes) {
         setPdfError("Er zijn geen raamfiches om te tonen.");
         return;
       }
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewBytes(bytes);
       setPreviewUrl(URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" })));
     } catch {
+      if (previewRun.current !== run) return;
       setPdfError("De PDF-preview kon niet worden gemaakt.");
+    } finally {
+      if (previewRun.current === run) setPreparing(false);
     }
   }
 
@@ -438,8 +462,13 @@ export function Raamfiches({
   }
 
   function closePreview() {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(null);
+    previewRun.current += 1;
+    setPreparing(false);
+    setPreviewOpen(false);
+    setPreviewUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
     setPreviewBytes(null);
   }
 
@@ -450,12 +479,12 @@ export function Raamfiches({
           <button
             type="button"
             data-testid="raamfiche-pdf"
-            className="inline-flex h-8 items-center rounded-full border border-border px-3 text-sm"
+            disabled={preparing}
+            className="inline-flex h-8 items-center rounded-full border border-border px-3 text-sm disabled:opacity-60"
             onClick={() => void openPreview()}
           >
             Eerst de PDF bekijken
           </button>
-          {pdfError && !previewUrl ? <p className="text-[12px] text-destructive" role="alert">{pdfError}</p> : null}
         </div>
       )}
       {message || !fiche ? (
@@ -502,15 +531,24 @@ export function Raamfiches({
           <NoteColumn fiche={fiche} projectId={projectId} locked={locked} />
         </div>
       )}
-      <Dialog open={previewUrl != null} onOpenChange={(open) => { if (!open) closePreview(); }}>
-        <DialogContent className="flex h-[min(92vh,860px)] w-[min(64rem,calc(100vw-1.5rem))] max-w-none flex-col gap-3 overflow-hidden" data-testid="raamfiche-preview">
+      <Dialog open={previewOpen} onOpenChange={(open) => { if (!open) closePreview(); }}>
+        <DialogContent className="flex h-[min(92vh,860px)] w-[min(64rem,calc(100vw-1.5rem))] max-w-none flex-col gap-3 overflow-hidden" data-testid="raamfiche-preview" data-preparing={preparing ? "true" : "false"}>
           <DialogHeader>
             <DialogTitle className="pr-8 text-base">Voorbeeld van de raamfiches</DialogTitle>
-            <DialogDescription>Bekijk de PDF voor je ze bij het project zet.</DialogDescription>
+            <DialogDescription>
+              {preparing ? "De PDF wordt gemaakt. Dit venster blijft open tot het voorbeeld er is." : "Bekijk de PDF voor je ze bij het project zet."}
+            </DialogDescription>
           </DialogHeader>
-          {previewUrl ? <iframe title="Voorbeeld van de raamfiches" src={previewUrl} className="min-h-0 w-full flex-1 bg-white" /> : null}
+          {preparing ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3" data-testid="raamfiche-pdf-loading" role="status">
+              <Loader2 className="size-8 animate-spin text-[hsl(var(--tilo))]" aria-hidden />
+              <p className="text-sm">PDF wordt gemaakt…</p>
+            </div>
+          ) : previewUrl ? (
+            <iframe title="Voorbeeld van de raamfiches" src={previewUrl} className="min-h-0 w-full flex-1 bg-white" />
+          ) : null}
           {pdfError ? <p className="text-sm text-destructive" role="alert">{pdfError}</p> : null}
-          <div className="flex flex-wrap gap-2">
+          {!preparing ? <div className="flex flex-wrap gap-2">
             <button
               type="button"
               data-testid="raamfiche-pdf-save"
@@ -523,7 +561,7 @@ export function Raamfiches({
             <button type="button" className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm" onClick={closePreview}>
               Sluiten
             </button>
-          </div>
+          </div> : null}
         </DialogContent>
       </Dialog>
     </section>
