@@ -45,6 +45,7 @@ import { DossierFiles } from "./DossierFiles";
 import { QuotePositionsSection } from "./QuotePositionsSection";
 import { DossierProjectDialog } from "./DossierProjectDialog";
 import { AddressLink } from "@/components/crm/AddressLink";
+import { playLostCry } from "@/components/crm/lost-cry";
 import { playWinConfetti } from "@/components/crm/win-confetti";
 
 const today = new Date().toISOString().slice(0, 10);
@@ -430,6 +431,7 @@ export function DossierPanel({
                 if (!saved.error) {
                   setCloseMode(null);
                   if (mode === "won") playWinConfetti();
+                  if (mode === "lost") playLostCry();
                 }
                 return saved;
               });
