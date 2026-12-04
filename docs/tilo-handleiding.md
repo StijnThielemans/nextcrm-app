@@ -138,7 +138,17 @@ Op binnendienst voeg je zelf een afspraak toe. Een project mag, is niet verplich
 
 Onderaan buitendienst staan de plaatsers MICHA, YVES DN, GLASPLOEG, YVES VB, RAFAL, RAFROL, DAVY, ION F, ION G, ION S, KRISTOF DE PAUW, NICULAI en VLADI C, met een testuitknipsel, en de vrachtwagens DAF en VOLVO. Sleep een persoon of een vrachtwagen op een job voor die dag. In het gekleurde blok staan daarna het hoofd en de naam, en die blijven staan na herladen.
 
-## 5. Stroomschema
+## 5. Urenregistratie
+
+In het menu **Uren** klok je in en uit.
+
+Op de werf bij Thielemans staat de Datafox-klok. Die stuurt een stempel naar TILO via HTTP API level 1, dezelfde aanpak als [Opentakt Zeit](https://github.com/christiankohrn/opentakt-zeit). De badge op de klok moet bij een bestaande gebruiker horen. Een beheerder vult dat nummer in bij **Uren**. Zonder nummer antwoordt de klok «Onbekende badge» en komt er geen stempel in TILO.
+
+Buiten de werf klok je op deze pagina, op de gsm of op de computer. De knoppen volgen je laatste echte stempel: afwezig, aanwezig of pauze. Een stempel die er niet is, wordt niet getoond.
+
+De tijd van een stempel op de gsm of de computer is het tijdstip waarop je de knop indrukt. De tijd van de Datafox-klok is de tijd die het toestel meestuurt.
+
+## 6. Stroomschema
 
 ```mermaid
 flowchart LR

@@ -1316,6 +1316,9 @@ model Users {
   assigned_planning_items crm_PlanningItems[]       @relation("PlanningAssignee")
   service_assigned        crm_ServiceDossiers[]     @relation("ServiceAssignee")
   service_technician      crm_ServiceInterventions[] @relation("ServiceTechnician")
+  /// Transponder van de Datafox-klok. Leeg tot een beheerder het nummer invult.
+  transponderId           String?                   @unique(map: "Users_transponder_id_key") @map("transponder_id")
+  timePunches             TimePunch[]
 
   @@index([email])
   @@index([userStatus])
@@ -3073,4 +3076,37 @@ model crm_ServiceHistory {
 
   @@index([dossier_id, createdAt])
   @@index([intervention_id])
+}
+
+/// Stempelsoort. Zelfde volgorde als de functietoetsen op een Datafox-klok.
+enum TimePunchKind {
+  in
+  out
+  break_start
+  break_end
+}
+
+/// Waar de stempel vandaan komt. De klok op de werf, of de gsm, of de computer.
+enum TimePunchSource {
+  terminal
+  phone
+  desktop
+}
+
+/// Eén echte stempel. Er worden geen voorbeeldtijden weggeschreven.
+model TimePunch {
+  id            String          @id @default(uuid()) @db.Uuid
+  userId        String          @map("user_id") @db.Uuid
+  user          Users           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind          TimePunchKind
+  serverTime    DateTime        @map("server_time")
+  deviceTime    DateTime?       @map("device_time")
+  source        TimePunchSource
+  clientEventId String          @map("client_event_id")
+  note          String?
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  @@unique([userId, clientEventId], map: "TimePunch_user_event_key")
+  @@index([userId, serverTime], map: "TimePunch_user_time_idx")
+  @@index([serverTime], map: "TimePunch_server_time_idx")
 }

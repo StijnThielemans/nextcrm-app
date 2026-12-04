@@ -23,6 +23,7 @@ import { NavUser } from "./nav-user";
 import getCrmMenuItem from "./menu-items/Crm";
 import getProjectleidingMenuItem from "./menu-items/Projectleiding";
 import getPlanningMenuItem from "./menu-items/Planning";
+import getUrenMenuItem from "./menu-items/Uren";
 import getDienstNaVerkoopMenuItem from "./menu-items/DienstNaVerkoop";
 import getFacturatieMenuItem from "./menu-items/Facturatie";
 import getEmailsMenuItem from "./menu-items/Emails";
@@ -106,6 +107,7 @@ export function AppSidebar({
     getCrmMenuItem({ localizations: dict.crm, role: session?.user?.role ?? undefined }),
     getProjectleidingMenuItem(),
     getPlanningMenuItem(),
+    getUrenMenuItem(),
     getDienstNaVerkoopMenuItem(),
     getFacturatieMenuItem(),
     getEmailsMenuItem({ title: dict?.emails || "E-mails" }),
