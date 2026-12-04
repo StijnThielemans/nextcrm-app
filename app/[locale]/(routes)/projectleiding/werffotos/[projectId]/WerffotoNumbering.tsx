@@ -312,7 +312,7 @@ function pdfBlob(bytes: Uint8Array) {
 
 type WerffotoScreen = {
   id: string;
-  projectNumber: string;
+  projectNumber: string | null;
   dossierNumber: string | null;
   name: string | null;
   customer: string | null;
@@ -321,7 +321,15 @@ type WerffotoScreen = {
   photos: ScreenPhoto[];
 };
 
-export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) {
+export function WerffotoNumbering({
+  workspace,
+  returnHref = "/projectleiding/werffotos",
+  returnLabel = "Ander project",
+}: {
+  workspace: WerffotoScreen;
+  returnHref?: string;
+  returnLabel?: string;
+}) {
   const [photos, setPhotos] = useState(workspace.photos);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [floorCode, setFloorCode] = useState(workspace.floorCode || "0");
@@ -759,7 +767,7 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
         const rendered = await annotatedJpeg(image, photo.annotations);
         pages.push({ name: photo.name, ...rendered });
       }
-      const bytes = await buildNumberedPhotoPdf({ projectName: workspace.name ?? workspace.projectNumber, pages });
+      const bytes = await buildNumberedPhotoPdf({ projectName: workspace.name ?? workspace.projectNumber ?? workspace.dossierNumber ?? "", pages });
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewBytes(bytes);
       setPreviewUrl(URL.createObjectURL(pdfBlob(bytes)));
@@ -805,9 +813,11 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
           <h1 className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium md:text-sm">
             <span aria-hidden className="h-3 w-[3px] self-center rounded-full bg-[hsl(var(--tilo))]" />
             <span>{"Werffoto's nummeren"}</span>
-            <Link className="tabular-nums font-semibold underline-offset-4 hover:underline" href={`/projectleiding/projecten/${workspace.id}`}>
-              {workspace.projectNumber}
-            </Link>
+            {workspace.projectNumber ? (
+              <Link className="tabular-nums font-semibold underline-offset-4 hover:underline" href={`/projectleiding/projecten/${workspace.id}`}>
+                {workspace.projectNumber}
+              </Link>
+            ) : null}
             {workspace.dossierNumber && <span className="font-normal text-muted-foreground">{workspace.dossierNumber}</span>}
             {text(workspace.customer) && <span className="font-normal">{workspace.customer}</span>}
             {text(workspace.name) && <span className="font-normal text-muted-foreground">{workspace.name}</span>}
@@ -834,8 +844,8 @@ export function WerffotoNumbering({ workspace }: { workspace: WerffotoScreen }) 
             <span className="text-sm text-muted-foreground" data-testid="werffoto-dirty">
               {dirty ? "Nog niet opgeslagen" : "Opgeslagen"}
             </span>
-            <Link href="/projectleiding/werffotos" className="text-sm underline-offset-4 hover:underline">
-              Ander project
+            <Link href={returnHref} className="text-sm underline-offset-4 hover:underline">
+              {returnLabel}
             </Link>
           </div>
         </div>

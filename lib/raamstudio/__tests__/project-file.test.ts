@@ -8,7 +8,9 @@ import {
   nextWindowNumber,
   renameOpeningNumber,
   normalizeDraft,
+  EMPTY_DRAFT,
   openingStep,
+  openingsFromSitePhotos,
   raamstudioDocumentName,
   stepFromActiveStep,
   rotatePlanPage,
@@ -75,6 +77,8 @@ describe("RaamStudio workspace file", () => {
 
   it("opens on Tekeningen, where gevels are marked, and skips the PDF step", () => {
     expect(openingStep([{ name: "PB681_Grondplannen.pdf", kind: "plan" }])).toBe("tekeningen");
+    expect(openingStep([], "RENOVATIE")).toBe("grondplan");
+    expect(openingStep([], "NIEUWBOUW")).toBe("tekeningen");
     expect(WORKSPACE_STEPS.map((step) => step.id)).toEqual(["tekeningen", "grondplan", "gevels", "maten", "raaminfo"]);
     expect(suggestedDrawingKind("BA_herbouwen_G_N_VG_Boutens.pdf")).toBe("Gevel");
     expect(suggestedDrawingKind("BA_herbouwen_S_N_AA_Boutens.pdf")).toBe("Snede");
@@ -336,5 +340,29 @@ describe("RaamStudio workspace file", () => {
     eocd.writeUInt32LE(local.length + name.length + data.length, 16);
     const zip = Buffer.concat([local, name, data, central, name, eocd]);
     await expect(readRaamstudioProject(zip)).resolves.toMatchObject({ positions: [] });
+  });
+
+  it("uses the numbered site photos as the renovation windows and does not invent a size", () => {
+    const draft = openingsFromSitePhotos(EMPTY_DRAFT, [
+      { number: "0.1", photoName: "werf.jpg" },
+      { number: "raam", photoName: "werf.jpg" },
+      { number: "0.1", photoName: "tweede.jpg" },
+    ]);
+    expect(draft.openings).toEqual([{ planName: "", floor: "0", number: "0.1", photoName: "werf.jpg" }]);
+    expect(draft.sizes).toEqual([]);
+    const payload = buildRaamstudioPayload({ ...prefill, projectGroup: "RENOVATIE" }, draft, []);
+    expect(payload.project_type).toBe("Renovatie");
+    expect(payload.window_markers).toEqual([]);
+    expect(payload.dimensions).toEqual([]);
+    expect(payload.renovation_windows).toEqual([{ number: "0.1", photo_name: "werf.jpg", renovation: true }]);
+    expect(payload.renovation_photos).toEqual([{ name: "werf.jpg", annotations: [{ number: "0.1" }] }]);
+    expect(workspaceFromPayload(payload, []).openings).toEqual(draft.openings);
+    expect(openingsFromSitePhotos(draft, [{ number: "0.3", photoName: "ander.jpg" }]).openings).toEqual([
+      { planName: "", floor: "0", number: "0.3", photoName: "ander.jpg" },
+    ]);
+    expect(openingsFromSitePhotos({
+      ...EMPTY_DRAFT,
+      openings: [{ planName: plans[0], floor: "0", number: "1.1" }],
+    }, []).openings).toEqual([]);
   });
 });

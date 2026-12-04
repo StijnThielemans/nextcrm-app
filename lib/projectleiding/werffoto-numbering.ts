@@ -352,6 +352,28 @@ export function parseStoredPhotos(value: unknown): StoredPhoto[] {
   return photos;
 }
 
+export type SitePhotoWindow = { number: string; photoName: string };
+
+/** Numbers already stored on the dossier photos. A photo without a number adds nothing. */
+export function sitePhotoWindowNumbers(
+  storedPhotos: unknown,
+  documents: readonly { id: string; name: string }[],
+): SitePhotoWindow[] {
+  const names = new Map(documents.map((document) => [document.id, document.name]));
+  const rows: SitePhotoWindow[] = [];
+  const seen = new Set<string>();
+  for (const photo of parseStoredPhotos(storedPhotos)) {
+    const photoName = names.get(photo.documentId);
+    if (!photoName || !isWerffotoFileName(photoName)) continue;
+    for (const annotation of photo.annotations) {
+      if (seen.has(annotation.number)) continue;
+      seen.add(annotation.number);
+      rows.push({ number: annotation.number, photoName });
+    }
+  }
+  return rows;
+}
+
 export function photosFromDocuments<T extends { id: string; name: string }>(
   documents: readonly T[],
   stored: readonly StoredPhoto[],

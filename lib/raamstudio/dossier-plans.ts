@@ -1,3 +1,5 @@
+import { prismadb } from "@/lib/prisma";
+import { sitePhotoWindowNumbers, type SitePhotoWindow } from "@/lib/projectleiding/werffoto-numbering";
 import { documentCategoryLabel } from "@/lib/sales/labels";
 import { getDossier } from "@/lib/sales/service";
 import type { AuthzUser } from "@/lib/authz";
@@ -64,11 +66,17 @@ export type RaamstudioDossierOpen = {
   executionProjectNumber: string | null;
   locked: boolean;
   plans: DossierPlanFile[];
+  /** Numbers already on the site photos of this dossier. Empty when none are placed. */
+  photoNumbers: SitePhotoWindow[];
 };
 
 export async function raamstudioPlansForDossier(user: AuthzUser, dossierId: string): Promise<RaamstudioDossierOpen | null> {
   const dossier = await getDossier(user, dossierId);
   if (!dossier) return null;
+  const numbering = await prismadb.crm_WerffotoNumbering.findUnique({
+    where: { opportunity_id: dossier.id },
+    select: { photos: true },
+  });
   return {
     id: dossier.id,
     number: dossier.number,
@@ -82,5 +90,6 @@ export async function raamstudioPlansForDossier(user: AuthzUser, dossierId: stri
     executionProjectNumber: dossier.executionProjectNumber,
     locked: dossier.terminal,
     plans: plansOnDossier(dossier.documents),
+    photoNumbers: sitePhotoWindowNumbers(numbering?.photos, dossier.documents),
   };
 }

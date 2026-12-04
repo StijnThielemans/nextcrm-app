@@ -62,7 +62,7 @@ export type WerffotoPhoto = {
 
 export type WerffotoWorkspace = {
   id: string;
-  projectNumber: string;
+  projectNumber: string | null;
   dossierNumber: string | null;
   name: string | null;
   customer: string | null;
@@ -77,7 +77,6 @@ export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): 
     where: {
       id: projectId,
       is_dossier: true,
-      execution_project_number: { not: null },
       ...projectReadWhere(user),
     },
     select: {
@@ -97,7 +96,7 @@ export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): 
       },
     },
   });
-  if (!row?.execution_project_number) return null;
+  if (!row) return null;
   const documents = row.documents.map((link) => ({
     id: link.document.id,
     name: link.document.document_name,
@@ -136,7 +135,6 @@ export async function suggestWerffotoOpening(
     where: {
       id: projectId,
       is_dossier: true,
-      execution_project_number: { not: null },
       ...projectReadWhere(user),
     },
     select: {
@@ -165,7 +163,6 @@ export async function saveWerffotoNumbering(
     where: {
       id: projectId,
       is_dossier: true,
-      execution_project_number: { not: null },
       ...projectReadWhere(user),
     },
     select: {
@@ -252,17 +249,16 @@ export async function saveWerffotoPdf(
     where: {
       id: projectId,
       is_dossier: true,
-      execution_project_number: { not: null },
       ...projectReadWhere(user),
     },
-    select: { id: true, name: true, execution_project_number: true },
+    select: { id: true, name: true, execution_project_number: true, dossier_number: true },
   });
-  if (!row?.execution_project_number) throw new SalesError("notFound");
+  if (!row) throw new SalesError("notFound");
   const bytes = Buffer.from(pdfBase64, "base64");
   if (bytes.length < 8 || bytes.length > PDF_BYTE_LIMIT || bytes.subarray(0, 5).toString("utf8") !== "%PDF-") {
     throw new SalesError("invalidPdf");
   }
-  const fileName = numberedPdfName(row.name ?? "", row.execution_project_number);
+  const fileName = numberedPdfName(row.name ?? "", row.execution_project_number ?? row.dossier_number ?? "");
   await storeProjectFile(user, projectId, {
     bytes,
     fileName,

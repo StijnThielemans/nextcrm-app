@@ -24,6 +24,8 @@ import {
   raamstudioExportName,
   renameOpeningNumber,
   openingStep,
+  openingsFromSitePhotos,
+  stepForProject,
   pageRotationOf,
   stepFromActiveStep,
   planForStep,
@@ -163,11 +165,9 @@ function OpeningNumberField({ number, onCommit }: { number: string; onCommit: (v
 
 export function RaamstudioWorkspace({
   dossier,
-  dossiers = [],
   onDirtyChange,
 }: {
   dossier: RaamstudioDossierOpen;
-  dossiers?: { id: string; number: string | null; name: string | null }[];
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const router = useRouter();
@@ -175,12 +175,18 @@ export function RaamstudioWorkspace({
   const savedFile = dossier.plans.find((plan) => plan.kind === "tc-raam" && plan.name.startsWith("RaamStudio "))
     ?? dossier.plans.find((plan) => plan.kind === "tc-raam")
     ?? null;
-  const [step, setStep] = useState<WorkspaceStepId>(() => openingStep(dossier.plans));
+  const renovation = dossier.projectGroup === "RENOVATIE";
+  const visibleSteps = renovation
+    ? WORKSPACE_STEPS.filter((item) => item.id === "grondplan" || item.id === "maten" || item.id === "raaminfo")
+    : [...WORKSPACE_STEPS];
+  const [step, setStep] = useState<WorkspaceStepId>(() => openingStep(dossier.plans, dossier.projectGroup));
   const stepRef = useRef(step);
-  const [activeId, setActiveId] = useState<string | null>(() => planForStep(dossier.plans, openingStep(dossier.plans))?.id ?? null);
+  const [activeId, setActiveId] = useState<string | null>(() => planForStep(dossier.plans, openingStep(dossier.plans, dossier.projectGroup))?.id ?? null);
   const [page, setPage] = useState(0);
   const [pageCount, setPageCount] = useState(1);
-  const [draft, setDraft] = useState<WorkspaceDraft>(EMPTY_DRAFT);
+  const [draft, setDraft] = useState<WorkspaceDraft>(() => (
+    renovation ? openingsFromSitePhotos(EMPTY_DRAFT, dossier.photoNumbers) : EMPTY_DRAFT
+  ));
   const [floor, setFloor] = useState("0");
   const [drawingKind, setDrawingKind] = useState<string>(() => suggestedDrawingKind(planForStep(dossier.plans, "tekeningen")?.name ?? ""));
   const [drawingName, setDrawingName] = useState(() => suggestedDrawingName(planForStep(dossier.plans, "tekeningen")?.name ?? ""));
@@ -207,13 +213,13 @@ export function RaamstudioWorkspace({
   const planKey = pdfs.map((plan) => plan.name).join("\n");
   const pdfsRef = useRef(pdfs);
   const measureKey = [
-    ...draft.openings.map((item) => `o:${item.number}:${item.planName}:${item.page ?? 0}:${item.x ?? ""}:${item.y ?? ""}`),
+    ...draft.openings.map((item) => `o:${item.number}:${item.photoName ?? ""}:${item.planName}:${item.page ?? 0}:${item.x ?? ""}:${item.y ?? ""}`),
     ...draft.facades.map((item) => `f:${item.number}:${item.planName}:${item.page ?? 0}:${item.x ?? ""}:${item.y ?? ""}`),
   ].join("|");
   const active = pdfs.find((plan) => plan.id === activeId) ?? pdfs[0] ?? null;
   const savedId = savedFile?.id ?? null;
   const savedName = savedFile?.name ?? null;
-  const stepIndex = WORKSPACE_STEPS.findIndex((item) => item.id === step);
+  const stepIndex = visibleSteps.findIndex((item) => item.id === step);
 
   useEffect(() => {
     draftRef.current = draft;
@@ -257,11 +263,12 @@ export function RaamstudioWorkspace({
         const payload = await readRaamstudioPayload(new Uint8Array(await response.arrayBuffer()));
         if (controller.signal.aborted) return;
         const restored = workspaceFromPayload(payload, names);
-        const next = pristine.current ? restored : mergeWorkspaceDraft(restored, draftRef.current);
+        const merged = pristine.current ? restored : mergeWorkspaceDraft(restored, draftRef.current);
+        const next = renovation ? openingsFromSitePhotos(merged, dossier.photoNumbers) : merged;
         draftRef.current = next;
         setDraft(next);
         if (pristine.current) {
-          const savedStep = stepFromActiveStep(payload.active_step) ?? openingStep([]);
+          const savedStep = stepForProject(stepFromActiveStep(payload.active_step) ?? openingStep([], dossier.projectGroup), dossier.projectGroup);
           stepRef.current = savedStep;
           setStep(savedStep);
           const level = next.openings.at(-1)?.floor;
@@ -281,7 +288,7 @@ export function RaamstudioWorkspace({
       }
     })();
     return () => controller.abort();
-  }, [savedId, savedName, planKey]);
+  }, [savedId, savedName, planKey, renovation, dossier.photoNumbers, dossier.projectGroup]);
 
   useEffect(() => {
     pdfsRef.current = pdfs;
@@ -892,42 +899,21 @@ export function RaamstudioWorkspace({
             <span className="font-medium" data-testid="raamstudio-dossier-selected">{shortDossierNumber(dossier.number)}</span>
             <span className="text-muted-foreground"> · {dossier.name ?? "Zonder projectbeschrijving"}</span>
           </Link>
-          <label className="flex min-w-0 flex-wrap items-center gap-1 text-sm text-muted-foreground md:text-[11px]">
-            Ander dossier
-            <select
-              className="h-11 max-w-full rounded-md border border-input bg-card px-2 text-base text-foreground md:h-7 md:max-w-[14rem] md:px-1.5 md:text-xs"
-              value={dossier.id}
-              aria-label="Ander dossier"
-              data-testid="raamstudio-dossier-switch"
-              onChange={(event) => {
-                const next = event.target.value;
-                if (next === dossier.id) return;
-                if (!pristine.current && !window.confirm("De wijzigingen in RaamStudio zijn nog niet opgeslagen. Toch een ander dossier openen?")) return;
-                router.push(`/crm/raamstudio?dossier=${next}`);
-              }}
-            >
-              {dossiers.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {shortDossierNumber(item.number)} · {item.name ?? "Zonder projectbeschrijving"}
-                </option>
-              ))}
-            </select>
-          </label>
           <Button type="button" size="sm" className="h-11 px-3 text-sm md:h-7 md:px-2 md:text-xs" onClick={() => void save()} disabled={saving || dossier.locked} data-testid="raamstudio-save">
             {saving ? "Opslaan…" : "Opslaan"}
           </Button>
           <p className="min-w-0 text-sm text-muted-foreground md:truncate md:text-[11px]" data-testid="raamstudio-status">{status}</p>
           <div className="ml-auto flex gap-1">
-            <Button type="button" size="sm" variant="outline" className="h-11 px-3 text-sm md:h-7 md:px-2 md:text-xs" disabled={stepIndex <= 0} onClick={() => go(WORKSPACE_STEPS[stepIndex - 1].id)}>
+            <Button type="button" size="sm" variant="outline" className="h-11 px-3 text-sm md:h-7 md:px-2 md:text-xs" disabled={stepIndex <= 0} onClick={() => { const previous = visibleSteps[stepIndex - 1]; if (previous) go(previous.id); }}>
               ← Vorige
             </Button>
-            <Button type="button" size="sm" className="h-11 px-3 text-sm md:h-7 md:px-2 md:text-xs" disabled={stepIndex >= WORKSPACE_STEPS.length - 1} onClick={() => go(WORKSPACE_STEPS[stepIndex + 1].id)}>
+            <Button type="button" size="sm" className="h-11 px-3 text-sm md:h-7 md:px-2 md:text-xs" disabled={stepIndex < 0 || stepIndex >= visibleSteps.length - 1} onClick={() => { const next = visibleSteps[stepIndex + 1]; if (next) go(next.id); }}>
               Volgende →
             </Button>
           </div>
         </div>
         <div className="flex gap-1 overflow-x-auto px-2 pb-1" data-testid="raamstudio-steps">
-          {WORKSPACE_STEPS.map((item, index) => (
+          {visibleSteps.map((item, index) => (
             <button
               key={item.id}
               type="button"
@@ -939,7 +925,7 @@ export function RaamstudioWorkspace({
               data-testid={`raamstudio-step-${item.id}`}
               onClick={() => go(item.id)}
             >
-              {index + 1} · {item.label}
+              {index + 1} · {renovation && item.id === "grondplan" ? "Werffoto's" : item.label}
             </button>
           ))}
         </div>
@@ -947,7 +933,8 @@ export function RaamstudioWorkspace({
 
       <div className={cn(
         "grid min-h-[640px]",
-        step === "tekeningen" ? "lg:grid-cols-[220px_minmax(0,1fr)_300px]"
+        renovation && (step === "grondplan" || step === "maten" || step === "raaminfo") ? "lg:grid-cols-[200px_minmax(0,1fr)]"
+          : step === "tekeningen" ? "lg:grid-cols-[220px_minmax(0,1fr)_300px]"
           : step === "gevels" || step === "maten" || step === "raaminfo" ? "lg:grid-cols-[200px_minmax(0,1fr)_340px]"
             : step === "grondplan" ? "lg:grid-cols-[200px_minmax(0,1fr)]"
               : "lg:grid-cols-[minmax(0,0.7fr)_minmax(460px,1.15fr)]",
@@ -988,8 +975,27 @@ export function RaamstudioWorkspace({
         </div>
         ) : null}
 
-        {step === "grondplan" ? (
-          <div className="flex max-h-[calc(100dvh-12rem)] min-h-0 flex-col overflow-hidden border-black/10 p-3 lg:sticky lg:top-2 lg:self-start lg:border-r" data-testid="raamstudio-opening-numbers">
+        {step === "grondplan" && renovation ? (
+          <div className="flex h-[calc(100dvh-12rem)] max-h-[calc(100dvh-12rem)] min-h-0 w-full flex-col overflow-hidden border-black/10 bg-card p-3 lg:sticky lg:top-2 lg:z-10 lg:self-start lg:border-r" data-testid="raamstudio-opening-numbers">
+            <p className="text-sm font-medium">Nummering</p>
+            <p className="mt-2 text-xs text-muted-foreground">Renovatie heeft geen plannen. Deze nummers staan op de werffoto&apos;s, dezelfde als onder Projectleiding.</p>
+            <Link href={`/crm/dossiers/${dossier.id}/werffotos`} className="mt-2 text-sm underline underline-offset-4" data-testid="raamstudio-werffotos">
+              {"Werffoto's nummeren"}
+            </Link>
+            {numbers.length ? (
+              <ul className="mt-3 min-h-0 flex-1 space-y-1 overflow-auto" data-testid="raamstudio-openings">
+                {numbers.map((number) => (
+                  <li key={number} data-number={number} className="rounded px-1 py-0.5 text-xs">{number}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-sm text-muted-foreground">Nog geen ramen op de werffoto&apos;s.</p>
+            )}
+          </div>
+        ) : null}
+
+        {step === "grondplan" && !renovation ? (
+          <div className="flex h-[calc(100dvh-12rem)] max-h-[calc(100dvh-12rem)] min-h-0 w-full flex-col overflow-hidden border-black/10 bg-card p-3 lg:sticky lg:top-2 lg:z-10 lg:self-start lg:border-r" data-testid="raamstudio-opening-numbers">
             <p className="text-sm font-medium">Nummering</p>
             <label className="mt-2 block text-xs text-muted-foreground">
               Verdieping / code
@@ -1010,7 +1016,7 @@ export function RaamstudioWorkspace({
           </div>
         ) : null}
 
-        {step === "gevels" || step === "maten" ? (
+        {step === "gevels" || step === "maten" || (renovation && step === "raaminfo") ? (
           <div className="border-black/10 p-3 lg:border-r" data-testid="raamstudio-ground-numbers">
             <p className="text-sm font-medium">Nummering</p>
             <label className="mt-2 block text-xs text-muted-foreground">
@@ -1048,12 +1054,12 @@ export function RaamstudioWorkspace({
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-sm text-muted-foreground">Nummer eerst de ramen op het grondplan.</p>
+              <p className="mt-3 text-sm text-muted-foreground">{renovation ? "Nummer eerst de ramen op de werffoto's." : "Nummer eerst de ramen op het grondplan."}</p>
             )}
           </div>
         ) : null}
 
-        {step === "raaminfo" ? (
+        {step === "raaminfo" && !renovation ? (
           <div className="flex max-h-[calc(100dvh-7.5rem)] min-h-0 flex-col border-black/10 p-3 lg:sticky lg:top-2 lg:border-r" data-testid="raamstudio-sills">
             <label className="block text-xs text-muted-foreground">
               Catalogus
@@ -1154,7 +1160,24 @@ export function RaamstudioWorkspace({
               <Button type="button" size="sm" variant="outline" disabled={page + 1 >= pageCount} onClick={() => setPage((value) => value + 1)} data-testid="raamstudio-page-next">Volgende pagina</Button>
             </div>
           ) : null}
-          {step === "grondplan" ? (
+          {step === "grondplan" && renovation ? (
+            <div className="flex min-h-0 flex-1 flex-col p-3" data-testid="raamstudio-photo-numbers">
+              <p className="text-sm font-medium">{"Werffoto's"}</p>
+              <p className="text-xs text-muted-foreground">Het raamnummer staat op de foto. Afmetingen en aansluitingen komen later bij hetzelfde nummer.</p>
+              {draft.openings.some((opening) => opening.photoName) ? (
+                <ul className="mt-3 space-y-1">
+                  {draft.openings.filter((opening) => opening.photoName).map((opening) => (
+                    <li key={opening.number} data-number={opening.number} data-photo={opening.photoName} className="rounded border border-black/10 px-2 py-1 text-sm">
+                      <span className="font-medium">{opening.number}</span>
+                      <span className="text-muted-foreground"> · {opening.photoName}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">Nog geen genummerde werffoto.</p>
+              )}
+            </div>
+          ) : step === "grondplan" ? (
             <ClipBoard
               clips={floorShown.sheets}
               planNames={draft.drawings.map((drawing) => drawing.planName)}
@@ -1162,7 +1185,7 @@ export function RaamstudioWorkspace({
               onPlace={placeOnClip}
               onMove={(id, x, y) => moveMark(id, { x, y })}
               onRemove={removeClipNumber}
-              fitFrames
+              paneFit
               notice={floorShown.fromFile ? fileNotice : undefined}
               fromFile={floorShown.fromFile}
               emptyText="Duid eerst in stap 1 een grondplan aan. Gevels en snedes staan hier niet."
@@ -1179,6 +1202,8 @@ export function RaamstudioWorkspace({
               fromFile={facadeShown.fromFile}
               emptyText="Duid eerst in stap 1 een gevel of snede aan. De grondplannen staan rechts als overzicht."
             />
+          ) : step === "maten" && renovation ? (
+            <NumberSlotList numbers={numbers} slot="afmetingen" title="Afmetingen" empty="Nummer eerst de ramen op de werffoto's." />
           ) : step === "maten" ? (
             <ClipBoard
               clips={facadeShown.sheets}
@@ -1191,6 +1216,8 @@ export function RaamstudioWorkspace({
               fromFile={facadeShown.fromFile}
               emptyText="Duid eerst in stap 1 een gevel of snede aan. De grondplannen staan rechts als overzicht."
             />
+          ) : step === "raaminfo" && renovation ? (
+            <NumberSlotList numbers={numbers} slot="aansluitingen" title="Aansluitingen" empty="Nummer eerst de ramen op de werffoto's." />
           ) : step === "raaminfo" ? (
             <ClipBoard
               clips={facadeShown.sheets}
@@ -1242,7 +1269,7 @@ export function RaamstudioWorkspace({
           )}
         </div>
 
-        {step === "gevels" || step === "maten" || step === "raaminfo" ? (
+        {(step === "gevels" || step === "maten" || step === "raaminfo") && !renovation ? (
           <aside className={cn(pinnedPlanClass, "border-black/10 bg-white lg:border-l")} data-testid="raamstudio-floor-overview" data-pinned="true">
             <div className="shrink-0 px-3 pt-3">
               <p className="text-sm font-medium">Grondplannen</p>
@@ -1509,4 +1536,34 @@ function marksOnPage(draft: WorkspaceDraft, planName: string, page: number): She
     marks.push({ id: `facade:${index}`, kind: "facade", label: facade.number, x: facade.x, y: facade.y });
   });
   return marks;
+}
+
+function NumberSlotList({
+  numbers,
+  slot,
+  title,
+  empty,
+}: {
+  numbers: string[];
+  slot: "afmetingen" | "aansluitingen";
+  title: string;
+  empty: string;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col p-3" data-testid={`raamstudio-${slot}`}>
+      <p className="text-sm font-medium">{title}</p>
+      <p className="text-xs text-muted-foreground">Per nummer. Nog niets ingevuld.</p>
+      {numbers.length ? (
+        <ul className="mt-3 space-y-1">
+          {numbers.map((number) => (
+            <li key={number} data-number={number} data-slot={slot} className="rounded border border-black/10 px-2 py-1 text-sm">
+              {number}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">{empty}</p>
+      )}
+    </div>
+  );
 }

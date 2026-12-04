@@ -338,6 +338,33 @@ export function DossierPanel({
           ))}
         </ol>
         <div className="flex shrink-0 items-center gap-1">
+          <Button
+            size="sm"
+            asChild
+            data-testid="dossier-raamstudio"
+            data-raamstudio={dossier.documents.some((doc) => doc.name.toLowerCase().endsWith(".tc-raam")) ? "saved" : "missing"}
+            className={cn(
+              "h-10 px-3 text-sm text-white md:h-6 md:px-1.5 md:text-[11px]",
+              dossier.documents.some((doc) => doc.name.toLowerCase().endsWith(".tc-raam"))
+                ? "bg-green-600 hover:bg-green-700"
+                : "bg-red-600 hover:bg-red-700",
+            )}
+          >
+            <Link href={`/crm/raamstudio?dossier=${dossier.id}`}>RaamStudio</Link>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            asChild
+            data-testid="dossier-werffotos"
+            data-project={dossier.executionProjectNumber ?? ""}
+            className="h-10 px-3 text-sm md:h-6 md:px-1.5 md:text-[11px]"
+          >
+            <Link href={`/crm/dossiers/${dossier.id}/werffotos`}>
+              {"Werffoto's nummeren"}
+              {dossier.executionProjectNumber ? ` · ${dossier.executionProjectNumber}` : ""}
+            </Link>
+          </Button>
           {acceptedPrice && (
             <span className="whitespace-nowrap text-base font-semibold tabular-nums leading-none md:text-[12px]" data-accepted-price="">{acceptedPrice}</span>
           )}

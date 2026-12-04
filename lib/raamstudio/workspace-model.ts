@@ -3,6 +3,7 @@
  * Field names match MainWindow._project_payload. Prices are not part of this file.
  */
 
+import { WERFFOTO_NUMBER_RE } from "@/lib/projectleiding/werffoto-numbering";
 import { RAAMSTUDIO_FORMAT } from "./read-project";
 
 export const RAAMSTUDIO_APP_VERSION = "0.18.1";
@@ -78,6 +79,8 @@ export type WorkspaceOpening = {
   x?: number;
   y?: number;
   rect?: NormRect;
+  /** Set when the number comes from a site photo. Renovation has no plan. */
+  photoName?: string;
 };
 export type WorkspaceFacade = { planName: string; number: string; page?: number; x?: number; y?: number };
 export type WorkspaceSize = { number: string; orientation: "width" | "height"; valueMm: string };
@@ -356,9 +359,44 @@ export function nextWindowNumber(previous: string | null, floor: string): string
   return `${prefix}${Number(digits) + 1}`;
 }
 
-/** The plans are already on the dossier, so the workspace opens on Tekeningen. */
-export function openingStep(_plans: { name: string; kind: string }[]): WorkspaceStepId {
-  return "tekeningen";
+/** The plans are already on the dossier, so the workspace opens on Tekeningen. Renovation opens on the site photos. */
+export function openingStep(
+  _plans: { name: string; kind: string }[],
+  projectGroup?: string | null,
+): WorkspaceStepId {
+  return projectGroup === "RENOVATIE" ? "grondplan" : "tekeningen";
+}
+
+/** A saved plan step has nothing to show on a renovation. The numbers live on the photos. */
+export function stepForProject(step: WorkspaceStepId, projectGroup: string | null | undefined): WorkspaceStepId {
+  if (projectGroup !== "RENOVATIE") return step;
+  if (step === "tekeningen" || step === "gevels") return "grondplan";
+  return step;
+}
+
+function floorFromNumber(number: string): string {
+  const dot = number.lastIndexOf(".");
+  return dot > 0 ? number.slice(0, dot) : "0";
+}
+
+/** Window numbers already placed on site photos. Nothing is added when a photo has no number. */
+export function openingsFromSitePhotos(
+  draft: WorkspaceDraft,
+  photos: readonly { number: string; photoName: string }[],
+): WorkspaceDraft {
+  const fromPhotos: WorkspaceOpening[] = [];
+  const seen = new Set<string>();
+  for (const photo of photos) {
+    const number = clean(photo.number, 40);
+    const photoName = clean(photo.photoName, 180);
+    if (!number || !photoName || seen.has(number) || !WERFFOTO_NUMBER_RE.test(number)) continue;
+    seen.add(number);
+    fromPhotos.push({ planName: "", floor: floorFromNumber(number), number, photoName });
+  }
+  if (!fromPhotos.length) {
+    return { ...draft, openings: draft.openings.filter((opening) => opening.photoName && !opening.planName) };
+  }
+  return { ...draft, openings: fromPhotos };
 }
 
 /** Desktop workflow numbers. 1 and 2 are project data and PDFs, which this screen skips. */
@@ -549,8 +587,13 @@ export function normalizeDraft(draft: WorkspaceDraft, planNames: readonly string
   }
   const openings: WorkspaceOpening[] = [];
   for (const opening of draft.openings.slice(0, LIMIT)) {
-    const planName = canonicalPlan(opening.planName, planNames);
     const number = clean(opening.number, 40);
+    const photoName = clean(opening.photoName, 180);
+    if (photoName && number && !clean(opening.planName, 180) && WERFFOTO_NUMBER_RE.test(number)) {
+      openings.push({ planName: "", floor: clean(opening.floor, 12) || floorFromNumber(number), number, photoName });
+      continue;
+    }
+    const planName = canonicalPlan(opening.planName, planNames);
     if (!planName || !number) continue;
     const x = unit(opening.x);
     const y = unit(opening.y);
@@ -710,7 +753,7 @@ export function buildRaamstudioPayload(
   const planNameSet = [...new Set(work.drawings.map((item) => item.planName).concat(
     work.openings.map((item) => item.planName),
     work.facades.map((item) => item.planName),
-  ))];
+  ))].filter(Boolean);
   const payload: Record<string, unknown> = {
     format: RAAMSTUDIO_FORMAT,
     format_version: 1,
@@ -744,7 +787,7 @@ export function buildRaamstudioPayload(
       ...(drawing.page ? { page: drawing.page } : {}),
       ...(drawing.rect ? { rect: drawing.rect } : {}),
     })),
-    window_markers: work.openings.map((opening) => placedMarker({
+    window_markers: work.openings.filter((opening) => opening.planName).map((opening) => placedMarker({
       source: opening.planName,
       page_index: opening.page ?? 0,
       floor: opening.floor,
@@ -800,6 +843,25 @@ export function buildRaamstudioPayload(
   };
   const type = projectType(prefill.projectGroup);
   if (type) payload.project_type = type;
+  const photoOpenings = work.openings.filter((opening) => opening.photoName && !opening.planName);
+  if (photoOpenings.length) {
+    const byPhoto = new Map<string, string[]>();
+    for (const opening of photoOpenings) {
+      const name = opening.photoName ?? "";
+      const numbers = byPhoto.get(name) ?? [];
+      if (!numbers.includes(opening.number)) numbers.push(opening.number);
+      byPhoto.set(name, numbers);
+    }
+    payload.renovation_windows = photoOpenings.map((opening) => ({
+      number: opening.number,
+      photo_name: opening.photoName,
+      renovation: true,
+    }));
+    payload.renovation_photos = [...byPhoto].map(([name, numbers]) => ({
+      name,
+      annotations: numbers.map((number) => ({ number })),
+    }));
+  }
   return payload;
 }
 
@@ -964,6 +1026,21 @@ export function workspaceFromPayload(payload: unknown, planNames: readonly strin
     if (!planName || !number) return [];
     return [{ planName, floor: clean(marker.floor, 12) || "0", number, ...markPlace(marker) }];
   });
+  for (const item of records(payload.renovation_windows)) {
+    const number = clean(item.number, 40);
+    const photoName = clean(item.photo_name, 180);
+    if (!number || !photoName || openings.some((opening) => opening.number === number)) continue;
+    openings.push({ planName: "", floor: floorFromNumber(number), number, photoName });
+  }
+  for (const photo of records(payload.renovation_photos)) {
+    const photoName = clean(photo.name, 180);
+    if (!photoName) continue;
+    for (const annotation of records(photo.annotations)) {
+      const number = clean(annotation.number, 40);
+      if (!number || openings.some((opening) => opening.number === number)) continue;
+      openings.push({ planName: "", floor: floorFromNumber(number), number, photoName });
+    }
+  }
   const facades: WorkspaceFacade[] = records(payload.facade_markers).flatMap((marker) => {
     const planName = planFromSource(marker.source, planNames);
     const number = clean(marker.number, 40);
