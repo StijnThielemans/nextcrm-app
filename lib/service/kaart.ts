@@ -1,6 +1,7 @@
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import { worldPixel } from "./google-map";
 import { STATUS_COLOR, type ServicePlanStatus, type ServiceStatus } from "./labels";
+import { isOpenStatus } from "./rules";
 
 /** Approximate center of a Flemish municipality. A public place, not a customer address. */
 export type FlemishMunicipality = {
@@ -41,6 +42,7 @@ export const FLEMISH_MUNICIPALITIES: FlemishMunicipality[] = [
   { name: "Overijse", lat: 50.774, lng: 4.535 },
   { name: "Tervuren", lat: 50.823, lng: 4.515 },
   { name: "Asse", lat: 50.91, lng: 4.198 },
+  { name: "Dilbeek", lat: 50.848, lng: 4.263 },
   { name: "Landen", lat: 50.752, lng: 5.081 },
   { name: "Scherpenheuvel-Zichem", lat: 50.979, lng: 4.978 },
   { name: "Merchtem", lat: 50.958, lng: 4.233 },
@@ -123,6 +125,49 @@ const PLACE_ALIASES: Record<string, string> = {
   knokke: "knokke heist",
   "tongeren borgloon": "tongeren",
   "bilzen hoeselt": "bilzen",
+  itterbeek: "dilbeek",
+  "groot bijgaarden": "dilbeek",
+  schepdaal: "dilbeek",
+  "sint ulriks kapelle": "dilbeek",
+  "sint martens bodegem": "dilbeek",
+};
+
+/** Main postcode of a Flemish municipality. A Flemish postcode without a known town still snaps to the nearest one. */
+const POSTAL_PLACE: Record<string, string> = {
+  "1500": "Halle",
+  "1700": "Dilbeek",
+  "1701": "Dilbeek",
+  "1702": "Dilbeek",
+  "1703": "Dilbeek",
+  "1730": "Asse",
+  "1800": "Vilvoorde",
+  "1930": "Zaventem",
+  "2000": "Antwerpen",
+  "2200": "Herentals",
+  "2300": "Turnhout",
+  "2500": "Lier",
+  "2800": "Mechelen",
+  "3000": "Leuven",
+  "3080": "Tervuren",
+  "3090": "Overijse",
+  "3200": "Aarschot",
+  "3290": "Diest",
+  "3300": "Tienen",
+  "3500": "Hasselt",
+  "8000": "Brugge",
+  "8300": "Knokke-Heist",
+  "8400": "Oostende",
+  "8500": "Kortrijk",
+  "8600": "Diksmuide",
+  "8800": "Roeselare",
+  "8900": "Ieper",
+  "9000": "Gent",
+  "9100": "Sint-Niklaas",
+  "9200": "Dendermonde",
+  "9300": "Aalst",
+  "9400": "Ninove",
+  "9700": "Oudenaarde",
+  "9800": "Deinze",
 };
 
 export const FLANDERS_BOUNDS = { minLng: 2.2, maxLng: 6.2, minLat: 50.5, maxLat: 51.7 };
@@ -133,7 +178,7 @@ export const EXAMPLE_VAN_COUNT = 5;
 export const TRACK_AND_TRACE_NOTICE =
   "De koppeling met track and trace moet nog gemaakt worden. De wagens op de kaart zijn voorbeeldwagens in willekeurige Vlaamse gemeenten, geen live posities van collega's.";
 
-export const NO_OPEN_DOSSIERS = "Geen dossiers.";
+export const NO_OPEN_DOSSIERS = "Geen openstaande dossiers.";
 
 export const MUNICIPALITY_PIN_NOTE =
   "Een punt staat op de gemeente uit het dossier of de interventie, niet op een huisadres.";
@@ -278,22 +323,62 @@ function outsideBelgium(country: string | null): boolean {
   return !["be", "bel", "belgie", "belgium", "belgique", "belgien"].includes(name);
 }
 
-export function matchMunicipality(city: string | null | undefined): FlemishMunicipality | null {
-  const raw = normalizePlace((city ?? "").replace(/^\d{4}\s*/, ""));
-  if (!raw) return null;
-  const name = PLACE_ALIASES[raw] ?? raw;
+function placeByName(name: string): FlemishMunicipality | null {
   let best: FlemishMunicipality | null = null;
   let bestLength = -1;
   for (const place of FLEMISH_MUNICIPALITIES) {
     const key = normalizePlace(place.name);
-    if (name === key || name.startsWith(`${key} `)) {
-      if (key.length > bestLength) {
-        best = place;
-        bestLength = key.length;
-      }
+    const hit = name === key || name.startsWith(`${key} `) || name.endsWith(` ${key}`) || name.includes(` ${key} `);
+    if (hit && key.length > bestLength) {
+      best = place;
+      bestLength = key.length;
     }
   }
   return best;
+}
+
+export function matchMunicipality(city: string | null | undefined): FlemishMunicipality | null {
+  const raw = normalizePlace((city ?? "").replace(/^\d{4}\s*/, ""));
+  if (!raw) return null;
+  return placeByName(PLACE_ALIASES[raw] ?? raw);
+}
+
+function postalNumber(value: string | null | undefined): number | null {
+  const match = value?.match(/\b(\d{4})\b/);
+  if (!match) return null;
+  const code = Number(match[1]);
+  return code >= 1000 && code <= 9999 ? code : null;
+}
+
+function flemishPostal(code: number): boolean {
+  return (code >= 1500 && code <= 3999) || (code >= 8000 && code <= 9999);
+}
+
+function municipalityNamed(name: string): FlemishMunicipality | null {
+  return FLEMISH_MUNICIPALITIES.find((place) => place.name === name) ?? null;
+}
+
+/** A Flemish postcode places the pin when the town name is missing or not written as the municipality. */
+export function matchPostal(value: string | null | undefined): FlemishMunicipality | null {
+  const code = postalNumber(value);
+  if (code == null || !flemishPostal(code)) return null;
+  const exact = POSTAL_PLACE[String(code)];
+  if (exact) return municipalityNamed(exact);
+  let bestName: string | null = null;
+  let bestGap = Number.POSITIVE_INFINITY;
+  for (const [postal, name] of Object.entries(POSTAL_PLACE)) {
+    const gap = Math.abs(Number(postal) - code);
+    if (gap < bestGap) {
+      bestGap = gap;
+      bestName = name;
+    }
+  }
+  return bestName ? municipalityNamed(bestName) : null;
+}
+
+export function resolveFlemishPlace(parts: AddressParts): FlemishMunicipality | null {
+  if (outsideBelgium(parts.country)) return null;
+  return matchMunicipality(parts.city) ?? matchPostal(parts.postalCode) ?? matchPostal(parts.city);
 }
 
 export function projectFlanders(lat: number, lng: number): { x: number; y: number } {
@@ -428,7 +513,7 @@ function nearestExample(lat: number, lng: number, vans: ExampleVan[]): string | 
 
 function locate(parts: AddressParts): Pick<DossierMapPoint, "address" | "mapsUrl" | "municipality" | "lat" | "lng"> {
   const address = formatAddress(parts);
-  const place = outsideBelgium(parts.country) ? null : matchMunicipality(parts.city);
+  const place = resolveFlemishPlace(parts);
   return {
     address,
     mapsUrl: googleMapsSearchUrl(address),
@@ -445,7 +530,8 @@ function visitParts(dossier: AddressParts, visit: AddressParts): AddressParts {
 }
 
 export function buildServiceMap(rows: MapDossierInput[], seed: number): ServiceMapModel {
-  const dossiers = rows.map((row): DossierMapPoint => ({
+  const open = rows.filter((row) => isOpenStatus(row.status));
+  const dossiers = open.map((row): DossierMapPoint => ({
     id: row.id,
     dossierId: row.id,
     kind: "dossier",
@@ -460,7 +546,7 @@ export function buildServiceMap(rows: MapDossierInput[], seed: number): ServiceM
     nearestExample: null,
     ...locate(row),
   }));
-  const interventions = rows.flatMap((row) => (row.visits ?? [])
+  const interventions = open.flatMap((row) => (row.visits ?? [])
     .filter((visit) => visit.status !== "AFGEROND")
     .map((visit): DossierMapPoint => ({
       id: visit.id,

@@ -77,7 +77,7 @@ export function ServiceKaart({ model }: { model: ServiceMapModel }) {
         <p className="px-1 pb-2 text-sm leading-relaxed text-muted-foreground">{MUNICIPALITY_PIN_NOTE}</p>
       </div>
       <section className="tilo-frame min-w-0 p-3" data-testid="service-map-dossiers">
-        <h2 className="mb-2 text-base font-medium">Dossiers</h2>
+        <h2 className="mb-2 text-base font-medium">Openstaande dossiers</h2>
         {model.dossiers.length === 0 ? (
           <p className="text-sm leading-relaxed text-muted-foreground">{NO_OPEN_DOSSIERS}</p>
         ) : (
@@ -98,7 +98,7 @@ export function ServiceKaart({ model }: { model: ServiceMapModel }) {
                   <div className="text-sm text-muted-foreground">Geen adres op het dossier.</div>
                 )}
                 {dossier.address && dossier.lat == null ? (
-                  <div className="text-sm text-muted-foreground">Geen punt op de kaart. Alleen een Vlaamse gemeente krijgt een stip.</div>
+                  <div className="text-sm text-muted-foreground">Geen punt op de kaart. Een Vlaams adres of een Vlaamse gemeente krijgt een stip.</div>
                 ) : null}
                 {dossier.nearestExample ? <div className="text-sm leading-relaxed">{dossier.nearestExample}</div> : null}
               </li>
