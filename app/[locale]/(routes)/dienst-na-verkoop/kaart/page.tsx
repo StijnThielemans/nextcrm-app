@@ -16,7 +16,7 @@ export default async function ServiceMapPage() {
   return (
     <Container
       title="Kaart"
-      description="Openstaande servicedossiers als puntenwolk. Een adres opent in Google Maps. De koppeling met track and trace moet nog gemaakt worden."
+      description="Google Maps met de puntenwolk en de voorbeeldwagens. Een adres opent in een nieuw tabblad. De koppeling met track and trace moet nog gemaakt worden."
       actions={
         <Link href="/dienst-na-verkoop/dossiers" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm">
           Alle dossiers

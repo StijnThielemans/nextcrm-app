@@ -1,4 +1,5 @@
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
+import { worldPixel } from "./google-map";
 import { isOpenStatus } from "./rules";
 import type { ServiceStatus } from "./labels";
 
@@ -129,11 +130,41 @@ export const FLANDERS_BOUNDS = { minLng: 2.2, maxLng: 6.2, minLat: 50.5, maxLat:
 export const MAP_W = 640;
 export const MAP_H = 320;
 export const EXAMPLE_VAN_COUNT = 5;
+export const EXAMPLE_DOSSIER_COUNT = 10;
+
+export const EXAMPLE_DOSSIER_NOTE = "Voorbeeld. Geen echt dossier en geen klantadres.";
+
+/** Spread across Flanders so the point cloud stays readable. Public municipalities, not customer addresses. */
+const EXAMPLE_DOSSIER_PLACES = [
+  "De Panne",
+  "Oostende",
+  "Brugge",
+  "Kortrijk",
+  "Gent",
+  "Aalst",
+  "Antwerpen",
+  "Turnhout",
+  "Hasselt",
+  "Tongeren",
+] as const;
+
+const EXAMPLE_DOSSIER_TITLES = [
+  "Raam klemt",
+  "Glas barst",
+  "Slot hapert",
+  "Deur sleept",
+  "Beslag los",
+  "Tocht bij kip",
+  "Greep ontbreekt",
+  "Rubber versleten",
+  "Scharnier piept",
+  "Profiel beschadigd",
+] as const;
 
 export const TRACK_AND_TRACE_NOTICE =
   "De koppeling met track and trace moet nog gemaakt worden. De wagens op de kaart zijn voorbeeldwagens in willekeurige Vlaamse gemeenten, geen live posities van collega's.";
 
-export const NO_OPEN_DOSSIERS = "Geen openstaande servicedossiers. De kaart toont alleen voorbeeldwagens.";
+export const NO_OPEN_DOSSIERS = "Geen echte openstaande dossiers. De puntenwolk toont de voorbeelddossiers.";
 
 export const MUNICIPALITY_PIN_NOTE =
   "Een dossierpunt staat op de gemeente uit het dossier, niet op een huisadres. De tekening van Vlaanderen is schematisch.";
@@ -206,12 +237,14 @@ export type DossierMapPoint = {
   lat: number | null;
   lng: number | null;
   nearestExample: string | null;
+  example: boolean;
 };
 
 export type ServiceMapModel = {
   notice: string;
   vans: ExampleVan[];
   dossiers: DossierMapPoint[];
+  examples: DossierMapPoint[];
 };
 
 export function normalizePlace(value: string): string {
@@ -312,14 +345,16 @@ export function pinPositions(points: { id: string; lat: number; lng: number }[])
     const base = projectFlanders(point.lat, point.lng);
     const group = groups.get(`${point.lat.toFixed(4)},${point.lng.toFixed(4)}`) ?? [point.id];
     const index = group.indexOf(point.id);
-    if (group.length < 2) {
-      positions.set(point.id, base);
-      continue;
-    }
-    const angle = (index / group.length) * Math.PI * 2;
+    const shifted = group.length < 2
+      ? base
+      : {
+        x: base.x + Math.cos((index / group.length) * Math.PI * 2) * 28,
+        y: base.y + Math.sin((index / group.length) * Math.PI * 2) * 28,
+      };
+    const pad = 24;
     positions.set(point.id, {
-      x: base.x + Math.cos(angle) * 18,
-      y: base.y + Math.sin(angle) * 18,
+      x: Math.min(MAP_W - pad, Math.max(pad, shifted.x)),
+      y: Math.min(MAP_H - pad, Math.max(pad, shifted.y)),
     });
   }
   return positions;
@@ -335,16 +370,43 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-export function exampleVans(seed: number, count = EXAMPLE_VAN_COUNT): ExampleVan[] {
+function projectedDistance(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const left = worldPixel(a.lat, a.lng, 8);
+  const right = worldPixel(b.lat, b.lng, 8);
+  return Math.hypot(left.x - right.x, left.y - right.y);
+}
+
+/** Vans stay off the dossier points so both layers remain visible. */
+export function exampleVans(
+  seed: number,
+  count = EXAMPLE_VAN_COUNT,
+  avoid: readonly { lat: number; lng: number }[] = [],
+): ExampleVan[] {
   const random = mulberry32(seed);
-  const bag = [...FLEMISH_MUNICIPALITIES];
-  for (let index = bag.length - 1; index > 0; index -= 1) {
+  const shuffled = [...FLEMISH_MUNICIPALITIES];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
     const swap = Math.floor(random() * (index + 1));
-    const current = bag[index];
-    bag[index] = bag[swap];
-    bag[swap] = current;
+    const current = shuffled[index];
+    shuffled[index] = shuffled[swap];
+    shuffled[swap] = current;
   }
-  return bag.slice(0, Math.min(count, bag.length)).map((place, index) => ({
+  const chosen: FlemishMunicipality[] = [];
+  let gap = 110;
+  while (chosen.length < count && gap >= 36) {
+    for (const place of shuffled) {
+      if (chosen.length >= count) break;
+      if (chosen.some((van) => van.name === place.name)) continue;
+      const clearOfDossiers = avoid.every((point) => projectedDistance(place, point) >= gap);
+      const clearOfVans = chosen.every((van) => projectedDistance(place, van) >= gap);
+      if (clearOfDossiers && clearOfVans) chosen.push(place);
+    }
+    gap -= 12;
+  }
+  for (const place of shuffled) {
+    if (chosen.length >= count) break;
+    if (!chosen.some((van) => van.name === place.name)) chosen.push(place);
+  }
+  return chosen.slice(0, Math.min(count, chosen.length)).map((place, index) => ({
     id: `voorbeeldwagen-${index + 1}`,
     label: `Voorbeeldwagen ${index + 1}`,
     municipality: place.name,
@@ -383,8 +445,30 @@ function nearestExample(lat: number, lng: number, vans: ExampleVan[]): string | 
   return `Dichtstbijzijnde voorbeeldwagen: ${where}. Geen live positie.`;
 }
 
+export function exampleDossiers(): DossierMapPoint[] {
+  return EXAMPLE_DOSSIER_PLACES.map((name, index) => {
+    const place = FLEMISH_MUNICIPALITIES.find((item) => item.name === name);
+    if (!place) throw new Error(`Onbekende voorbeeldgemeente: ${name}`);
+    return {
+      id: `voorbeelddossier-${index + 1}`,
+      number: `VOORBEELD-${index + 1}`,
+      title: EXAMPLE_DOSSIER_TITLES[index] ?? "Voorbeeld",
+      statusLabel: "Voorbeeld",
+      customer: "Voorbeeld",
+      assignee: null,
+      address: `${place.name}, Vlaanderen`,
+      mapsUrl: googleMapsSearchUrl(`${place.name}, Vlaanderen`),
+      municipality: place.name,
+      lat: place.lat,
+      lng: place.lng,
+      nearestExample: null,
+      example: true,
+    };
+  });
+}
+
 export function buildServiceMap(rows: MapDossierInput[], seed: number): ServiceMapModel {
-  const vans = exampleVans(seed);
+  const examples = exampleDossiers();
   const dossiers = rows.filter((row) => isOpenStatus(row.status)).map((row) => {
     const address = formatAddress(row);
     const place = outsideBelgium(row.country) ? null : matchMunicipality(row.city);
@@ -402,8 +486,23 @@ export function buildServiceMap(rows: MapDossierInput[], seed: number): ServiceM
       municipality: place?.name ?? null,
       lat,
       lng,
-      nearestExample: lat != null && lng != null ? nearestExample(lat, lng, vans) : null,
+      nearestExample: null,
+      example: false,
     };
   });
-  return { notice: TRACK_AND_TRACE_NOTICE, vans, dossiers };
+  const occupied = [...examples, ...dossiers].flatMap((point) => (
+    point.lat != null && point.lng != null ? [{ lat: point.lat, lng: point.lng }] : []
+  ));
+  const vans = exampleVans(seed, EXAMPLE_VAN_COUNT, occupied);
+  const withNearest = (point: DossierMapPoint): DossierMapPoint => (
+    point.lat != null && point.lng != null
+      ? { ...point, nearestExample: nearestExample(point.lat, point.lng, vans) }
+      : point
+  );
+  return {
+    notice: TRACK_AND_TRACE_NOTICE,
+    vans,
+    dossiers: dossiers.map(withNearest),
+    examples: examples.map(withNearest),
+  };
 }
