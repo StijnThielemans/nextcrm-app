@@ -264,6 +264,28 @@ export function planningGridPx(): number {
   return ((PLANNING_GRID_END - PLANNING_GRID_START) / 60) * PLANNING_HOUR_PX;
 }
 
+/** Pointer position inside the 06:00–19:00 column, snapped to 30 minutes. */
+export function planningDropMinutes(ratio: number): number {
+  const clamped = Math.min(1, Math.max(0, ratio));
+  const raw = PLANNING_GRID_START + clamped * (PLANNING_GRID_END - PLANNING_GRID_START);
+  const snapped = Math.round(raw / 30) * 30;
+  return Math.min(PLANNING_GRID_END - 30, Math.max(PLANNING_GRID_START, snapped));
+}
+
+/** Keeps the appointment's length when it is dropped on a new hour. */
+export function planningClockFromDrop(
+  startMinutes: number,
+  previousStart: number | null | undefined,
+  previousEnd: number | null | undefined,
+): { startMinutes: number; endMinutes: number } | null {
+  const from = previousStart ?? PLANNING_DAY_START;
+  const to = previousEnd ?? PLANNING_DAY_END;
+  const duration = Math.max(30, to - from);
+  const endMinutes = Math.min(PLANNING_GRID_END, startMinutes + duration);
+  if (startMinutes < PLANNING_GRID_START || endMinutes <= startMinutes || endMinutes > PLANNING_GRID_END) return null;
+  return { startMinutes, endMinutes };
+}
+
 /** Value for an input type="time". Hours are padded. */
 export function formatPlanningClockInput(minutes: number): string {
   const hour = Math.floor(minutes / 60);

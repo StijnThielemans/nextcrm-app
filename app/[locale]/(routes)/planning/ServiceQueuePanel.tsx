@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useDraggable } from "@dnd-kit/core";
+import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { Link } from "@/i18n/navigation";
 import { formatDuration, formatWaitingSince } from "@/lib/service/rules";
 import type { PlanningColleague, ServiceQueueCard } from "@/lib/sales/planning";
@@ -16,8 +16,13 @@ export function ServiceQueuePanel({
   technicians: PlanningColleague[];
   onSchedule: (input: { interventionId: string; technicianId: string; day: string; startMinutes: number }) => void;
 }) {
+  const { setNodeRef, isOver } = useDroppable({ id: "service-queue", data: { type: "list" } });
   return (
-    <aside className="tilo-frame flex min-h-0 w-full flex-1 basis-0 flex-col overflow-hidden" data-testid="service-queue">
+    <aside
+      ref={setNodeRef}
+      className={`tilo-frame flex min-h-0 w-full flex-1 basis-0 flex-col overflow-hidden ${isOver ? "ring-2 ring-[#008080]" : ""}`}
+      data-testid="service-queue"
+    >
       <h2 className="border-b border-[hsl(215_14%_84%)] px-3 py-2 text-[13px] font-semibold dark:border-[hsl(210_8%_26%)]">
         Wachtlijst
       </h2>
