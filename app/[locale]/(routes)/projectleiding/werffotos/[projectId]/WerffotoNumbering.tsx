@@ -311,6 +311,7 @@ function pdfBlob(bytes: Uint8Array) {
 }
 
 type WerffotoScreen = {
+  photoScope: "offerte" | "projectleiding";
   id: string;
   projectNumber: string | null;
   dossierNumber: string | null;
@@ -742,7 +743,7 @@ export function WerffotoNumbering({
         nextNumber: nextNumberText,
         photos: photos.map((item) => ({ documentId: item.documentId, annotations: item.annotations })),
       }),
-    });
+    }, workspace.photoScope);
     setPending(false);
     if ("error" in result && result.error) {
       setNotice(result.error);
@@ -807,7 +808,7 @@ export function WerffotoNumbering({
   })));
 
   return (
-    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[28rem]" data-testid="werffoto-numbering">
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[28rem]" data-testid="werffoto-numbering" data-photo-scope={workspace.photoScope}>
       <header className="tilo-frame shrink-0 space-y-2 px-3 py-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium md:text-sm">

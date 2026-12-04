@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { fileOfferteboxAttachmentsAction } from "@/actions/crm/sales/actions";
 import {
-  DOSSIER_DOCUMENT_CATEGORIES,
+  ASSIGNABLE_DOCUMENT_CATEGORIES,
   type DossierDocumentCategory,
 } from "@/lib/sales/labels";
 import type { PendingOfferteboxAttachment } from "@/lib/sales/offertebox-filing";
@@ -92,7 +92,7 @@ export function FileAttachmentsDialog({
                   }
                 >
                   <option value="">{t("chooseCategory")}</option>
-                  {DOSSIER_DOCUMENT_CATEGORIES.map((item) => (
+                  {ASSIGNABLE_DOCUMENT_CATEGORIES.map((item) => (
                     <option key={item} value={item}>{t(`folders.${item}`)}</option>
                   ))}
                 </select>

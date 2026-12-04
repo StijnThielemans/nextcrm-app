@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
 import { SalesError } from "@/lib/sales/errors";
 import { saveWerffotoNumbering, saveWerffotoPdf, suggestWerffotoOpening } from "@/lib/projectleiding/werffoto-data";
-import { parseWerffotoNumberingPayload, werffotoPdfPayload } from "@/lib/projectleiding/werffoto-numbering";
+import { parseWerffotoNumberingPayload, werffotoPdfPayload, type WerffotoPhotoScope } from "@/lib/projectleiding/werffoto-numbering";
 
 const INVALID_NUMBER = "Gebruik bijvoorbeeld 0.1, 0.2a, -1.3b of P0.1.";
 
@@ -19,10 +19,14 @@ export async function suggestWerffotoOpeningAction(projectId: string, documentId
   }
 }
 
-export async function saveWerffotoNumberingAction(projectId: string, input: { payload: string }) {
+export async function saveWerffotoNumberingAction(
+  projectId: string,
+  input: { payload: string },
+  photoScope: WerffotoPhotoScope,
+) {
   try {
     const user = await requireAuthenticated();
-    const saved = await saveWerffotoNumbering(user, projectId, parseWerffotoNumberingPayload(input));
+    const saved = await saveWerffotoNumbering(user, projectId, parseWerffotoNumberingPayload(input), photoScope);
     revalidateWerffotos();
     return { ok: true as const, fileName: saved.fileName };
   } catch (error) {
@@ -45,6 +49,7 @@ function revalidateWerffotos() {
   revalidatePath("/[locale]/(routes)/projectleiding/werffotos", "page");
   revalidatePath("/[locale]/(routes)/projectleiding/werffotos/[projectId]", "page");
   revalidatePath("/[locale]/(routes)/projectleiding/projecten/[projectId]", "page");
+  revalidatePath("/[locale]/(routes)/crm/dossiers/[dossierId]/werffotos", "page");
 }
 
 function fail(error: unknown, fallback: string) {

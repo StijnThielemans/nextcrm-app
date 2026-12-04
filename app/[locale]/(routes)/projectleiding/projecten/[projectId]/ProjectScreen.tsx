@@ -252,9 +252,18 @@ export async function ProjectScreen({
             )}
             {text(project.customerName) && <span className="font-normal" data-testid="project-customer-name">{project.customerName}</span>}
           </h1>
-          <span className="ml-auto inline-flex items-center rounded-full bg-[hsl(183_40%_94%)] px-2.5 py-0.5 text-xs font-medium text-[hsl(190_28%_24%)]" data-testid="project-status">
-            {status}
-          </span>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Link
+              href={`/projectleiding/werffotos/${project.id}`}
+              data-testid="project-werffotos"
+              className="inline-flex h-8 items-center rounded-md border border-[hsl(215_14%_84%)] bg-white px-3 text-sm font-medium"
+            >
+              {"Werffoto's nummeren"}
+            </Link>
+            <span className="inline-flex items-center rounded-full bg-[hsl(183_40%_94%)] px-2.5 py-0.5 text-xs font-medium text-[hsl(190_28%_24%)]" data-testid="project-status">
+              {status}
+            </span>
+          </div>
         </div>
       </header>
 

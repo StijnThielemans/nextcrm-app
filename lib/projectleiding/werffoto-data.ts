@@ -23,11 +23,14 @@ import {
 import { numberedPdfName } from "./werffoto-pdf";
 import {
   isWerffotoFileName,
+  mergeWerffotoPhotos,
   numberingToSave,
   parseStoredPhotos,
   werffotoDisplayQuery,
+  werffotoVisibleInScope,
   type PhotoAnnotation,
   type PhotoPoint,
+  type WerffotoPhotoScope,
   type WerffotoSaveInput,
 } from "./werffoto-numbering";
 
@@ -69,9 +72,21 @@ export type WerffotoWorkspace = {
   floorCode: string;
   nextNumber: string;
   photos: WerffotoPhoto[];
+  photoScope: WerffotoPhotoScope;
 };
 
-export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): Promise<WerffotoWorkspace | null> {
+function photoCategory(filing: string | null | undefined, systemType: string | null | undefined): string | null {
+  const filed = filing?.trim();
+  if (filed) return filed;
+  const system = systemType?.trim();
+  return system || null;
+}
+
+export async function getWerffotoWorkspace(
+  user: AuthzUser,
+  projectId: string,
+  photoScope: WerffotoPhotoScope,
+): Promise<WerffotoWorkspace | null> {
   denyPartner(user);
   const row = await prismadb.crm_Opportunities.findFirst({
     where: {
@@ -88,7 +103,7 @@ export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): 
       documents: {
         where: { document: { deletedAt: null } },
         select: {
-          document: { select: { id: true, document_name: true } },
+          document: { select: { id: true, document_name: true, filing_category: true, document_system_type: true } },
         },
       },
       werffoto_numbering: {
@@ -100,10 +115,11 @@ export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): 
   const documents = row.documents.map((link) => ({
     id: link.document.id,
     name: link.document.document_name,
+    category: photoCategory(link.document.filing_category, link.document.document_system_type),
   }));
   const stored = parseStoredPhotos(row.werffoto_numbering?.photos);
   const saved = new Map(stored.map((photo) => [photo.documentId, photo.annotations]));
-  const photos = documents.filter((doc) => isWerffotoFileName(doc.name)).map((doc) => ({
+  const photos = documents.filter((doc) => isWerffotoFileName(doc.name) && werffotoVisibleInScope(doc.category, photoScope)).map((doc) => ({
     documentId: doc.id,
     name: doc.name,
     url: `${documentFileRoute(doc.id)}${werffotoDisplayQuery(doc.name)}`,
@@ -118,6 +134,7 @@ export async function getWerffotoWorkspace(user: AuthzUser, projectId: string): 
     floorCode: row.werffoto_numbering?.floor_code ?? "0",
     nextNumber: row.werffoto_numbering?.next_number ?? "0.1",
     photos,
+    photoScope,
   };
 }
 
@@ -156,6 +173,7 @@ export async function saveWerffotoNumbering(
   user: AuthzUser,
   projectId: string,
   input: unknown,
+  photoScope: WerffotoPhotoScope,
 ): Promise<{ fileName: string }> {
   denyPartner(user);
   await guardProjectWrite(user, projectId);
@@ -169,7 +187,7 @@ export async function saveWerffotoNumbering(
       id: true,
       documents: {
         where: { document: { deletedAt: null } },
-        select: { document: { select: { id: true, document_name: true } } },
+        select: { document: { select: { id: true, document_name: true, filing_category: true, document_system_type: true } } },
       },
       werffoto_numbering: {
         select: { floor_code: true, next_number: true, photos: true },
@@ -177,21 +195,32 @@ export async function saveWerffotoNumbering(
     },
   });
   if (!row) throw new SalesError("notFound");
-  const allowed = row.documents.flatMap((link) => (
-    isWerffotoFileName(link.document.document_name) ? [link.document.id] : []
-  ));
-  const saved: WerffotoSaveInput | null = numberingToSave(input, allowed);
+  const images = row.documents.flatMap((link) => {
+    const name = link.document.document_name;
+    if (!isWerffotoFileName(name)) return [];
+    return [{
+      id: link.document.id,
+      name,
+      category: photoCategory(link.document.filing_category, link.document.document_system_type),
+    }];
+  });
+  const visibleIds = images.flatMap((doc) => werffotoVisibleInScope(doc.category, photoScope) ? [doc.id] : []);
+  const saved: WerffotoSaveInput | null = numberingToSave(input, visibleIds);
   if (!saved) throw new SalesError("invalidNumber");
-  const names = new Map(row.documents.map((link) => [link.document.id, link.document.document_name]));
+  const imageIds = new Set(images.map((doc) => doc.id));
+  const merged = mergeWerffotoPhotos(parseStoredPhotos(row.werffoto_numbering?.photos), saved.photos)
+    .filter((photo) => imageIds.has(photo.documentId));
+  const annotations = new Map(merged.map((photo) => [photo.documentId, photo.annotations]));
+  const names = new Map(images.map((doc) => [doc.id, doc.name]));
   const packed: { name: string; bytes: Buffer; annotations: PhotoAnnotation[] }[] = [];
-  for (const photo of saved.photos) {
-    const bytes = await readDocumentBytesById(photo.documentId);
+  for (const photo of images) {
+    const bytes = await readDocumentBytesById(photo.id);
     if (!bytes) throw new SalesError("missingFile");
     if (bytes.length > PHOTO_BYTE_LIMIT) throw new SalesError("tooLarge");
     packed.push({
-      name: names.get(photo.documentId) ?? "foto.jpg",
+      name: names.get(photo.id) ?? "foto.jpg",
       bytes,
-      annotations: photo.annotations,
+      annotations: annotations.get(photo.id) ?? [],
     });
   }
   const archive = photoProjectArchive({
@@ -209,19 +238,19 @@ export async function saveWerffotoNumbering(
   });
   const previousCount = parseStoredPhotos(row.werffoto_numbering?.photos)
     .reduce((sum, photo) => sum + photo.annotations.length, 0);
-  const nextCount = saved.photos.reduce((sum, photo) => sum + photo.annotations.length, 0);
+  const nextCount = merged.reduce((sum, photo) => sum + photo.annotations.length, 0);
   await prismadb.crm_WerffotoNumbering.upsert({
     where: { opportunity_id: projectId },
     create: {
       opportunity_id: projectId,
       floor_code: saved.floorCode,
       next_number: saved.nextNumber,
-      photos: saved.photos as unknown as Prisma.InputJsonValue,
+      photos: merged as unknown as Prisma.InputJsonValue,
     },
     update: {
       floor_code: saved.floorCode,
       next_number: saved.nextNumber,
-      photos: saved.photos as unknown as Prisma.InputJsonValue,
+      photos: merged as unknown as Prisma.InputJsonValue,
     },
   });
   await writeAuditLog({

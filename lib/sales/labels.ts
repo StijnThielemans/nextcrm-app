@@ -101,6 +101,8 @@ export const DOSSIER_DOCUMENT_CATEGORIES = [
   "DORPELPLANNEN",
   "EPB",
   "FACTURATIE",
+  "FOTOS_OFFERTE",
+  "FOTOS_PROJECTLEIDING",
   "FOTOS",
   "GARANTIES",
   "GLASLIJSTEN",
@@ -133,12 +135,19 @@ export const DOSSIER_DOCUMENT_CATEGORIES = [
 
 export type DossierDocumentCategory = (typeof DOSSIER_DOCUMENT_CATEGORIES)[number];
 
+/** The old Fotos folder stays on existing files. New photos go in one of the two folders. */
+export const ASSIGNABLE_DOCUMENT_CATEGORIES = DOSSIER_DOCUMENT_CATEGORIES.filter(
+  (category) => category !== "FOTOS",
+);
+
 export const DOSSIER_DOCUMENT_LABELS: Record<DossierDocumentCategory, string> = {
   BESTELLINGEN: "Bestellingen",
   CALCULATIE: "Calculatie",
   DORPELPLANNEN: "Dorpelplannen",
   EPB: "EPB",
   FACTURATIE: "Facturatie",
+  FOTOS_OFFERTE: "Fotos offerte",
+  FOTOS_PROJECTLEIDING: "Fotos projectleiding",
   FOTOS: "Fotos",
   GARANTIES: "Garanties",
   GLASLIJSTEN: "Glaslijsten",
@@ -191,7 +200,7 @@ export function documentCategoryLabel(category: string | null | undefined): stri
 
 /** Map a filing category onto the existing document type, without adding enum values. */
 export function systemTypeForFiling(category: DossierDocumentCategory) {
-  if (category === "FOTOS") return "PHOTO" as const;
+  if (category === "FOTOS" || category === "FOTOS_OFFERTE" || category === "FOTOS_PROJECTLEIDING") return "PHOTO" as const;
   if (category === "PLANNEN") return "PLAN" as const;
   if (category === "OFFERTE") return "OFFER" as const;
   if (category === "ONDERTEKENDE_OFFERTE") return "CUSTOMER_QUOTE" as const;

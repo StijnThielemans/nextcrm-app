@@ -7,7 +7,7 @@ import { getWerffotoWorkspace } from "@/lib/projectleiding/werffoto-data";
 export default async function DossierWerffotosPage(props: { params: Promise<{ dossierId: string }> }) {
   const { dossierId } = await props.params;
   const user = await requireAuthenticated();
-  const workspace = await getWerffotoWorkspace(user, dossierId);
+  const workspace = await getWerffotoWorkspace(user, dossierId, "offerte");
   if (!workspace) notFound();
   return (
     <Container bare>
