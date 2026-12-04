@@ -1,7 +1,7 @@
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import { worldPixel } from "./google-map";
+import { STATUS_COLOR, type ServicePlanStatus, type ServiceStatus } from "./labels";
 import { isOpenStatus } from "./rules";
-import type { ServiceStatus } from "./labels";
 
 /** Approximate center of a Flemish municipality. A public place, not a customer address. */
 export type FlemishMunicipality = {
@@ -130,44 +130,14 @@ export const FLANDERS_BOUNDS = { minLng: 2.2, maxLng: 6.2, minLat: 50.5, maxLat:
 export const MAP_W = 640;
 export const MAP_H = 320;
 export const EXAMPLE_VAN_COUNT = 5;
-export const EXAMPLE_DOSSIER_COUNT = 10;
-
-export const EXAMPLE_DOSSIER_NOTE = "Voorbeeld. Geen echt dossier en geen klantadres.";
-
-/** Spread across Flanders so the point cloud stays readable. Public municipalities, not customer addresses. */
-const EXAMPLE_DOSSIER_PLACES = [
-  "De Panne",
-  "Oostende",
-  "Brugge",
-  "Kortrijk",
-  "Gent",
-  "Aalst",
-  "Antwerpen",
-  "Turnhout",
-  "Hasselt",
-  "Tongeren",
-] as const;
-
-const EXAMPLE_DOSSIER_TITLES = [
-  "Raam klemt",
-  "Glas barst",
-  "Slot hapert",
-  "Deur sleept",
-  "Beslag los",
-  "Tocht bij kip",
-  "Greep ontbreekt",
-  "Rubber versleten",
-  "Scharnier piept",
-  "Profiel beschadigd",
-] as const;
 
 export const TRACK_AND_TRACE_NOTICE =
   "De koppeling met track and trace moet nog gemaakt worden. De wagens op de kaart zijn voorbeeldwagens in willekeurige Vlaamse gemeenten, geen live posities van collega's.";
 
-export const NO_OPEN_DOSSIERS = "Geen echte openstaande dossiers. De puntenwolk toont de voorbeelddossiers.";
+export const NO_OPEN_DOSSIERS = "Geen echte openstaande dossiers of interventies.";
 
 export const MUNICIPALITY_PIN_NOTE =
-  "Een dossierpunt staat op de gemeente uit het dossier, niet op een huisadres. De tekening van Vlaanderen is schematisch.";
+  "Een punt staat op de gemeente uit het dossier of de interventie, niet op een huisadres.";
 
 /** Coast, Dutch border, east, then back along the south. A schematic, not a cadastral line. */
 export const FLANDERS_OUTLINE: [number, number][] = [
@@ -204,6 +174,13 @@ export type AddressParts = {
   country: string | null;
 };
 
+export type MapVisitInput = AddressParts & {
+  id: string;
+  title: string;
+  status: ServicePlanStatus;
+  statusLabel: string;
+};
+
 export type MapDossierInput = AddressParts & {
   id: string;
   number: string;
@@ -212,6 +189,7 @@ export type MapDossierInput = AddressParts & {
   statusLabel: string;
   customer: string;
   assignee: string | null;
+  visits?: MapVisitInput[];
 };
 
 export type ExampleVan = {
@@ -226,9 +204,14 @@ export type ExampleVan = {
 
 export type DossierMapPoint = {
   id: string;
+  dossierId: string;
+  kind: "dossier" | "intervention";
   number: string;
   title: string;
+  status: ServiceStatus;
   statusLabel: string;
+  color: string;
+  planLabel: string | null;
   customer: string;
   assignee: string | null;
   address: string | null;
@@ -237,14 +220,13 @@ export type DossierMapPoint = {
   lat: number | null;
   lng: number | null;
   nearestExample: string | null;
-  example: boolean;
 };
 
 export type ServiceMapModel = {
   notice: string;
   vans: ExampleVan[];
   dossiers: DossierMapPoint[];
-  examples: DossierMapPoint[];
+  interventions: DossierMapPoint[];
 };
 
 export function normalizePlace(value: string): string {
@@ -445,52 +427,59 @@ function nearestExample(lat: number, lng: number, vans: ExampleVan[]): string | 
   return `Dichtstbijzijnde voorbeeldwagen: ${where}. Geen live positie.`;
 }
 
-export function exampleDossiers(): DossierMapPoint[] {
-  return EXAMPLE_DOSSIER_PLACES.map((name, index) => {
-    const place = FLEMISH_MUNICIPALITIES.find((item) => item.name === name);
-    if (!place) throw new Error(`Onbekende voorbeeldgemeente: ${name}`);
-    return {
-      id: `voorbeelddossier-${index + 1}`,
-      number: `VOORBEELD-${index + 1}`,
-      title: EXAMPLE_DOSSIER_TITLES[index] ?? "Voorbeeld",
-      statusLabel: "Voorbeeld",
-      customer: "Voorbeeld",
-      assignee: null,
-      address: `${place.name}, Vlaanderen`,
-      mapsUrl: googleMapsSearchUrl(`${place.name}, Vlaanderen`),
-      municipality: place.name,
-      lat: place.lat,
-      lng: place.lng,
-      nearestExample: null,
-      example: true,
-    };
-  });
+function locate(parts: AddressParts): Pick<DossierMapPoint, "address" | "mapsUrl" | "municipality" | "lat" | "lng"> {
+  const address = formatAddress(parts);
+  const place = outsideBelgium(parts.country) ? null : matchMunicipality(parts.city);
+  return {
+    address,
+    mapsUrl: googleMapsSearchUrl(address),
+    municipality: place?.name ?? null,
+    lat: place?.lat ?? null,
+    lng: place?.lng ?? null,
+  };
+}
+
+/** A visit without its own address stays on the dossier address, so a new intervention still has a point. */
+function visitParts(dossier: AddressParts, visit: AddressParts): AddressParts {
+  if (hasAny(visit)) return cleanAddress(visit);
+  return cleanAddress(dossier);
 }
 
 export function buildServiceMap(rows: MapDossierInput[], seed: number): ServiceMapModel {
-  const examples = exampleDossiers();
-  const dossiers = rows.filter((row) => isOpenStatus(row.status)).map((row) => {
-    const address = formatAddress(row);
-    const place = outsideBelgium(row.country) ? null : matchMunicipality(row.city);
-    const lat = place?.lat ?? null;
-    const lng = place?.lng ?? null;
-    return {
-      id: row.id,
+  const open = rows.filter((row) => isOpenStatus(row.status));
+  const dossiers = open.map((row): DossierMapPoint => ({
+    id: row.id,
+    dossierId: row.id,
+    kind: "dossier",
+    number: row.number,
+    title: row.title,
+    status: row.status,
+    statusLabel: row.statusLabel,
+    color: STATUS_COLOR[row.status],
+    planLabel: null,
+    customer: row.customer,
+    assignee: row.assignee,
+    nearestExample: null,
+    ...locate(row),
+  }));
+  const interventions = open.flatMap((row) => (row.visits ?? [])
+    .filter((visit) => visit.status !== "AFGEROND")
+    .map((visit): DossierMapPoint => ({
+      id: visit.id,
+      dossierId: row.id,
+      kind: "intervention",
       number: row.number,
-      title: row.title,
+      title: visit.title,
+      status: row.status,
       statusLabel: row.statusLabel,
+      color: STATUS_COLOR[row.status],
+      planLabel: visit.statusLabel,
       customer: row.customer,
       assignee: row.assignee,
-      address,
-      mapsUrl: googleMapsSearchUrl(address),
-      municipality: place?.name ?? null,
-      lat,
-      lng,
       nearestExample: null,
-      example: false,
-    };
-  });
-  const occupied = [...examples, ...dossiers].flatMap((point) => (
+      ...locate(visitParts(row, visit)),
+    })));
+  const occupied = [...dossiers, ...interventions].flatMap((point) => (
     point.lat != null && point.lng != null ? [{ lat: point.lat, lng: point.lng }] : []
   ));
   const vans = exampleVans(seed, EXAMPLE_VAN_COUNT, occupied);
@@ -503,6 +492,6 @@ export function buildServiceMap(rows: MapDossierInput[], seed: number): ServiceM
     notice: TRACK_AND_TRACE_NOTICE,
     vans,
     dossiers: dossiers.map(withNearest),
-    examples: examples.map(withNearest),
+    interventions: interventions.map(withNearest),
   };
 }

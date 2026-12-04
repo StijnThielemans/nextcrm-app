@@ -659,12 +659,19 @@ export async function listOpenMapDossiers(user: AuthzUser): Promise<MapDossierIn
       account: { select: { name: true } },
       assignee: { select: { name: true, email: true, account_name: true } },
       interventions: {
-        select: { street: true, postal_code: true, city: true, country: true, status: true },
+        select: {
+          id: true,
+          assignment: true,
+          street: true,
+          postal_code: true,
+          city: true,
+          country: true,
+          status: true,
+        },
         orderBy: { queued_at: "desc" },
       },
     },
     orderBy: { reported_at: "desc" },
-    take: 500,
   });
   return rows.filter((row) => isOpenStatus(row.status)).map((row) => {
     const address = pickDossierAddress(
@@ -686,6 +693,16 @@ export async function listOpenMapDossiers(user: AuthzUser): Promise<MapDossierIn
       customer: row.account.name,
       assignee: personName(row.assignee),
       ...address,
+      visits: row.interventions.map((visit) => ({
+        id: visit.id,
+        title: visit.assignment,
+        status: visit.status,
+        statusLabel: PLAN_LABEL[visit.status],
+        street: visit.street,
+        postalCode: visit.postal_code,
+        city: visit.city,
+        country: visit.country,
+      })),
     };
   });
 }

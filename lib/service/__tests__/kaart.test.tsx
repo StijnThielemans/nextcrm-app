@@ -8,8 +8,6 @@ import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import { googleMapView } from "@/lib/service/google-map";
 import {
   buildServiceMap,
-  EXAMPLE_DOSSIER_COUNT,
-  EXAMPLE_DOSSIER_NOTE,
   EXAMPLE_VAN_COUNT,
   exampleVans,
   FLEMISH_MUNICIPALITIES,
@@ -23,7 +21,9 @@ import {
   pinPositions,
   projectFlanders,
   type MapDossierInput,
+  type MapVisitInput,
 } from "@/lib/service/kaart";
+import { SERVICE_STATUSES, STATUS_COLOR, STATUS_LABEL } from "@/lib/service/labels";
 
 jest.mock("@/i18n/navigation", () => ({
   Link: ({ href, children, ...rest }: { href: string; children?: React.ReactNode }) =>
@@ -109,7 +109,7 @@ describe("service map", () => {
 
     const closed = buildServiceMap([dossier({ status: "GESLOTEN", customer: "Gesloten Klant" })], 4);
     expect(closed.dossiers).toEqual([]);
-    expect(closed.examples).toHaveLength(EXAMPLE_DOSSIER_COUNT);
+    expect(closed.interventions).toEqual([]);
 
     const abroad = buildServiceMap([dossier({ city: "Gent", country: "Nederland", customer: "Buitenland" })], 4);
     expect(abroad.dossiers[0]?.lat).toBeNull();
@@ -137,27 +137,78 @@ describe("service map", () => {
     expect(positions.get("a")).not.toEqual(positions.get("b"));
   });
 
-  it("keeps the point cloud and the vans on one Google map, with ten example dossiers", () => {
-    const model = buildServiceMap([], 7);
-    expect(model.examples).toHaveLength(EXAMPLE_DOSSIER_COUNT);
-    expect(model.vans).toHaveLength(EXAMPLE_VAN_COUNT);
-    for (const row of model.examples) {
-      expect(row.example).toBe(true);
-      expect(row.customer).toBe("Voorbeeld");
-      expect(row.number.startsWith("VOORBEELD-")).toBe(true);
-      expect(row.address).toBe(`${row.municipality}, Vlaanderen`);
-      expect(row.address).not.toMatch(/\d/);
-    }
-    const towns = new Set(model.examples.map((row) => row.municipality));
-    for (const van of model.vans) expect(towns.has(van.municipality)).toBe(false);
+  it("shows real dossiers and a new intervention on the Google map, each status in its own colour", () => {
+    const colours = SERVICE_STATUSES.map((status) => STATUS_COLOR[status]);
+    expect(new Set(colours).size).toBe(SERVICE_STATUSES.length);
+    expect(colours).not.toContain("#1a73e8");
 
+    const freshVisit: MapVisitInput = {
+      id: "v-new",
+      title: "Glas afregelen",
+      status: "WACHTLIJST",
+      statusLabel: "Wachtlijst",
+      street: "Markt 12",
+      postalCode: "8000",
+      city: "Brugge",
+      country: "België",
+    };
+    const fresh = dossier({
+      id: "new-1",
+      number: "DNV-1",
+      status: "TE_BEOORDELEN",
+      statusLabel: "Te beoordelen",
+      customer: "Nieuwe Klant",
+      visits: [freshVisit, {
+        id: "v-done",
+        title: "Klaar",
+        status: "AFGEROND",
+        statusLabel: "Afgerond",
+        street: "Kerkstraat 1",
+        postalCode: "9000",
+        city: "Gent",
+        country: "België",
+      }],
+    });
+    const running = dossier({
+      id: "run-1",
+      number: "DNV-2",
+      status: "IN_UITVOERING",
+      statusLabel: "In uitvoering",
+      city: "Hasselt",
+      postalCode: "3500",
+      street: "Grote Markt 2",
+      customer: "Andere Klant",
+    });
+    const model = buildServiceMap([fresh, running], 7);
+    expect(model.dossiers.map((row) => row.number).sort()).toEqual(["DNV-1", "DNV-2"]);
+    expect(model.interventions).toHaveLength(1);
+    expect(model.interventions[0]?.id).toBe("v-new");
+    expect(model.interventions[0]?.municipality).toBe("Brugge");
+    expect(model.interventions[0]?.color).toBe(STATUS_COLOR.TE_BEOORDELEN);
+    expect(model.dossiers.find((row) => row.id === "new-1")?.color).toBe(STATUS_COLOR.TE_BEOORDELEN);
+    expect(model.dossiers.find((row) => row.id === "run-1")?.color).toBe(STATUS_COLOR.IN_UITVOERING);
+    expect(model.dossiers.find((row) => row.id === "new-1")?.color).not.toBe(model.dossiers.find((row) => row.id === "run-1")?.color);
+    const inherited = buildServiceMap([dossier({
+      visits: [{
+        id: "v-bare",
+        title: "Net aangemaakt",
+        status: "WACHTLIJST",
+        statusLabel: "Wachtlijst",
+        street: null,
+        postalCode: null,
+        city: null,
+        country: null,
+      }],
+    })], 3);
+    expect(inherited.dossiers).toHaveLength(1);
+    expect(inherited.interventions[0]?.municipality).toBe("Gent");
+    expect(inherited.interventions[0]?.color).toBe(STATUS_COLOR.WACHT_OP_PLANNING);
+
+    const plotted = [...model.dossiers, ...model.interventions].filter((row) => row.lat != null);
     const scene = googleMapView([
-      ...model.examples.map((row) => ({ id: row.id, lat: row.lat ?? 0, lng: row.lng ?? 0 })),
+      ...plotted.map((row) => ({ id: row.id, lat: row.lat ?? 0, lng: row.lng ?? 0 })),
       ...model.vans.map((van) => ({ id: van.id, lat: van.lat, lng: van.lng })),
     ]);
-    expect(scene.tiles.length).toBeGreaterThan(0);
-    expect(scene.tiles[0]?.url).toContain("google.com/vt");
-    expect(scene.tiles[0]?.url).toContain("lyrs=m");
     const byId = new Map(scene.markers.map((marker) => [marker.id, marker]));
     for (const marker of scene.markers) {
       expect(marker.left).toBeGreaterThan(8);
@@ -165,7 +216,7 @@ describe("service map", () => {
       expect(marker.top).toBeGreaterThan(8);
       expect(marker.top).toBeLessThan(scene.height - 8);
     }
-    for (const row of model.examples) {
+    for (const row of plotted) {
       const pin = byId.get(row.id);
       for (const van of model.vans) {
         const other = byId.get(van.id);
@@ -174,38 +225,50 @@ describe("service map", () => {
       }
     }
 
-    const empty = html(<ServiceKaart model={model} />);
+    const page = html(<ServiceKaart model={model} />);
+    expect(page).toContain("Nieuwe Klant");
+    expect(page).toContain("Glas afregelen");
+    expect(page).toContain('data-testid="service-map-pin"');
+    expect(page).toContain('data-testid="service-map-intervention-pin"');
+    expect(page).toContain(`fill="${STATUS_COLOR.TE_BEOORDELEN}"`);
+    expect(page).toContain(`fill="${STATUS_COLOR.IN_UITVOERING}"`);
+    expect(page).toContain('data-status="TE_BEOORDELEN"');
+    expect(page).toContain('data-status="IN_UITVOERING"');
+    expect(page).toContain(`data-color="${STATUS_COLOR.TE_BEOORDELEN}"`);
+    expect(page).toContain(STATUS_LABEL.TE_BEOORDELEN);
+    expect(page).toContain(STATUS_LABEL.IN_UITVOERING);
+    expect(page).not.toContain("Kerkstraat");
+    expect(page).not.toContain("VOORBEELD-");
+    expect(page).not.toContain('data-testid="service-map-example-pin"');
+
+    const empty = html(<ServiceKaart model={buildServiceMap([], 7)} />);
     expect(empty).toContain("De koppeling met track and trace moet nog gemaakt worden.");
     expect(empty).toContain("voorbeeldwagens in willekeurige Vlaamse gemeenten");
     expect(empty).toContain("geen live posities");
     expect(empty).toContain(NO_OPEN_DOSSIERS);
-    expect(empty).toContain(EXAMPLE_DOSSIER_NOTE);
-    expect(empty).toContain("VOORBEELD-1");
-    expect(empty).toContain("VOORBEELD-10");
     expect(empty).toContain("Voorbeeldwagen 1");
-    expect(empty.match(/data-testid="service-map-example-pin"/g)).toHaveLength(EXAMPLE_DOSSIER_COUNT);
     expect(empty.match(/data-testid="service-map-van-pin"/g)).toHaveLength(EXAMPLE_VAN_COUNT);
     expect(empty).toContain('data-testid="google-map"');
     expect(empty).toContain("google.com/vt");
     expect(empty).toContain("lyrs=m");
     expect(empty).toContain('data-testid="service-map-van-link"');
-    expect(empty).toContain('data-testid="service-map-example-link"');
     expect(empty).toContain('target="_blank"');
     expect(empty).toContain('rel="noopener noreferrer"');
-    expect(empty).toContain("https://www.google.com/maps/search/?api=1&amp;query=");
     expect(empty).toContain('data-layout="red"');
     expect(empty).toContain("opent in Google Maps, in een nieuw tabblad");
     expect(empty).toContain("Toon puntenwolk en wagens");
-    expect(empty).not.toContain("Kerkstraat");
+    expect(empty).not.toContain("VOORBEELD-");
     expect(empty).not.toContain("Echte Klant");
     expect(empty).not.toContain('data-testid="service-map-dossier-link"');
+    expect(empty).not.toContain('data-testid="service-map-example-pin"');
 
-    const page = html(<ServiceKaart model={buildServiceMap([dossier()], 7)} />);
-    expect(page).toContain("Echte Klant");
-    expect(page).toContain("Markt%201%2C%209000%20Gent%2C%20Belgi%C3%AB");
-    expect(page).toContain('data-testid="service-map-dossier-link"');
-    expect(page).toContain('target="_blank"');
-    expect(page).toContain("De koppeling met track and trace moet nog gemaakt worden.");
+    const real = html(<ServiceKaart model={buildServiceMap([dossier()], 7)} />);
+    expect(real).toContain("Echte Klant");
+    expect(real).toContain("Markt%201%2C%209000%20Gent%2C%20Belgi%C3%AB");
+    expect(real).toContain('data-testid="service-map-dossier-link"');
+    expect(real).toContain('target="_blank"');
+    expect(real).toContain("De koppeling met track and trace moet nog gemaakt worden.");
+    expect(real).toContain(`fill="${STATUS_COLOR.WACHT_OP_PLANNING}"`);
 
     const blank = html(<ServiceKaart model={buildServiceMap([dossier({
       street: null,
