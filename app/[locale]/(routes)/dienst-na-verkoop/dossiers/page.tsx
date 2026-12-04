@@ -26,9 +26,14 @@ export default async function ServiceDossiersPage(props: {
       title="Alle dossiers"
       description="Zoek op nummer, klant, projectnummer of adres."
       actions={
-        <Link href="/dienst-na-verkoop/dossiers/nieuw" className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm">
-          + Nieuw dossier
-        </Link>
+        <span className="flex flex-wrap gap-2">
+          <Link href="/dienst-na-verkoop/kaart" className="inline-flex min-h-11 items-center rounded-full bg-[hsl(var(--tilo-deep))] px-4 text-sm text-white">
+            Kaart
+          </Link>
+          <Link href="/dienst-na-verkoop/dossiers/nieuw" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm">
+            + Nieuw dossier
+          </Link>
+        </span>
       }
     >
       <form className="tilo-frame mb-3 grid gap-2 p-3 md:grid-cols-6" data-testid="service-filters">

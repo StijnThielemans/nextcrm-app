@@ -23,9 +23,12 @@ export function ServiceQueuePanel({
       className={`tilo-frame flex min-h-0 w-full flex-1 basis-0 flex-col overflow-hidden ${isOver ? "ring-2 ring-[#008080]" : ""}`}
       data-testid="service-queue"
     >
-      <h2 className="border-b border-[hsl(215_14%_84%)] px-3 py-2 text-[13px] font-semibold dark:border-[hsl(210_8%_26%)]">
-        Wachtlijst
-      </h2>
+      <div className="flex items-center justify-between gap-2 border-b border-[hsl(215_14%_84%)] px-3 py-2 dark:border-[hsl(210_8%_26%)]">
+        <h2 className="text-[13px] font-semibold">Wachtlijst</h2>
+        <Link href="/dienst-na-verkoop/kaart" className="inline-flex min-h-11 items-center text-[13px] text-[hsl(var(--tilo-deep))] underline">
+          Kaart
+        </Link>
+      </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
         {cards.length === 0 && <p className="px-1 py-2 text-[13px] text-muted-foreground">Niets in de wachtlijst.</p>}
         {cards.map((card) => (

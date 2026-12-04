@@ -8,6 +8,7 @@ export const getDienstNaVerkoopMenuItem = (): NavItem => {
     icon: Wrench,
     items: [
       { title: "Dashboard", url: "/dienst-na-verkoop" },
+      { title: "Kaart", url: "/dienst-na-verkoop/kaart" },
       { title: "Alle dossiers", url: "/dienst-na-verkoop/dossiers" },
       { title: "Wachtlijst planning", url: "/dienst-na-verkoop/wachtlijst" },
     ],

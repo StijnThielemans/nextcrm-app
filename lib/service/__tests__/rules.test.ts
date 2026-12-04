@@ -121,6 +121,7 @@ describe("Dienst na verkoop menu", () => {
     expect(item.title).toBe("Dienst na verkoop");
     expect(item.items?.map((entry) => [entry.title, entry.url])).toEqual([
       ["Dashboard", "/dienst-na-verkoop"],
+      ["Kaart", "/dienst-na-verkoop/kaart"],
       ["Alle dossiers", "/dienst-na-verkoop/dossiers"],
       ["Wachtlijst planning", "/dienst-na-verkoop/wachtlijst"],
     ]);
