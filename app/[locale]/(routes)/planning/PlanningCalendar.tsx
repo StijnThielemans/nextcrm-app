@@ -166,6 +166,7 @@ function serviceSlotAtPoint(root: HTMLElement, x: number, y: number): { day: str
   const columns = root.querySelectorAll<HTMLElement>(".ec-time-grid .ec-body .ec-day");
   for (let index = 0; index < columns.length; index += 1) {
     const column = columns[index];
+    if (!column) continue;
     const rect = column.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) continue;
     if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
