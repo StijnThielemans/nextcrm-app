@@ -24,6 +24,7 @@ import getCrmMenuItem from "./menu-items/Crm";
 import getProjectleidingMenuItem from "./menu-items/Projectleiding";
 import getPlanningMenuItem from "./menu-items/Planning";
 import getDienstNaVerkoopMenuItem from "./menu-items/DienstNaVerkoop";
+import getFacturatieMenuItem from "./menu-items/Facturatie";
 import getEmailsMenuItem from "./menu-items/Emails";
 import getDocumentsMenuItem from "./menu-items/Documents";
 import getAdministrationMenuItem from "./menu-items/Administration";
@@ -106,6 +107,7 @@ export function AppSidebar({
     getProjectleidingMenuItem(),
     getPlanningMenuItem(),
     getDienstNaVerkoopMenuItem(),
+    getFacturatieMenuItem(),
     getEmailsMenuItem({ title: dict?.emails || "E-mails" }),
     getDocumentsMenuItem({ title: dict?.documents || "Documenten" }),
   ];

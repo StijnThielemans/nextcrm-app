@@ -25,6 +25,7 @@ import {
   WARRANTY_LABEL,
 } from "@/lib/service/labels";
 import { formatWaitingSince } from "@/lib/service/rules";
+import { FacturatieBlok } from "@/components/facturatie/FacturatieScherm";
 
 const field = "h-9 w-full rounded border bg-background px-2 text-sm";
 
@@ -76,6 +77,7 @@ export function DossierScreen({
           )}
         </p>
       </header>
+      <FacturatieBlok scope={{ soort: "dienst-na-verkoop", naam: dossier.number }} />
       {error && <p className="rounded border border-destructive/40 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>}
       {notice && <p className="rounded border px-3 py-2 text-sm">{notice}</p>}
 

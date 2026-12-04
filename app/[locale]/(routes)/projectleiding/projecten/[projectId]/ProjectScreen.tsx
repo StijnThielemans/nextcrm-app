@@ -22,6 +22,7 @@ import type { ServiceBlock } from "@/lib/service/data";
 import { Positieoverzicht } from "./Positieoverzicht";
 import { Materiaallijst } from "./Materiaallijst";
 import { ChecklistNaPlaatsing, Raamfiches } from "./Raamfiches";
+import { FacturatieBlok } from "@/components/facturatie/FacturatieScherm";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -371,6 +372,12 @@ export async function ProjectScreen({
                 </div>
               </section>
             ),
+          },
+          {
+            id: "facturatie",
+            label: p("tabs.facturatie"),
+            wide: true,
+            content: <FacturatieBlok scope={{ soort: "project", naam: project.projectNumber }} />,
           },
           {
             id: "materiaallijst",
