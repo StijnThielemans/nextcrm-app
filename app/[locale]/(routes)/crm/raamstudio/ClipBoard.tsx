@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { clipViewRect, localPointInClip, pagePointInClip } from "@/lib/raamstudio/plan-edit";
+import { paneSheetSize } from "@/lib/raamstudio/pane-sheet";
 import { bucketPlanPixels, planViewPixels } from "@/lib/raamstudio/plan-pixels";
 import { RAAMINFO_COLORS, type NormRect } from "@/lib/raamstudio/workspace-model";
 
@@ -101,7 +102,7 @@ export function ClipBoard({
     );
   }
   return (
-    <div className={paneFit ? "flex h-full min-h-0 flex-1 snap-y snap-mandatory flex-col gap-3 overflow-auto p-3" : fitFrames ? "flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3" : "min-h-0 flex-1 space-y-3 overflow-auto p-3"} data-testid={testId} data-fit={paneFit ? "pane" : fitFrames ? "true" : "false"} data-from-file={fromFile ? "true" : "false"}>
+    <div className={paneFit ? "flex h-full min-h-0 w-full flex-1 basis-0 snap-y snap-mandatory flex-col gap-3 overflow-auto p-3" : fitFrames ? "flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3" : "min-h-0 flex-1 space-y-3 overflow-auto p-3"} data-testid={testId} data-fit={paneFit ? "pane" : fitFrames ? "true" : "false"} data-from-file={fromFile ? "true" : "false"}>
       {notice ? <p className="shrink-0 text-xs text-muted-foreground" data-testid="raamstudio-plan-fallback">{notice}</p> : null}
       {clips.map((clip) => (
         <ClipCard
@@ -175,11 +176,12 @@ function ClipCard({
   const innerWidth = Math.max(1, frameWidth - FRAME_PAD * 2);
   const innerHeight = Math.max(1, frameHeightPx - FRAME_PAD * 2);
   const naturalHeight = aspect ? innerWidth / aspect : innerWidth;
-  const fitted = (fill || pane) && frameHeightPx > 0;
+  const fitted = fill && !pane && frameHeightPx > 0;
   const fitScale = fitted ? Math.min(1, innerHeight / naturalHeight) : 1;
   const baseWidth = innerWidth * fitScale;
-  const sheetWidth = baseWidth * zoom;
-  const sheetHeight = aspect ? sheetWidth / aspect : baseWidth;
+  const paneSize = pane ? paneSheetSize(frameWidth, frameHeightPx, aspect, zoom, FRAME_PAD) : null;
+  const sheetWidth = paneSize ? paneSize.width : baseWidth * zoom;
+  const sheetHeight = paneSize ? paneSize.height : aspect ? sheetWidth / aspect : baseWidth;
   const frameHeight = aspect ? innerWidth / aspect + FRAME_PAD * 2 : 320;
   const pixelRatio = typeof window === "undefined" ? 2 : Math.max(2, window.devicePixelRatio || 1);
   const pixels = bucketPlanPixels(planViewPixels(Math.max(sheetWidth, sheetHeight), pixelRatio));
@@ -313,7 +315,7 @@ function ClipCard({
   }
 
   return (
-    <article className={pane ? "flex h-full min-h-full shrink-0 snap-start flex-col rounded-lg border border-black/10 bg-white p-2" : fill ? "flex min-h-0 flex-1 flex-col rounded-lg border border-black/10 bg-white p-2" : "rounded-lg border border-black/10 bg-white p-2"} data-testid="raamstudio-clip-view" data-clip-name={clip.name} data-clip-kind={clip.kind}>
+    <article className={pane ? "flex h-full min-h-[calc(100dvh-15rem)] w-full shrink-0 basis-full snap-start flex-col rounded-lg border border-black/10 bg-white p-2" : fill ? "flex min-h-0 flex-1 flex-col rounded-lg border border-black/10 bg-white p-2" : "rounded-lg border border-black/10 bg-white p-2"} data-testid="raamstudio-clip-view" data-clip-name={clip.name} data-clip-kind={clip.kind}>
       <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2">
         <p className="text-sm font-medium">{clip.name} <span className="font-normal text-muted-foreground">· {clip.kind}</span></p>
         {fill && !pane ? null : (
@@ -325,7 +327,7 @@ function ClipCard({
           </div>
         )}
       </div>
-      <div ref={frameRef} className={pane ? "min-h-0 flex-1 overflow-auto" : fill ? "min-h-0 flex-1 overflow-hidden" : "overflow-auto"} style={pane || fill ? { padding: FRAME_PAD } : { height: aspect ? frameHeight : undefined, minHeight: aspect ? undefined : frameHeight, padding: FRAME_PAD }} data-testid="raamstudio-clip-scroll" data-overflow={fill && !pane ? "hidden" : "auto"}>
+      <div ref={frameRef} className={pane ? "min-h-0 w-full flex-1 overflow-auto" : fill ? "min-h-0 flex-1 overflow-hidden" : "overflow-auto"} style={pane || fill ? { padding: FRAME_PAD } : { height: aspect ? frameHeight : undefined, minHeight: aspect ? undefined : frameHeight, padding: FRAME_PAD }} data-testid="raamstudio-clip-scroll" data-overflow={fill && !pane ? "hidden" : "auto"}>
       <div className="relative overflow-hidden bg-neutral-100" style={{ width: sheetWidth, height: sheetHeight, marginInline: zoom <= 1 ? "auto" : undefined }} data-testid="raamstudio-clip-sheet" data-zoom={zoom}>
         <canvas
           ref={canvasRef}
