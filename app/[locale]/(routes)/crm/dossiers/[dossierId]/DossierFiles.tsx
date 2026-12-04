@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronRight, FileText, Folder, Pencil } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
+import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -330,19 +331,13 @@ export function DossierFiles({
     if (saved > 0) router.refresh();
   }
 
-  return (
-    <div className={bare ? "space-y-3 text-sm" : "tilo-frame space-y-4 p-5 text-sm"} data-testid="dossier-files">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className={bare ? "mb-0 flex items-center gap-2 text-xs font-medium" : "flex items-center gap-2 text-sm font-medium"}>
-          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-          {t("documentsTitle")}
-        </h2>
-        {pendingAttachments.length > 0 && !locked && (
-          <Button type="button" variant="secondary" data-testid="file-attachments" onClick={() => setFilingOpen(true)}>
-            {t("offertebox.fileAttachments")}
-          </Button>
-        )}
-      </div>
+  const attachments = pendingAttachments.length > 0 && !locked ? (
+    <Button type="button" variant="secondary" data-testid="file-attachments" onClick={() => setFilingOpen(true)}>
+      {t("offertebox.fileAttachments")}
+    </Button>
+  ) : null;
+  const files = (
+    <>
       {!locked && (
         <label
           className={`flex min-h-16 cursor-pointer items-center justify-center rounded-2xl border border-dashed border-border px-4 py-4 text-center text-sm text-muted-foreground ${dragging ? "border-[hsl(var(--tilo))] bg-[hsl(183_42%_97%)] text-foreground" : ""}`}
@@ -417,6 +412,32 @@ export function DossierFiles({
         open={filingOpen && pendingAttachments.length > 0}
         onOpenChange={setFilingOpen}
       />
-    </div>
+    </>
+  );
+  if (bare) {
+    return (
+      <div className="space-y-3 text-sm" data-testid="dossier-files">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="mb-0 flex items-center gap-2 text-xs font-medium">
+            <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+            {t("documentsTitle")}
+          </h2>
+          {attachments}
+        </div>
+        {files}
+      </div>
+    );
+  }
+  return (
+    <CollapsibleBlock
+      testId="dossier-files"
+      title={t("documentsTitle")}
+      titleClassName="text-sm font-medium"
+      className="tilo-frame space-y-4 p-5 text-sm"
+      bodyClassName="space-y-4"
+      actions={attachments}
+    >
+      {files}
+    </CollapsibleBlock>
   );
 }

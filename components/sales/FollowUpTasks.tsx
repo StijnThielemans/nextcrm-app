@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { Link } from "@/i18n/navigation";
+import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FOLLOW_UP_TASK_STATUSES, type FollowUpTaskStatus } from "@/lib/sales/follow-up-task";
@@ -76,12 +77,8 @@ export function FollowUpTasks({
     router.refresh();
   }
 
-  return (
-    <section className={`@container min-w-0 ${bare ? "space-y-3 text-sm" : mine ? "tilo-frame space-y-3 p-3 text-sm" : "tilo-frame space-y-4 p-5 text-sm"}`} data-testid={mine ? "my-follow-up-tasks" : "follow-up-tasks"}>
-      <h2 className={bare ? "mb-0 flex items-center gap-2 text-xs font-medium" : "flex items-center gap-2 text-sm font-medium"}>
-        <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-        {mine ? t("myFollowUpTasks") : t("followUpTasks")}
-      </h2>
+  const body = (
+    <>
       {canWrite && !mine && dossierId && (
         <form className="grid gap-2 @lg:grid-cols-2 @5xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_minmax(0,1fr)_auto]" onSubmit={(event) => void add(event)}>
           <Input
@@ -155,7 +152,29 @@ export function FollowUpTasks({
         </ul>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
-    </section>
+    </>
+  );
+  if (bare || mine) {
+    return (
+      <section className={`@container min-w-0 ${bare ? "space-y-3 text-sm" : "tilo-frame space-y-3 p-3 text-sm"}`} data-testid={mine ? "my-follow-up-tasks" : "follow-up-tasks"}>
+        <h2 className={bare ? "mb-0 flex items-center gap-2 text-xs font-medium" : "flex items-center gap-2 text-sm font-medium"}>
+          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+          {mine ? t("myFollowUpTasks") : t("followUpTasks")}
+        </h2>
+        {body}
+      </section>
+    );
+  }
+  return (
+    <CollapsibleBlock
+      testId="follow-up-tasks"
+      title={t("followUpTasks")}
+      titleClassName="text-sm font-medium"
+      className="@container tilo-frame min-w-0 space-y-4 p-5 text-sm"
+      bodyClassName="space-y-4"
+    >
+      {body}
+    </CollapsibleBlock>
   );
 }
 
