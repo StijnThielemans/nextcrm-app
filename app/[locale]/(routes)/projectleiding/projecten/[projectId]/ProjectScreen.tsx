@@ -19,6 +19,7 @@ import { PlanningWorkDays } from "./PlanningWorkDays";
 import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
 import { ServiceDossierBlock } from "@/components/service/ServiceDossierBlock";
 import type { ServiceBlock } from "@/lib/service/data";
+import { OrderFollow } from "./OrderFollow";
 import { Positieoverzicht } from "./Positieoverzicht";
 import { Materiaallijst } from "./Materiaallijst";
 import { ChecklistNaPlaatsing, Raamfiches } from "./Raamfiches";
@@ -425,6 +426,20 @@ export async function ProjectScreen({
             content: (
               <section className="tilo-frame p-3" data-testid="project-positieoverzicht">
                 <Positieoverzicht files={positieoverzichtFiles(project.documents)} />
+              </section>
+            ),
+          },
+          {
+            id: "bestellingen",
+            label: "Bestellingen",
+            wide: true,
+            content: (
+              <section className="tilo-frame p-3" data-testid="project-orders">
+                <OrderFollow
+                  projectId={project.id}
+                  documents={project.documents}
+                  locked={project.status === "VERLOREN"}
+                />
               </section>
             ),
           },
