@@ -19,6 +19,7 @@ import { SalesError } from "@/lib/sales/errors";
 import { systemTypeForFiling } from "@/lib/sales/labels";
 import { inngest } from "@/inngest/client";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
+import { materialRowsFromPayload, withMaterialRows, type MaterialRow } from "./material-list";
 import { checklistForWindows, postInstallRows, withPostInstallChecklist, type PostInstallRow } from "./post-install-checklist";
 import {
   planPagesToMeasure,
@@ -28,15 +29,22 @@ import {
   type PageBox,
   type RaamficheBoard,
 } from "./raamfiches";
-import { raamfichePdfName } from "./raamfiche-pdf";
+import { werffichePdfName } from "./werffiche-pdf";
 import { isWerffotoFileName, parseStoredPhotos, werffotoDisplayQuery, werffotoVisibleInScope } from "./werffoto-numbering";
 
 const RAAMSTUDIO_MIME = "application/zip";
-const PDF_BYTE_LIMIT = 12_000_000;
-export const RAAMFICHE_PDF_DESCRIPTION = "Raamfiches";
-const RAAMFICHE_PDF_CATEGORY = "PLAATSINGSFICHE" as const;
+const PDF_BYTE_LIMIT = 24_000_000;
+export const WERFFICHE_PDF_DESCRIPTION = "Werffiche";
+const WERFFICHE_PDF_CATEGORY = "WERFVERSLAG" as const;
 
-const EMPTY_BOARD: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [], checklist: [] };
+const EMPTY_BOARD: RaamficheBoard = {
+  status: "missing-file",
+  documentId: null,
+  layout: "nieuwbouw",
+  fiches: [],
+  checklist: [],
+  materials: [],
+};
 
 function denyPartner(user: AuthzUser) {
   if (user.role === "partner") throw new SalesError("forbidden");
@@ -146,12 +154,12 @@ export async function getRaamfiches(user: AuthzUser, projectId: string): Promise
   const file = tcRaamFile(documents);
   if (!file) return EMPTY_BOARD;
   const bytes = await readDocumentBytesById(file.id).catch(() => null);
-  if (!bytes) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [] };
+  if (!bytes) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [], materials: [] };
   let payload: Record<string, unknown>;
   try {
     payload = await readRaamstudioPayload(bytes);
   } catch (error) {
-    if (error instanceof RaamstudioFileError) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [] };
+    if (error instanceof RaamstudioFileError) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [], materials: [] };
     throw error;
   }
   const plans = plansOnDossier(documents).filter((plan) => plan.kind === "plan").map((plan) => ({ id: plan.id, name: plan.name }));
@@ -185,6 +193,7 @@ export async function getRaamfiches(user: AuthzUser, projectId: string): Promise
     layout: raamficheLayout(payload),
     fiches,
     checklist: checklistForWindows(fiches.map((fiche) => fiche.number), postInstallRows(payload)),
+    materials: materialRowsFromPayload(payload),
   };
 }
 
@@ -306,7 +315,68 @@ export async function savePostInstallChecklist(
   });
 }
 
-/** Store the PDF the user already previewed. Replaces the previous raamfiches PDF. */
+/** Store the material list in the .tc-raam. The fifteen fixed rows stay in order. */
+export async function saveMaterialList(
+  user: AuthzUser,
+  projectId: string,
+  rows: MaterialRow[],
+): Promise<void> {
+  denyPartner(user);
+  await guardProjectWrite(user, projectId);
+  if (!Array.isArray(rows)) throw new SalesError("invalidMaterial");
+  const row = await projectDocuments(user, projectId);
+  if (!row) throw new SalesError("notFound");
+  if (row.dossier_status === "VERLOREN") throw new SalesError("terminal");
+  const documents = storedDocuments(row);
+  const file = tcRaamFile(documents);
+  if (!file) throw new SalesError("missingFile");
+  const bytes = await readDocumentBytesById(file.id);
+  if (!bytes) throw new SalesError("missingFile");
+  let payload: Record<string, unknown>;
+  try {
+    payload = await readRaamstudioPayload(bytes);
+  } catch {
+    throw new SalesError("unreadable");
+  }
+  const next = withMaterialRows(payload, rows);
+  if (!next) throw new SalesError("invalidMaterial");
+  let archive: Buffer;
+  try {
+    archive = replaceProjectJson(bytes, next);
+  } catch (error) {
+    if (error instanceof ProjectJsonError) throw new SalesError("file");
+    throw error;
+  }
+  if (!MINIO_BUCKET) throw new SalesError("file");
+  const key = `documents/${randomUUID()}.tc-raam`;
+  const stored = await newDocumentFile(key);
+  await minioClient.send(new PutObjectCommand({
+    Bucket: MINIO_BUCKET,
+    Key: key,
+    Body: archive,
+    ContentType: RAAMSTUDIO_MIME,
+  }));
+  await prismadb.documents.update({
+    where: { id: file.id },
+    data: {
+      ...stored,
+      size: archive.length,
+      document_file_mimeType: RAAMSTUDIO_MIME,
+    },
+  });
+  if (file.key && file.key !== key) {
+    await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: file.key })).catch(() => undefined);
+  }
+  await writeAuditLog({
+    entityType: "opportunity",
+    entityId: projectId,
+    action: "updated",
+    changes: [{ field: "material_rows", old: null, new: String(rows.length) }],
+    userId: user.id,
+  });
+}
+
+/** Store the werffiche the user already previewed. Each save is a new file. */
 export async function saveRaamfichePdf(
   user: AuthzUser,
   projectId: string,
@@ -330,8 +400,9 @@ export async function saveRaamfichePdf(
     throw new SalesError("invalidPdf");
   }
   if (!MINIO_BUCKET) throw new SalesError("file");
-  const fileName = raamfichePdfName(row.name ?? "", row.execution_project_number ?? "");
-  const key = `documents/${randomUUID()}.pdf`;
+  const id = randomUUID();
+  const fileName = werffichePdfName(row.name ?? "", row.execution_project_number ?? "", new Date(), id);
+  const key = `documents/${id}.pdf`;
   const stored = await newDocumentFile(key);
   await minioClient.send(new PutObjectCommand({
     Bucket: MINIO_BUCKET,
@@ -339,56 +410,29 @@ export async function saveRaamfichePdf(
     Body: bytes,
     ContentType: "application/pdf",
   }));
-  const existing = await prismadb.documents.findFirst({
-    where: {
-      deletedAt: null,
-      description: RAAMFICHE_PDF_DESCRIPTION,
-      opportunities: { some: { opportunity_id: projectId } },
+  const doc = await prismadb.documents.create({
+    data: {
+      v: 0,
+      document_name: fileName,
+      description: WERFFICHE_PDF_DESCRIPTION,
+      ...stored,
+      size: bytes.length,
+      document_file_mimeType: "application/pdf",
+      document_system_type: systemTypeForFiling(WERFFICHE_PDF_CATEGORY),
+      filing_category: WERFFICHE_PDF_CATEGORY,
+      processing_status: "PENDING",
+      createdBy: user.id,
+      assigned_user: user.id,
+      opportunities: { create: { opportunity_id: projectId } },
     },
-    select: { id: true, key: true },
+    select: { id: true },
   });
-  let documentId = existing?.id;
-  if (existing) {
-    await prismadb.documents.update({
-      where: { id: existing.id },
-      data: {
-        document_name: fileName,
-        description: RAAMFICHE_PDF_DESCRIPTION,
-        ...stored,
-        size: bytes.length,
-        document_file_mimeType: "application/pdf",
-        filing_category: RAAMFICHE_PDF_CATEGORY,
-        document_system_type: systemTypeForFiling(RAAMFICHE_PDF_CATEGORY),
-      },
-    });
-  } else {
-    const doc = await prismadb.documents.create({
-      data: {
-        v: 0,
-        document_name: fileName,
-        description: RAAMFICHE_PDF_DESCRIPTION,
-        ...stored,
-        size: bytes.length,
-        document_file_mimeType: "application/pdf",
-        document_system_type: systemTypeForFiling(RAAMFICHE_PDF_CATEGORY),
-        filing_category: RAAMFICHE_PDF_CATEGORY,
-        processing_status: "PENDING",
-        createdBy: user.id,
-        assigned_user: user.id,
-        opportunities: { create: { opportunity_id: projectId } },
-      },
-      select: { id: true },
-    });
-    documentId = doc.id;
-  }
-  if (existing?.key && existing.key !== key) {
-    await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: existing.key })).catch(() => undefined);
-  }
+  const documentId = doc.id;
   await writeAuditLog({
     entityType: "opportunity",
     entityId: projectId,
-    action: existing ? "updated" : "relation_added",
-    changes: [{ field: "raamfiche_pdf", old: existing?.id ?? null, new: documentId ?? null }],
+    action: "relation_added",
+    changes: [{ field: "werffiche_pdf", old: null, new: documentId }],
     userId: user.id,
   });
   if (documentId) {

@@ -4,6 +4,7 @@
  * Site photos come only from Werffoto's nummeren.
  */
 
+import type { MaterialRow } from "./material-list";
 import { postInstallRows } from "./post-install-checklist";
 import { parseAnnotation, type PhotoAnnotation } from "./werffoto-numbering";
 
@@ -64,6 +65,7 @@ export type RaamficheBoard = {
   layout: RaamficheLayout;
   fiches: Raamfiche[];
   checklist: { number: string; ok: boolean; notes: string }[];
+  materials: MaterialRow[];
 };
 
 export type Raamfiche = {
