@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Container from "@/app/[locale]/(routes)/components/ui/Container";
 import { requireAuthenticated } from "@/lib/authz";
 import { listFollowUpAssignees, listFollowUpTasks } from "@/lib/sales/follow-up-tasks";
+import { getRaamfiches } from "@/lib/projectleiding/raamfiche-data";
 import { getProjectScreen } from "@/lib/sales/projects";
 import { ProjectScreen } from "./ProjectScreen";
 
@@ -10,13 +11,14 @@ export default async function ProjectPage(props: { params: Promise<{ projectId: 
   const user = await requireAuthenticated();
   const project = await getProjectScreen(user, projectId);
   if (!project) notFound();
-  const [tasks, assignees] = await Promise.all([
+  const [tasks, assignees, raamfiches] = await Promise.all([
     listFollowUpTasks(user, project.id),
     listFollowUpAssignees(user),
+    getRaamfiches(user, project.id),
   ]);
   return (
     <Container bare>
-      <ProjectScreen project={project} tasks={tasks} assignees={assignees} currentUserId={user.id} />
+      <ProjectScreen project={project} tasks={tasks} assignees={assignees} currentUserId={user.id} raamfiches={raamfiches} />
     </Container>
   );
 }

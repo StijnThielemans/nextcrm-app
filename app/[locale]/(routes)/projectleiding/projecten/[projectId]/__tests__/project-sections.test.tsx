@@ -44,6 +44,9 @@ jest.mock("@/actions/crm/sales/actions", () => ({
   setProjectOverviewAction: jest.fn(),
   setPlanningWorkDaysAction: jest.fn(),
 }));
+jest.mock("@/actions/crm/projectleiding/raamfiches", () => ({
+  saveRaamficheNoteAction: jest.fn(),
+}));
 
 import React, { type ReactElement } from "react";
 import type { ProjectScreenData } from "@/lib/sales/projects";
@@ -208,5 +211,11 @@ describe("project dossier blocks", () => {
     expect(find(algemeen, (props) => props["data-testid"] === "project-planning")).toBeUndefined();
     expect(find(find(tree, (props) => props["data-testid"] === "project-panel-plaatsing"), (props) => props["data-testid"] === "project-placement")).toBeDefined();
     expect(find(find(tree, (props) => props["data-testid"] === "project-panel-planning"), (props) => props["data-testid"] === "project-planning")).toBeDefined();
+    expect(sectionIds).toEqual(expect.arrayContaining([
+      "project-section-raamfiches",
+      "project-section-positieoverzicht",
+    ]));
+    expect(textOf(find(tree, (props) => props.id === "project-heading-raamfiches"))).toBe("Raamfiches");
+    expect(textOf(find(tree, (props) => props.id === "project-heading-positieoverzicht"))).toBe("Positieoverzicht");
   });
 });

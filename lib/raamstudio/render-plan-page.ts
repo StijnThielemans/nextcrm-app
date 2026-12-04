@@ -159,6 +159,23 @@ async function displayedPageBox(pdfPath: string, pageNumber: number): Promise<{ 
   }
 }
 
+/** Displayed page size in PDF points. Null when the page cannot be measured. */
+export async function planPageBox(bytes: Buffer, pageNumber: number): Promise<{ width: number; height: number } | null> {
+  if (!bytes.length || bytes.length > MAX_BYTES) return null;
+  if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 400) return null;
+  const dir = await mkdtemp(path.join(tmpdir(), "raamstudio-box-"));
+  const pdfPath = path.join(dir, "plan.pdf");
+  try {
+    await writeFile(pdfPath, bytes);
+    const box = await displayedPageBox(pdfPath, pageNumber);
+    return box ? { width: box.width, height: box.height } : null;
+  } catch {
+    return null;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 async function pageCount(pdfPath: string): Promise<number> {
   try {
     const info = await run("pdfinfo", [pdfPath]);
