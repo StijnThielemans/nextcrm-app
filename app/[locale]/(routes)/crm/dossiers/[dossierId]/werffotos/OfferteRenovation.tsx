@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { WerffotoNumbering } from "@/app/[locale]/(routes)/projectleiding/werffotos/[projectId]/WerffotoNumbering";
+import { PhotoWithNumbers, type PhotoNumberMark } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
 import { saveRenovationCalculatieAction } from "@/actions/crm/projectleiding/werffotos";
 import { RAAMINFO_OPTIONS } from "@/lib/raamstudio/workspace-model";
 import { RENOVATION_WINDOW_TYPES, type RenovationLabelInput, type RenovationMeasureInput } from "@/lib/projectleiding/renovation-calculatie";
@@ -24,6 +25,18 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
     number: annotation.number,
     photoName: photo.name,
     url: photo.url,
+    marks: photo.annotations.flatMap((item): PhotoNumberMark[] => {
+      const number = item.number.trim();
+      if (!number) return [];
+      return [{
+        number,
+        x: item.label_x,
+        y: item.label_y,
+        active: number === annotation.number.trim(),
+        points: item.points,
+        rect: item.rect,
+      }];
+    }),
   })));
 
   function measureFor(number: string): RenovationMeasureInput {
@@ -95,8 +108,7 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
             const measure = measureFor(item.number);
             return (
               <article key={`${item.photoName}-${item.number}`} className="tilo-frame grid gap-3 p-3 md:grid-cols-[16rem_1fr]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.url} alt={item.photoName} className="max-h-48 w-full rounded border object-contain" />
+                <PhotoWithNumbers src={item.url} alt={item.photoName} marks={item.marks} maxHeightClass="max-h-48" />
                 <div className="space-y-2 text-sm">
                   <h2 className="font-medium">Raam {item.number}</h2>
                   <div className="flex flex-wrap gap-1">
@@ -139,28 +151,23 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
           </div>
           <p className="text-xs text-muted-foreground">Klik op de foto waar het label moet staan. Er wordt geen tekst verzonnen.</p>
           {numbers.map((item) => (
-            <button
-              key={`${item.photoName}-${item.number}-info`}
-              type="button"
-              className="block"
-              onClick={(event) => {
-                if (!labelText.trim()) {
-                  setNotice("Kies eerst een raaminfo-tekst.");
-                  return;
-                }
-                const bounds = event.currentTarget.getBoundingClientRect();
-                const image = event.currentTarget.querySelector("img");
-                if (!image || !image.naturalWidth) return;
-                const x = ((event.clientX - bounds.left) / bounds.width) * image.naturalWidth;
-                const y = ((event.clientY - bounds.top) / bounds.height) * image.naturalHeight;
-                setLabels((current) => [...current, { photoName: item.photoName, text: labelText.trim(), category, x, y }]);
-                setNotice(null);
-              }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.url} alt={item.photoName} className="max-h-64 rounded border" />
-              <span className="mt-1 block text-left text-xs">{item.number} · {labels.filter((label) => label.photoName === item.photoName).map((label) => label.text).join(", ") || "nog geen raaminfo"}</span>
-            </button>
+            <div key={`${item.photoName}-${item.number}-info`} className="space-y-1">
+              <PhotoWithNumbers
+                src={item.url}
+                alt={item.photoName}
+                marks={item.marks}
+                maxHeightClass="max-h-64"
+                onPlace={(x, y) => {
+                  if (!labelText.trim()) {
+                    setNotice("Kies eerst een raaminfo-tekst.");
+                    return;
+                  }
+                  setLabels((current) => [...current, { photoName: item.photoName, text: labelText.trim(), category, x, y }]);
+                  setNotice(null);
+                }}
+              />
+              <span className="block text-left text-xs">{item.number} · {labels.filter((label) => label.photoName === item.photoName).map((label) => label.text).join(", ") || "nog geen raaminfo"}</span>
+            </div>
           ))}
           <SaveRow busy={busy} notice={notice} onSave={() => void save()} />
         </section>

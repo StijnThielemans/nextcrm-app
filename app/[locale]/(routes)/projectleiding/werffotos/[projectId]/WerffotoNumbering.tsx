@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { saveWerffotoNumberingAction, saveWerffotoPdfAction, suggestWerffotoOpeningAction } from "@/actions/crm/projectleiding/werffotos";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PhotoNumberBadges } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
 import { detectOpening } from "@/lib/projectleiding/opening-detect";
 import { buildNumberedPhotoPdf } from "@/lib/projectleiding/werffoto-pdf";
 import {
@@ -174,6 +175,7 @@ function drawMarks(
   dragging: MarkerDrag | null,
   selected: number | null,
   handles: boolean,
+  showNumbers: boolean,
 ) {
   annotations.forEach((ann, index) => {
     const center = { x: ann.label_x * sx, y: ann.label_y * sy };
@@ -209,6 +211,7 @@ function drawMarks(
       ctx.lineTo(center.x, center.y);
       ctx.stroke();
     }
+    if (!showNumbers) return;
     const radius = labelRadius(ann.number);
     ctx.beginPath();
     ctx.fillStyle = "rgba(255, 255, 255, 0.98)";
@@ -268,7 +271,7 @@ function drawPhoto(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, width, height);
-  drawMarks(ctx, annotations, sx, sy, polygon, hover, dragging, selected, true);
+  drawMarks(ctx, annotations, sx, sy, polygon, hover, dragging, selected, true, false);
 }
 
 function rasterOf(image: HTMLImageElement) {
@@ -292,7 +295,7 @@ async function annotatedJpeg(image: HTMLImageElement, annotations: PhotoAnnotati
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas");
   ctx.drawImage(image, 0, 0, width, height);
-  drawMarks(ctx, annotations, width / image.naturalWidth, height / image.naturalHeight, [], null, null, null, false);
+  drawMarks(ctx, annotations, width / image.naturalWidth, height / image.naturalHeight, [], null, null, null, false, true);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
   if (!blob) throw new Error("jpeg");
   return { jpeg: new Uint8Array(await blob.arrayBuffer()), width, height };
@@ -1203,6 +1206,17 @@ function SitePhoto({
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
               onPointerLeave={onPointerLeave}
+            />
+          )}
+          {image && (
+            <PhotoNumberBadges
+              naturalWidth={image.naturalWidth}
+              naturalHeight={image.naturalHeight}
+              marks={photo.annotations.map((annotation) => ({
+                number: annotation.number,
+                x: annotation.label_x,
+                y: annotation.label_y,
+              }))}
             />
           )}
           {!image && !failed && <p className="p-4 text-sm text-muted-foreground">Foto laden…</p>}
