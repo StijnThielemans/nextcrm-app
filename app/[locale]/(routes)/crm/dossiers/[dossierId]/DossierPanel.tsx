@@ -343,10 +343,10 @@ export function DossierPanel({
             size="sm"
             asChild
             data-testid="dossier-raamstudio"
-            data-raamstudio={dossier.documents.some((doc) => doc.name.toLowerCase().endsWith(".tc-raam")) ? "saved" : "missing"}
+            data-raamstudio={dossier.raamstudioUsed ? "saved" : "missing"}
             className={cn(
               "h-10 px-3 text-sm text-white md:h-6 md:px-1.5 md:text-[11px]",
-              dossier.documents.some((doc) => doc.name.toLowerCase().endsWith(".tc-raam"))
+              dossier.raamstudioUsed
                 ? "bg-green-600 hover:bg-green-700"
                 : "bg-red-600 hover:bg-red-700",
             )}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { WerffotoNumbering } from "@/app/[locale]/(routes)/projectleiding/werffotos/[projectId]/WerffotoNumbering";
-import { PhotoWithNumbers, type PhotoNumberMark } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
+import { PhotoWithNumbers, type PhotoInfoLabel, type PhotoNumberMark } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
 import { saveRenovationCalculatieAction } from "@/actions/crm/projectleiding/werffotos";
 import { RAAMINFO_OPTIONS } from "@/lib/raamstudio/workspace-model";
 import { RENOVATION_WINDOW_TYPES, type RenovationLabelInput, type RenovationMeasureInput } from "@/lib/projectleiding/renovation-calculatie";
@@ -21,23 +21,34 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
   const [labelText, setLabelText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const numbers = workspace.photos.flatMap((photo) => photo.annotations.map((annotation) => ({
-    number: annotation.number,
-    photoName: photo.name,
-    url: photo.url,
-    marks: photo.annotations.flatMap((item): PhotoNumberMark[] => {
-      const number = item.number.trim();
+  const numbers = workspace.photos.flatMap((photo) => photo.annotations.flatMap((annotation) => {
+    const number = annotation.number.trim();
+    if (!number) return [];
+    const mark: PhotoNumberMark = {
+      number,
+      x: annotation.label_x,
+      y: annotation.label_y,
+      active: true,
+      points: annotation.points,
+      rect: annotation.rect,
+    };
+    return [{ number, photoName: photo.name, url: photo.url, mark }];
+  }));
+  const infoPhotos = workspace.photos.flatMap((photo) => {
+    const marks = photo.annotations.flatMap((annotation): PhotoNumberMark[] => {
+      const number = annotation.number.trim();
       if (!number) return [];
       return [{
         number,
-        x: item.label_x,
-        y: item.label_y,
-        active: number === annotation.number.trim(),
-        points: item.points,
-        rect: item.rect,
+        x: annotation.label_x,
+        y: annotation.label_y,
+        points: annotation.points,
+        rect: annotation.rect,
       }];
-    }),
-  })));
+    });
+    if (!marks.length) return [];
+    return [{ name: photo.name, url: photo.url, marks }];
+  });
 
   function measureFor(number: string): RenovationMeasureInput {
     return measures.find((item) => item.number === number) ?? {
@@ -107,8 +118,8 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
           {numbers.map((item) => {
             const measure = measureFor(item.number);
             return (
-              <article key={`${item.photoName}-${item.number}`} className="tilo-frame grid gap-3 p-3 md:grid-cols-[16rem_1fr]">
-                <PhotoWithNumbers src={item.url} alt={item.photoName} marks={item.marks} maxHeightClass="max-h-48" />
+              <article key={`${item.photoName}-${item.number}`} className="tilo-frame grid gap-3 p-3 lg:grid-cols-[minmax(18rem,1.2fr)_1fr]">
+                <PhotoWithNumbers src={item.url} alt={item.photoName} marks={[item.mark]} maxHeightClass="max-h-[28rem]" zoomable />
                 <div className="space-y-2 text-sm">
                   <h2 className="font-medium">Raam {item.number}</h2>
                   <div className="flex flex-wrap gap-1">
@@ -149,26 +160,31 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
               {(RAAMINFO_OPTIONS[category] ?? []).map((item) => <option key={item}>{item}</option>)}
             </select>
           </div>
-          <p className="text-xs text-muted-foreground">Klik op de foto waar het label moet staan. Er wordt geen tekst verzonnen.</p>
-          {numbers.map((item) => (
-            <div key={`${item.photoName}-${item.number}-info`} className="space-y-1">
+          <p className="text-xs text-muted-foreground">Kies een tekst, zoom in, en klik op de foto. Het label blijft op die plek.</p>
+          {infoPhotos.map((photo) => {
+            const onPhoto: PhotoInfoLabel[] = labels.flatMap((label) => (
+              label.photoName === photo.name ? [{ text: label.text, category: label.category, x: label.x, y: label.y }] : []
+            ));
+            return (
               <PhotoWithNumbers
-                src={item.url}
-                alt={item.photoName}
-                marks={item.marks}
-                maxHeightClass="max-h-64"
+                key={photo.name}
+                src={photo.url}
+                alt={photo.name}
+                marks={photo.marks}
+                labels={onPhoto}
+                maxHeightClass="max-h-[70vh]"
+                zoomable
                 onPlace={(x, y) => {
                   if (!labelText.trim()) {
                     setNotice("Kies eerst een raaminfo-tekst.");
                     return;
                   }
-                  setLabels((current) => [...current, { photoName: item.photoName, text: labelText.trim(), category, x, y }]);
+                  setLabels((current) => [...current, { photoName: photo.name, text: labelText.trim(), category, x, y }]);
                   setNotice(null);
                 }}
               />
-              <span className="block text-left text-xs">{item.number} · {labels.filter((label) => label.photoName === item.photoName).map((label) => label.text).join(", ") || "nog geen raaminfo"}</span>
-            </div>
-          ))}
+            );
+          })}
           <SaveRow busy={busy} notice={notice} onSave={() => void save()} />
         </section>
       )}

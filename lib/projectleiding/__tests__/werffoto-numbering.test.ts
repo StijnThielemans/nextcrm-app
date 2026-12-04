@@ -14,6 +14,7 @@ import {
   wheelZoom,
   labelRadius,
   photoNumberPercent,
+  placePhotoBadges,
   moveLabel,
   moveOpeningCorner,
   nextNumber,
@@ -430,5 +431,26 @@ describe("photo number badge", () => {
   it("places the stored pixel on the rendered photo", () => {
     expect(photoNumberPercent(100, 40, 200, 80)).toEqual({ left: "50%", top: "50%" });
     expect(photoNumberPercent(0, 0, 0, 100)).toBeNull();
+  });
+
+  it("keeps a single number on its saved pixel and separates numbers that would cover each other", () => {
+    const alone = placePhotoBadges([{ number: "0.1", x: 200, y: 80 }], 400, 200, 400, 200);
+    expect(alone[0]).toMatchObject({ anchorX: 200, anchorY: 80, badgeX: 200, badgeY: 80, moved: false });
+    const piled = placePhotoBadges(
+      [{ number: "0.1", x: 100, y: 100 }, { number: "1.1", x: 100, y: 100 }, { number: "1.2", x: 100, y: 100 }],
+      1000,
+      800,
+      1000,
+      800,
+    );
+    expect(piled.map((badge) => badge.anchorX)).toEqual([100, 100, 100]);
+    const centers = piled.map((badge) => ({ x: badge.badgeX, y: badge.badgeY }));
+    for (let i = 0; i < centers.length; i += 1) {
+      for (let j = i + 1; j < centers.length; j += 1) {
+        const gapX = Math.abs((centers[i]?.x ?? 0) - (centers[j]?.x ?? 0));
+        const gapY = Math.abs((centers[i]?.y ?? 0) - (centers[j]?.y ?? 0));
+        expect(gapX > 20 || gapY > 16).toBe(true);
+      }
+    }
   });
 });

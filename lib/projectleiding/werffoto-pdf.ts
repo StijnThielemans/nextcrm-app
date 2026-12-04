@@ -32,9 +32,11 @@ export function pdfProjectLabel(projectName: string): string {
   return name.slice(name.lastIndexOf(" - ") + 3).trim() || name;
 }
 
-export function numberedPdfName(projectName: string, projectNumber: string): string {
+export function numberedPdfName(projectName: string, projectNumber: string, scope?: "offerte" | "projectleiding"): string {
   const label = pdfProjectLabel(projectName) || projectNumber.trim() || "Project";
   const cleaned = label.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim() || "Project";
+  if (scope === "offerte") return `Fotos offerte genummerd-${cleaned}.pdf`;
+  if (scope === "projectleiding") return `Fotos projectleiding genummerd-${cleaned}.pdf`;
   return `Fotos genummerd-${cleaned}.pdf`;
 }
 

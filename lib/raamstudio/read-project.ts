@@ -346,3 +346,28 @@ export async function readRaamstudioPayload(bytes: Uint8Array): Promise<Record<s
   }
   return payload;
 }
+
+/** project.json from a zip, without requiring the calculatie format. */
+export async function readZipProjectJson(bytes: Uint8Array): Promise<Record<string, unknown>> {
+  const payload = await readProjectJson(bytes);
+  if (!isRecord(payload)) throw new RaamstudioFileError(UNREADABLE_PROJECT);
+  return payload;
+}
+
+const STUDIO_WORK_KEYS = [
+  "selections",
+  "tilo_drawings",
+  "window_markers",
+  "facade_markers",
+  "dimensions",
+  "window_info_annotations",
+  "tilo_sills",
+  "sources",
+  "documents",
+] as const;
+
+/** True when a .tc-raam holds work done in RaamStudio. A photo project or an empty shell does not. */
+export function raamstudioWorkStarted(payload: unknown): boolean {
+  if (!isRecord(payload) || payload.format !== RAAMSTUDIO_FORMAT) return false;
+  return STUDIO_WORK_KEYS.some((key) => Array.isArray(payload[key]) && payload[key].length > 0);
+}

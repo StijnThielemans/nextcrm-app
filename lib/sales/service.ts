@@ -31,7 +31,9 @@ import {
 import { dossierOpenLabel } from "./recent-opens";
 import { dossierTaskKind, type DossierTaskKind } from "./task-lists";
 import { distributedMailsToMake, mergeDistributedIntoToMake, type DistributedMail } from "./distributed-requests";
+import { readDocumentBytesById } from "@/lib/documents/read-bytes";
 import { scopeNumbered } from "@/lib/projectleiding/werffoto-numbering";
+import { raamstudioWorkStarted, readZipProjectJson } from "@/lib/raamstudio/read-project";
 import { DOSSIER_STATUSES, DOSSIER_DOCUMENT_CATEGORIES, systemTypeForFiling, type DossierDocumentCategory, type DossierStatus, type RequestChannel, CHANNELS } from "./labels";
 import { uploadExtension } from "@/lib/upload-content-types";
 import { previewNumber } from "@/lib/orders/numbering";
@@ -630,6 +632,8 @@ export type DossierDetail = {
   projectleidingAction: boolean;
   /** A number already sits on a Fotos offerte photo of this dossier. */
   werffotoOfferteUsed: boolean;
+  /** Green only after real work in a RaamStudio .tc-raam. Werffoto files do not count. */
+  raamstudioUsed: boolean;
 };
 
 export async function getDossier(user: AuthzUser, dossierId: string): Promise<DossierDetail | null> {
@@ -791,7 +795,22 @@ export async function getDossier(user: AuthzUser, dossierId: string): Promise<Do
     projectCreated: Boolean(row.execution_project_number),
     projectleidingAction: row.projectleiding_action === true,
     werffotoOfferteUsed: scopeNumbered(row.werffoto_numbering?.photos, documents, "offerte"),
+    raamstudioUsed: await raamstudioUsedOnDossier(documents),
   };
+}
+
+async function raamstudioUsedOnDossier(documents: { id: string; name: string }[]): Promise<boolean> {
+  for (const document of documents) {
+    if (!document.name.toLowerCase().endsWith(".tc-raam")) continue;
+    const bytes = await readDocumentBytesById(document.id).catch(() => null);
+    if (!bytes) continue;
+    try {
+      if (raamstudioWorkStarted(await readZipProjectJson(bytes))) return true;
+    } catch {
+      // A photo project or an unreadable zip is not RaamStudio work.
+    }
+  }
+  return false;
 }
 
 export async function addChannelEvent(

@@ -1,6 +1,6 @@
 import { inflateRawSync } from "node:zlib";
 import { detectOpening, openingFromMask, type Raster } from "../opening-detect";
-import { photoAssetName, photoProjectArchive } from "../werffoto-archive";
+import { photoAssetName, photoProjectArchive, werffotoArchiveTarget } from "../werffoto-archive";
 import { numberedPdfName, pdfProjectLabel, photoPageBox } from "../werffoto-pdf";
 
 function paint(width: number, height: number, colour: (x: number, y: number) => [number, number, number]): Raster {
@@ -100,6 +100,15 @@ describe("fotoproject en pdf-naam", () => {
     const compressed = zip.readUInt32LE(18);
     const json = inflateRawSync(zip.subarray(30 + nameLen, 30 + nameLen + compressed)).toString("utf8");
     expect(name).toBe("project.json");
+    expect(werffotoArchiveTarget("offerte")).toMatchObject({
+      fileName: "Thielemans_RaamStudio_Offerte.tc-foto",
+      category: "FOTOS_OFFERTE",
+    });
+    expect(werffotoArchiveTarget("projectleiding")).toMatchObject({
+      fileName: "Thielemans_RaamStudio_Projectleiding.tc-foto",
+      category: "FOTOS_PROJECTLEIDING",
+    });
+    expect(werffotoArchiveTarget("offerte").fileName).not.toBe(werffotoArchiveTarget("projectleiding").fileName);
     expect(JSON.parse(json)).toMatchObject({
       format: "thielemans-raamstudio-photo-project",
       floor_code: "0",

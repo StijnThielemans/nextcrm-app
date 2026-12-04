@@ -2,10 +2,41 @@ import { crc32, deflateRawSync } from "node:zlib";
 
 import type { PhotoAnnotation } from "./werffoto-numbering";
 
-/** Desktop save dialog default for a Projectleiding photo project. */
+/** Projectleiding photo project. Not the offerte file and not a RaamStudio .tc-raam. */
 export const WERFFOTO_PROJECT_FILE = "Thielemans_RaamStudio_Projectleiding.tc-foto";
-export const WERFFOTO_PROJECT_DESCRIPTION = "RaamStudio-fotoproject";
+export const WERFFOTO_PROJECT_DESCRIPTION = "Werffoto's projectleiding";
+/** Earlier saves used one shared description for both photo projects. */
+export const WERFFOTO_PROJECT_LEGACY_DESCRIPTION = "RaamStudio-fotoproject";
+
+/** Offerte photo project. A different file from projectleiding and from RaamStudio. */
+export const WERFFOTO_OFFERTE_FILE = "Thielemans_RaamStudio_Offerte.tc-foto";
+export const WERFFOTO_OFFERTE_DESCRIPTION = "Werffoto's offerte";
+
 export const WERFFOTO_PDF_DESCRIPTION = "Genummerde werffoto's";
+export const WERFFOTO_OFFERTE_PDF_DESCRIPTION = "Genummerde werffoto's offerte";
+export const WERFFOTO_PROJECT_PDF_DESCRIPTION = "Genummerde werffoto's projectleiding";
+
+export function werffotoArchiveTarget(scope: "offerte" | "projectleiding"): {
+  fileName: string;
+  description: string;
+  category: "FOTOS_OFFERTE" | "FOTOS_PROJECTLEIDING";
+  legacyDescriptions: string[];
+} {
+  if (scope === "offerte") {
+    return {
+      fileName: WERFFOTO_OFFERTE_FILE,
+      description: WERFFOTO_OFFERTE_DESCRIPTION,
+      category: "FOTOS_OFFERTE",
+      legacyDescriptions: [],
+    };
+  }
+  return {
+    fileName: WERFFOTO_PROJECT_FILE,
+    description: WERFFOTO_PROJECT_DESCRIPTION,
+    category: "FOTOS_PROJECTLEIDING",
+    legacyDescriptions: [WERFFOTO_PROJECT_LEGACY_DESCRIPTION],
+  };
+}
 
 export function photoAssetName(index: number, fileName: string): string {
   const dot = fileName.lastIndexOf(".");
@@ -14,28 +45,35 @@ export function photoAssetName(index: number, fileName: string): string {
   return `assets/photo_${String(index).padStart(4, "0")}${safe}`;
 }
 
+export type PhotoProjectLabel = { text: string; category?: string; x: number; y: number };
+
 /** Same payload as ProjectLeaderWindow._write_project. Photo bytes stay inside the zip. */
 export function photoProjectArchive(input: {
   floorCode: string;
   nextNumber: string;
-  photos: { name: string; bytes: Buffer; annotations: PhotoAnnotation[] }[];
+  photos: { name: string; bytes: Buffer; annotations: PhotoAnnotation[]; infoLabels?: PhotoProjectLabel[] }[];
+  measurements?: unknown[];
+  application?: string;
 }): Buffer {
   const files = input.photos.map((photo, index) => ({
     name: photo.name,
     asset: photoAssetName(index + 1, photo.name),
     bytes: photo.bytes,
     annotations: photo.annotations,
+    infoLabels: photo.infoLabels ?? [],
   }));
   const payload = {
     format: "thielemans-raamstudio-photo-project",
     format_version: 1,
-    application: "Thielemans & Co RaamStudio Projectleiding",
+    application: input.application ?? "Thielemans & Co RaamStudio Projectleiding",
     floor_code: input.floorCode,
     next_number: input.nextNumber,
+    ...(input.measurements && input.measurements.length ? { renovation_measurements: input.measurements } : {}),
     photos: files.map((file) => ({
       name: file.name,
       asset: file.asset,
       annotations: file.annotations,
+      ...(file.infoLabels.length ? { info_labels: file.infoLabels } : {}),
     })),
   };
   return zipEntries([
