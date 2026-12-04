@@ -145,6 +145,17 @@ export function annotationCenter(ann: { points?: PhotoPoint[]; rect?: number[] }
   return [(Number(rect[0]) + Number(rect[2])) / 2, (Number(rect[1]) + Number(rect[3])) / 2];
 }
 
+/** Where a stored photo pixel sits on the rendered image. Null when the photo size is unknown. */
+export function photoNumberPercent(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): { left: string; top: string } | null {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !(width >= 1) || !(height >= 1)) return null;
+  return { left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` };
+}
+
 /** ProjectPhotoCanvas._label_radius. */
 export function labelRadius(number: string): number {
   const size = pythonRound(10.5 + String(number).length * 0.65);

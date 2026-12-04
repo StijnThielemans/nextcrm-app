@@ -5,6 +5,7 @@ import { useRouter } from "@/i18n/navigation";
 import { saveRaamficheNoteAction, saveRaamfichePdfAction } from "@/actions/crm/projectleiding/raamfiches";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildRaamfichePdf } from "@/lib/projectleiding/raamfiche-pdf";
+import { PhotoWithNumbers } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
 import type { FichePhoto, FichePicture, Raamfiche, RaamficheBoard } from "@/lib/projectleiding/raamfiches";
 
 const column = "flex min-w-0 flex-col gap-1";
@@ -157,7 +158,6 @@ function PhotoColumn({
   empty: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const frame = useImageFrame(photo?.url ?? "");
   useEffect(() => {
     setFailed(false);
   }, [photo?.url]);
@@ -168,65 +168,25 @@ function PhotoColumn({
       {!photo || failed ? (
         <p className={emptyBox}>{empty}</p>
       ) : (
-        <div ref={frame.frameRef} className="relative max-w-full self-start">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            ref={frame.imgRef}
-            src={photo.url}
-            alt={photo.name}
-            className="block h-auto max-h-72 w-auto max-w-full rounded border bg-white"
-            onLoad={() => frame.measure()}
-            onError={() => setFailed(true)}
-          />
-          {frame.box && (
-            <div
-              className="pointer-events-none absolute"
-              style={{ left: frame.box.left, top: frame.box.top, width: frame.box.width, height: frame.box.height }}
-            >
-              <svg
-                viewBox={`0 0 ${frame.box.naturalWidth} ${frame.box.naturalHeight}`}
-                preserveAspectRatio="none"
-                className="absolute inset-0 h-full w-full"
-              >
-                {photo.marks.map((mark, index) => mark.points && mark.points.length >= 3 ? (
-                  <polygon
-                    key={`${mark.number}-shape-${index}`}
-                    points={mark.points.map((point) => point.join(",")).join(" ")}
-                    fill="rgba(242,61,54,0.12)"
-                    stroke="#f23d36"
-                    strokeWidth={Math.max(2, frame.box?.naturalWidth ? frame.box.naturalWidth * 0.004 : 2)}
-                  />
-                ) : mark.rect ? (
-                  <rect
-                    key={`${mark.number}-shape-${index}`}
-                    x={mark.rect[0]}
-                    y={mark.rect[1]}
-                    width={mark.rect[2] - mark.rect[0]}
-                    height={mark.rect[3] - mark.rect[1]}
-                    fill="rgba(242,61,54,0.12)"
-                    stroke="#f23d36"
-                    strokeWidth={Math.max(2, frame.box?.naturalWidth ? frame.box.naturalWidth * 0.004 : 2)}
-                  />
-                ) : null)}
-              </svg>
-              {photo.marks.map((mark, index) => (
-                <span
-                  key={`${mark.number}-${index}`}
-                  data-testid="raamfiche-photo-number"
-                  data-number={mark.number}
-                  data-active={mark.active ? "true" : "false"}
-                  className={`pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#f23d36] bg-white text-[10px] font-bold text-[#f23d36] ${mark.active ? "ring-2 ring-[#f23d36]/40" : ""}`}
-                  style={{
-                    left: `${(mark.labelX / frame.box!.naturalWidth) * 100}%`,
-                    top: `${(mark.labelY / frame.box!.naturalHeight) * 100}%`,
-                  }}
-                >
-                  {mark.number}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        <PhotoWithNumbers
+          src={photo.url}
+          alt={photo.name}
+          maxHeightClass="max-h-72"
+          badgeTestId="raamfiche-photo-number"
+          onError={() => setFailed(true)}
+          marks={photo.marks.flatMap((mark) => {
+            const number = mark.number.trim();
+            if (!number) return [];
+            return [{
+              number,
+              x: mark.labelX,
+              y: mark.labelY,
+              active: mark.active,
+              points: mark.points,
+              rect: mark.rect,
+            }];
+          })}
+        />
       )}
     </div>
   );

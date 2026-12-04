@@ -13,6 +13,7 @@ import {
   werffotoPdfPayload,
   wheelZoom,
   labelRadius,
+  photoNumberPercent,
   moveLabel,
   moveOpeningCorner,
   nextNumber,
@@ -422,5 +423,12 @@ describe("bestanden photos", () => {
       { id: "plan", name: "grondplan.pdf" },
     ])).toEqual([{ number: "0.1", photoName: "werf.jpg" }]);
     expect(sitePhotoWindowNumbers([], [{ id: "photo-1", name: "werf.jpg" }])).toEqual([]);
+  });
+});
+
+describe("photo number badge", () => {
+  it("places the stored pixel on the rendered photo", () => {
+    expect(photoNumberPercent(100, 40, 200, 80)).toEqual({ left: "50%", top: "50%" });
+    expect(photoNumberPercent(0, 0, 0, 100)).toBeNull();
   });
 });
