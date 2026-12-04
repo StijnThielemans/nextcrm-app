@@ -5,8 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { ServiceKaart } from "@/components/service/ServiceKaart";
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
+import { googleMapView } from "@/lib/service/google-map";
 import {
   buildServiceMap,
+  EXAMPLE_DOSSIER_COUNT,
+  EXAMPLE_DOSSIER_NOTE,
   EXAMPLE_VAN_COUNT,
   exampleVans,
   FLEMISH_MUNICIPALITIES,
@@ -19,7 +22,6 @@ import {
   pickDossierAddress,
   pinPositions,
   projectFlanders,
-  TRACK_AND_TRACE_NOTICE,
   type MapDossierInput,
 } from "@/lib/service/kaart";
 
@@ -107,6 +109,7 @@ describe("service map", () => {
 
     const closed = buildServiceMap([dossier({ status: "GESLOTEN", customer: "Gesloten Klant" })], 4);
     expect(closed.dossiers).toEqual([]);
+    expect(closed.examples).toHaveLength(EXAMPLE_DOSSIER_COUNT);
 
     const abroad = buildServiceMap([dossier({ city: "Gent", country: "Nederland", customer: "Buitenland" })], 4);
     expect(abroad.dossiers[0]?.lat).toBeNull();
@@ -134,19 +137,65 @@ describe("service map", () => {
     expect(positions.get("a")).not.toEqual(positions.get("b"));
   });
 
-  it("shows only example vans when there is no open dossier, and opens a real address in a new tab", () => {
-    const empty = html(<ServiceKaart model={buildServiceMap([], 7)} />);
+  it("keeps the point cloud and the vans on one Google map, with ten example dossiers", () => {
+    const model = buildServiceMap([], 7);
+    expect(model.examples).toHaveLength(EXAMPLE_DOSSIER_COUNT);
+    expect(model.vans).toHaveLength(EXAMPLE_VAN_COUNT);
+    for (const row of model.examples) {
+      expect(row.example).toBe(true);
+      expect(row.customer).toBe("Voorbeeld");
+      expect(row.number.startsWith("VOORBEELD-")).toBe(true);
+      expect(row.address).toBe(`${row.municipality}, Vlaanderen`);
+      expect(row.address).not.toMatch(/\d/);
+    }
+    const towns = new Set(model.examples.map((row) => row.municipality));
+    for (const van of model.vans) expect(towns.has(van.municipality)).toBe(false);
+
+    const scene = googleMapView([
+      ...model.examples.map((row) => ({ id: row.id, lat: row.lat ?? 0, lng: row.lng ?? 0 })),
+      ...model.vans.map((van) => ({ id: van.id, lat: van.lat, lng: van.lng })),
+    ]);
+    expect(scene.tiles.length).toBeGreaterThan(0);
+    expect(scene.tiles[0]?.url).toContain("google.com/vt");
+    expect(scene.tiles[0]?.url).toContain("lyrs=m");
+    const byId = new Map(scene.markers.map((marker) => [marker.id, marker]));
+    for (const marker of scene.markers) {
+      expect(marker.left).toBeGreaterThan(8);
+      expect(marker.left).toBeLessThan(scene.width - 8);
+      expect(marker.top).toBeGreaterThan(8);
+      expect(marker.top).toBeLessThan(scene.height - 8);
+    }
+    for (const row of model.examples) {
+      const pin = byId.get(row.id);
+      for (const van of model.vans) {
+        const other = byId.get(van.id);
+        const gap = Math.hypot((pin?.left ?? 0) - (other?.left ?? 0), (pin?.top ?? 0) - (other?.top ?? 0));
+        expect(gap).toBeGreaterThan(18);
+      }
+    }
+
+    const empty = html(<ServiceKaart model={model} />);
     expect(empty).toContain("De koppeling met track and trace moet nog gemaakt worden.");
     expect(empty).toContain("voorbeeldwagens in willekeurige Vlaamse gemeenten");
     expect(empty).toContain("geen live posities");
     expect(empty).toContain(NO_OPEN_DOSSIERS);
+    expect(empty).toContain(EXAMPLE_DOSSIER_NOTE);
+    expect(empty).toContain("VOORBEELD-1");
+    expect(empty).toContain("VOORBEELD-10");
     expect(empty).toContain("Voorbeeldwagen 1");
+    expect(empty.match(/data-testid="service-map-example-pin"/g)).toHaveLength(EXAMPLE_DOSSIER_COUNT);
+    expect(empty.match(/data-testid="service-map-van-pin"/g)).toHaveLength(EXAMPLE_VAN_COUNT);
+    expect(empty).toContain('data-testid="google-map"');
+    expect(empty).toContain("google.com/vt");
+    expect(empty).toContain("lyrs=m");
     expect(empty).toContain('data-testid="service-map-van-link"');
+    expect(empty).toContain('data-testid="service-map-example-link"');
     expect(empty).toContain('target="_blank"');
     expect(empty).toContain('rel="noopener noreferrer"');
     expect(empty).toContain("https://www.google.com/maps/search/?api=1&amp;query=");
     expect(empty).toContain('data-layout="red"');
     expect(empty).toContain("opent in Google Maps, in een nieuw tabblad");
+    expect(empty).toContain("Toon puntenwolk en wagens");
     expect(empty).not.toContain("Kerkstraat");
     expect(empty).not.toContain("Echte Klant");
     expect(empty).not.toContain('data-testid="service-map-dossier-link"');

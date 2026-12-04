@@ -366,6 +366,11 @@ section:has(> [data-testid="raamstudio-dossiers"]) {
     max-width: 100%;
   }
 
+  /* Road tiles are a mosaic. A phone-wide cap would squash each tile. */
+  [data-mobile-app] [data-testid="google-map"] img {
+    max-width: none;
+  }
+
   [data-mobile-app] .tilo-cells,
   [data-mobile-app] [class*="grid-cols-"] {
     grid-template-columns: minmax(0, 1fr);
