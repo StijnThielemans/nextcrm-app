@@ -7,6 +7,7 @@ const DUTCH_STEP_TO_ID: Record<string, string> = {
   Gewonnen: "GEWONNEN",
   Verloren: "VERLOREN",
   "Project maken": "PROJECT_MAKEN",
+  Project: "PROJECT",
   "Gewonnen / Verloren": "AFSLUITING",
 };
 
