@@ -5,7 +5,7 @@ import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
 import { assertCanWriteOpportunity, opportunityReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { projectLeaderNameForUser } from "./projectbox";
-import { currentDossierStep } from "./dossier-step";
+import { currentDossierStep, type DashboardStep } from "./dossier-step";
 import { SalesError } from "./errors";
 import { formatProjectNumber, projectCreationAllowed, projectNumberYear } from "./project-number";
 import { asDate, dateKey, workDaySpanUpdate } from "./planning";
@@ -132,6 +132,53 @@ export async function listProjects(user: AuthzUser): Promise<ProjectListRow[]> {
       seller: row.seller_name ?? row.assigned_to_user?.name ?? null,
       projectGroup: row.project_group,
       createdAt: row.project_created_at?.toISOString() ?? null,
+    }];
+  });
+}
+
+/** Projects already stored on this customer. A row exists only when it has a project number. */
+export type AccountProjectRow = {
+  id: string;
+  projectNumber: string;
+  name: string | null;
+  status: DashboardStep;
+};
+
+export async function listProjectsForAccount(user: AuthzUser, accountId: string): Promise<AccountProjectRow[]> {
+  denyPartner(user);
+  const rows = await prismadb.crm_Opportunities.findMany({
+    where: {
+      is_dossier: true,
+      account: accountId,
+      execution_project_number: { not: null },
+      ...projectReadWhere(user),
+    },
+    select: {
+      id: true,
+      execution_project_number: true,
+      name: true,
+      dossier_status: true,
+      quote_sends: { select: { sent_at: true }, orderBy: { sent_at: "asc" }, take: 1 },
+      documents: {
+        where: { document: { deletedAt: null } },
+        select: { document_id: true },
+        take: 1,
+      },
+    },
+    orderBy: [{ project_created_at: "desc" }, { createdAt: "desc" }],
+  });
+  return rows.flatMap((row) => {
+    if (!row.execution_project_number) return [];
+    return [{
+      id: row.id,
+      projectNumber: row.execution_project_number,
+      name: row.name,
+      status: currentDossierStep({
+        hasDocuments: row.documents.length > 0,
+        sentAt: row.quote_sends[0]?.sent_at.toISOString() ?? null,
+        status: row.dossier_status,
+        projectCreated: true,
+      }),
     }];
   });
 }
