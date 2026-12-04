@@ -1,5 +1,4 @@
 import Container from "@/app/[locale]/(routes)/components/ui/Container";
-import { VoorbeeldDossiers } from "@/components/service/VoorbeeldDossiers";
 import { Link } from "@/i18n/navigation";
 import { requireAuthenticated } from "@/lib/authz";
 import { serviceDashboard } from "@/lib/service/data";
@@ -71,7 +70,6 @@ export default async function ServiceDashboardPage(props: { searchParams: Promis
           </tbody>
         </table>
       </section>
-      <VoorbeeldDossiers />
     </Container>
   );
 }

@@ -17,12 +17,14 @@ export type GoogleMarker = {
   lng: number;
   label: string;
   href: string | null;
-  kind: "example" | "dossier" | "van";
+  kind: "dossier" | "intervention" | "van";
+  color: string;
+  status?: string;
   testId: string;
 };
 
-function Pin({ kind }: { kind: GoogleMarker["kind"] }) {
-  const fill = kind === "van" ? "#1a73e8" : kind === "example" ? "#ea4335" : "#b31412";
+function Pin({ kind, color }: { kind: GoogleMarker["kind"]; color: string }) {
+  const fill = kind === "van" ? "#1a73e8" : color;
   return (
     <svg width="28" height="36" viewBox="0 0 28 36" aria-hidden className="block">
       <path d="M14 0C6.3 0 0 6.2 0 13.8 0 24 14 36 14 36s14-12 14-22.2C28 6.2 21.7 0 14 0z" fill={fill} />
@@ -96,10 +98,10 @@ export function GoogleServiceMap({ markers }: { markers: GoogleMarker[] }) {
         if (!spot) return null;
         const className = "absolute z-10 block -translate-x-1/2 -translate-y-full";
         const style = { left: `${(spot.left / view.width) * 100}%`, top: `${(spot.top / view.height) * 100}%` };
-        const pin = <Pin kind={marker.kind} />;
+        const pin = <Pin kind={marker.kind} color={marker.color} />;
         if (!marker.href) {
           return (
-            <span key={marker.id} className={className} style={style} data-testid={marker.testId} aria-label={marker.label} data-left={spot.left} data-top={spot.top}>
+            <span key={marker.id} className={className} style={style} data-testid={marker.testId} data-status={marker.status} data-color={marker.color} aria-label={marker.label} data-left={spot.left} data-top={spot.top}>
               {pin}
             </span>
           );
@@ -113,6 +115,8 @@ export function GoogleServiceMap({ markers }: { markers: GoogleMarker[] }) {
             className={className}
             style={style}
             data-testid={marker.testId}
+            data-status={marker.status}
+            data-color={marker.color}
             aria-label={marker.label}
             data-left={spot.left}
             data-top={spot.top}

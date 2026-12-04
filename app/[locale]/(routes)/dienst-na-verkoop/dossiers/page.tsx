@@ -1,9 +1,8 @@
 import Container from "@/app/[locale]/(routes)/components/ui/Container";
-import { VoorbeeldDossiers } from "@/components/service/VoorbeeldDossiers";
 import { Link } from "@/i18n/navigation";
 import { requireAuthenticated } from "@/lib/authz";
 import { listAssignees, listServiceDossiers } from "@/lib/service/data";
-import { ORIGIN_LABEL, PRIORITY_LABEL, SERVICE_ORIGINS, SERVICE_PRIORITIES, SERVICE_STATUSES, STATUS_LABEL } from "@/lib/service/labels";
+import { ORIGIN_LABEL, PRIORITY_LABEL, SERVICE_ORIGINS, SERVICE_PRIORITIES, SERVICE_STATUSES, STATUS_COLOR, STATUS_LABEL } from "@/lib/service/labels";
 
 export default async function ServiceDossiersPage(props: {
   searchParams: Promise<{ q?: string; status?: string; origin?: string; assignee?: string; priority?: string; followUp?: string; followDate?: string; bucket?: string }>;
@@ -88,7 +87,12 @@ export default async function ServiceDossiersPage(props: {
                 <td className="py-2.5" data-label="Projectnummer">{row.projectNumber || "—"}</td>
                 <td className="py-2.5" data-label="Melding">{row.title}</td>
                 <td className="py-2.5" data-label="Herkomst">{row.originLabel}</td>
-                <td className="py-2.5" data-label="Status">{row.statusLabel}</td>
+                <td className="py-2.5" data-label="Status" data-status={row.status}>
+                  <span className="inline-flex min-h-11 items-center gap-2">
+                    <span className="inline-block size-3 shrink-0 rounded-full" style={{ backgroundColor: STATUS_COLOR[row.status] }} aria-hidden />
+                    {row.statusLabel}
+                  </span>
+                </td>
                 <td className="py-2.5" data-label="Verantwoordelijke">{row.assignee || "—"}</td>
                 <td className="py-2.5" data-label="Volgende actie">{row.nextAction || "—"}</td>
                 <td className="py-2.5" data-label="Opvolgdatum">{row.followUpDate || "—"}</td>
@@ -102,7 +106,6 @@ export default async function ServiceDossiersPage(props: {
           </tbody>
         </table>
       </div>
-      <VoorbeeldDossiers />
     </Container>
   );
 }

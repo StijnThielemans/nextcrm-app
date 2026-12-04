@@ -31,6 +31,7 @@ function refresh(dossierId?: string) {
   revalidatePath("/[locale]/(routes)/dienst-na-verkoop/dossiers", "page");
   revalidatePath("/[locale]/(routes)/dienst-na-verkoop/wachtlijst", "page");
   revalidatePath("/[locale]/(routes)/planning/dienst-na-verkoop", "page");
+  revalidatePath("/[locale]/(routes)/dienst-na-verkoop/kaart", "page");
   if (dossierId) revalidatePath(`/[locale]/(routes)/dienst-na-verkoop/dossiers/${dossierId}`, "page");
 }
 

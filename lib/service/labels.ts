@@ -42,6 +42,17 @@ export const STATUS_LABEL: Record<ServiceStatus, string> = {
   GESLOTEN: "Gesloten",
 };
 
+/** One colour per dossier status. The map pins and the lists use the same set. */
+export const STATUS_COLOR: Record<ServiceStatus, string> = {
+  TE_BEOORDELEN: "#e53935",
+  IN_BEHANDELING: "#8e24aa",
+  WACHT_OP_PLANNING: "#fb8c00",
+  GEPLAND: "#00897b",
+  IN_UITVOERING: "#43a047",
+  AFGEROND: "#6d4c41",
+  GESLOTEN: "#546e7a",
+};
+
 export const PRIORITY_LABEL: Record<ServicePriority, string> = {
   LAAG: "Laag",
   NORMAAL: "Normaal",
