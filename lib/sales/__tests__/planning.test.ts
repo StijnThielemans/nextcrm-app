@@ -21,27 +21,20 @@ import {
   projectTruckFigures,
   PLANNING_APPOINTMENT_CHOICES,
   PLANNING_FREE_TEXT_CHOICE,
-  PLANNING_LANE_MIN_PX,
   parsePlanningClock,
   planningBlockTitle,
+  planningClockFromDrop,
   planningColleagueName,
   planningDisplaySpan,
+  planningDropMinutes,
   planningPlace,
   resolvePlanningAppointment,
   userPlanningColor,
   spanDays,
   weekFromParam,
   workDaySpanUpdate,
-  type PlanningColor,
-  type PlanningJobView,
   type ProjectPlanningInput,
 } from "../planning";
-import {
-  PLANNING_SLOT_EVENT_OVERLAP,
-  planningCalendarEvents,
-  planningColumnMinPx,
-  planningEventCalendarView,
-} from "../planning-calendar";
 
 const PROJECT = "ddd5bf2d-f953-496c-94a4-d527c6e3e4b7";
 
@@ -372,72 +365,15 @@ describe("binnendienst appointment", () => {
   });
 });
 
-describe("planning event calendar", () => {
-  const color: PlanningColor = { id: "teal", background: "#b7ebe4", border: "#0c7c76", color: "#08332f" };
-
-  function job(patch: Partial<PlanningJobView> & Pick<PlanningJobView, "id">): PlanningJobView {
-    return {
-      kind: "chassis",
-      board: "buitendienst",
-      projectId: PROJECT,
-      projectNumber: "26001",
-      customer: "Klant",
-      address: "Straat 1, Merchtem",
-      text: null,
-      workDays: 2,
-      place: "Merchtem",
-      start: "2026-11-24",
-      end: "2026-11-25",
-      days: ["2026-11-24", "2026-11-25"],
-      color,
-      ...patch,
-    };
-  }
-
-  it("keeps overlapping appointments on their own clocks", () => {
-    expect(PLANNING_SLOT_EVENT_OVERLAP).toBe(false);
-    const events = planningCalendarEvents([
-      job({ id: "early", startMinutes: 9 * 60, endMinutes: 11 * 60, days: ["2026-11-24"], start: "2026-11-24", end: "2026-11-24" }),
-      job({ id: "later", startMinutes: 10 * 60, endMinutes: 12 * 60, days: ["2026-11-24"], start: "2026-11-24", end: "2026-11-24" }),
-    ], ["2026-11-24"]);
-    expect(events.map((event) => [event.start, event.end])).toEqual([
-      ["2026-11-24T09:00:00", "2026-11-24T11:00:00"],
-      ["2026-11-24T10:00:00", "2026-11-24T12:00:00"],
-    ]);
-    const overlapping = [
-      job({ id: "early", startMinutes: 9 * 60, endMinutes: 11 * 60, days: ["2026-11-24"], start: "2026-11-24", end: "2026-11-24" }),
-      job({ id: "later", startMinutes: 10 * 60, endMinutes: 12 * 60, days: ["2026-11-24"], start: "2026-11-24", end: "2026-11-24" }),
-    ];
-    expect(planningColumnMinPx(overlapping, ["2026-11-24"])).toBe(2 * PLANNING_LANE_MIN_PX);
+describe("planning drop clock", () => {
+  it("snaps a drop inside the hour column to 30 minutes", () => {
+    expect(planningDropMinutes(0)).toBe(6 * 60);
+    expect(planningDropMinutes(3 / 13)).toBe(9 * 60);
+    expect(planningDropMinutes(1)).toBe(18 * 60 + 30);
   });
 
-  it("shows free text in full and keeps the clock editable", () => {
-    const text = "Kleurstalen meenemen en de dorpels nog eens nameten bij de buren, ook de schuifdeur.";
-    const events = planningCalendarEvents([
-      job({
-        id: "manual:1",
-        kind: "manual",
-        board: "binnendienst",
-        text,
-        workDays: 1,
-        startMinutes: 8 * 60,
-        endMinutes: 10 * 60,
-        days: ["2026-11-24"],
-        start: "2026-11-24",
-        end: "2026-11-24",
-      }),
-    ], ["2026-11-24"]);
-    expect(events[0]?.title).toBe(text);
-    expect(events[0]?.classNames).toContain("tilo-open");
-    expect(events[0]?.durationEditable).toBe(true);
-    expect(events[0]?.start).toBe("2026-11-24T08:00:00");
-    expect(events[0]?.end).toBe("2026-11-24T10:00:00");
-  });
-
-  it("maps the planning views onto the event calendar", () => {
-    expect(planningEventCalendarView("day")).toEqual({ view: "timeGridDay", hiddenDays: [] });
-    expect(planningEventCalendarView("workweek")).toEqual({ view: "timeGridWeek", hiddenDays: [0, 6] });
-    expect(planningEventCalendarView("week")).toEqual({ view: "timeGridWeek", hiddenDays: [] });
-    expect(planningEventCalendarView("month")).toEqual({ view: "dayGridMonth", hiddenDays: [] });
+  it("keeps the appointment length when the hour changes", () => {
+    expect(planningClockFromDrop(9 * 60, 8 * 60, 10 * 60)).toEqual({ startMinutes: 9 * 60, endMinutes: 11 * 60 });
+    expect(planningClockFromDrop(18 * 60, 8 * 60, 16 * 60)).toEqual({ startMinutes: 18 * 60, endMinutes: 19 * 60 });
   });
 });
