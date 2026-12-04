@@ -61,7 +61,7 @@ export function DashboardFilters({
               type="button"
               aria-pressed={active}
               data-testid={`period-${period.id}`}
-              className={`h-8 rounded-full px-3 text-xs ${active ? "bg-[hsl(var(--tilo))] text-[hsl(190_28%_14%)]" : "border border-border text-foreground hover:bg-accent"}`}
+              className={`h-8 rounded-full px-3 text-xs ${active ? "bg-[hsl(var(--tilo-deep))] text-white" : "border border-border text-foreground hover:bg-accent"}`}
               onClick={() => go({ periode: period.id })}
             >
               {period.label}

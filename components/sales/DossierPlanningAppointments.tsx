@@ -14,7 +14,10 @@ export function DossierPlanningAppointments({
 }) {
   return (
     <section className="tilo-frame space-y-2 p-3" data-testid={testId} aria-label="Afspraken">
-      <h3 className="text-sm font-medium md:text-[13px]">Afspraken</h3>
+      <h3 className="flex items-center gap-2 text-sm font-medium">
+        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[hsl(var(--tilo))]" />
+        Afspraken
+      </h3>
       {appointments.length === 0 ? (
         <p className="text-sm text-muted-foreground md:text-[13px]">Geen afspraken.</p>
       ) : (

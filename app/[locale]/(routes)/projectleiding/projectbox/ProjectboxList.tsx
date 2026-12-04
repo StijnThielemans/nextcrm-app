@@ -94,7 +94,7 @@ export function ProjectboxList({ rows }: { rows: ProjectboxRow[] }) {
                   </select>
                   <button
                     type="button"
-                    className="h-11 shrink-0 rounded-full bg-[hsl(var(--tilo))] px-3 text-base font-medium text-[hsl(190_28%_14%)] disabled:opacity-50 md:h-8 md:text-sm"
+                    className="h-11 shrink-0 rounded-full bg-[hsl(var(--tilo-deep))] px-3 text-base font-medium text-white disabled:opacity-50 md:h-8 md:text-sm"
                     data-testid="projectbox-save"
                     disabled={pendingId === row.id || !leaders[row.id]}
                     onClick={() => {

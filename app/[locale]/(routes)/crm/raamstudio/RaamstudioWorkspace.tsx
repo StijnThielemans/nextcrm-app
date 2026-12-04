@@ -922,7 +922,7 @@ export function RaamstudioWorkspace({
               type="button"
               className={cn(
                 "shrink-0 whitespace-nowrap rounded-md px-3 py-2.5 text-sm md:min-w-0 md:flex-1 md:px-2 md:py-1 md:text-[11px]",
-                step === item.id ? "bg-[hsl(var(--tilo))] text-white" : "hover:bg-accent",
+                step === item.id ? "bg-[hsl(var(--tilo-deep))] text-white" : "hover:bg-accent",
               )}
               aria-pressed={step === item.id}
               data-testid={`raamstudio-step-${item.id}`}

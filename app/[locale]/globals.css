@@ -52,42 +52,45 @@
 
 @layer base {
   :root {
-    /* thielemans.be teal #68ccd1 as a thin accent on a quiet paper surface */
+    /* Thielemans logo red #ef4035 on a quiet warm paper surface */
     --background: 0 0% 100%;
     --foreground: 210 12% 12%;
     --card: 0 0% 100%;
     --card-foreground: 210 12% 12%;
     --popover: 0 0% 100%;
     --popover-foreground: 210 12% 12%;
-    --primary: 210 14% 12%;
+    --primary: 4 76% 46%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 183 28% 95%;
-    --secondary-foreground: 210 12% 16%;
-    --muted: 200 14% 96%;
+    --secondary: 4 32% 96%;
+    --secondary-foreground: 4 40% 22%;
+    --muted: 12 18% 96%;
     --muted-foreground: 210 7% 42%;
-    --accent: 183 42% 94%;
-    --accent-foreground: 190 24% 16%;
-    --destructive: 4 72% 46%;
+    --accent: 4 78% 96%;
+    --accent-foreground: 4 62% 28%;
+    --destructive: 4 72% 40%;
     --destructive-foreground: 0 0% 100%;
-    --border: 210 12% 90%;
-    --input: 210 10% 86%;
-    --ring: 183 45% 42%;
+    --border: 12 12% 90%;
+    --input: 12 10% 86%;
+    --ring: 4 84% 50%;
     --radius: 0.8rem;
-    --chart-1: 183 53% 42%;
-    --chart-2: 4 70% 52%;
+    --chart-1: 4 84% 52%;
+    --chart-2: 4 55% 36%;
     --chart-3: 210 10% 22%;
-    --chart-4: 183 30% 62%;
+    --chart-4: 12 40% 62%;
     --chart-5: 20 14% 46%;
-    --canvas: 190 16% 96%;
-    --tilo: 183 53% 61%;
+    --canvas: 12 28% 97%;
+    --tilo: 4 85% 57%;
+    --tilo-deep: 4 76% 44%;
+    --tilo-wash: 4 82% 96%;
+    --tilo-ink: 4 68% 32%;
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 210 10% 20%;
-    --sidebar-primary: 183 40% 34%;
+    --sidebar-primary: 4 76% 46%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 183 42% 94%;
-    --sidebar-accent-foreground: 190 28% 16%;
-    --sidebar-border: 210 12% 92%;
-    --sidebar-ring: 183 45% 42%;
+    --sidebar-accent: 4 78% 96%;
+    --sidebar-accent-foreground: 4 62% 28%;
+    --sidebar-border: 12 12% 92%;
+    --sidebar-ring: 4 84% 50%;
   }
 
   .dark {
@@ -97,34 +100,37 @@
     --card-foreground: 0 0% 96%;
     --popover: 210 8% 11%;
     --popover-foreground: 0 0% 96%;
-    --primary: 0 0% 96%;
-    --primary-foreground: 210 10% 10%;
-    --secondary: 210 8% 16%;
+    --primary: 4 84% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 4 18% 16%;
     --secondary-foreground: 0 0% 96%;
     --muted: 210 8% 15%;
     --muted-foreground: 210 8% 68%;
-    --accent: 183 18% 16%;
+    --accent: 4 28% 16%;
     --accent-foreground: 0 0% 96%;
     --destructive: 4 72% 48%;
     --destructive-foreground: 0 0% 100%;
     --border: 210 8% 18%;
     --input: 210 8% 20%;
-    --ring: 183 53% 61%;
-    --chart-1: 183 53% 61%;
-    --chart-2: 4 70% 57%;
+    --ring: 4 84% 58%;
+    --chart-1: 4 84% 60%;
+    --chart-2: 4 55% 48%;
     --chart-3: 0 0% 80%;
-    --chart-4: 183 30% 45%;
+    --chart-4: 12 30% 50%;
     --chart-5: 20 12% 70%;
-    --canvas: 210 12% 6%;
-    --tilo: 183 53% 61%;
+    --canvas: 12 14% 7%;
+    --tilo: 4 85% 60%;
+    --tilo-deep: 4 72% 48%;
+    --tilo-wash: 4 28% 16%;
+    --tilo-ink: 4 80% 86%;
     --sidebar-background: 210 10% 8%;
     --sidebar-foreground: 0 0% 92%;
-    --sidebar-primary: 183 53% 61%;
-    --sidebar-primary-foreground: 210 10% 10%;
-    --sidebar-accent: 183 16% 16%;
+    --sidebar-primary: 4 84% 58%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 4 24% 16%;
     --sidebar-accent-foreground: 0 0% 96%;
     --sidebar-border: 210 8% 16%;
-    --sidebar-ring: 183 53% 61%;
+    --sidebar-ring: 4 84% 58%;
   }
 }
 
@@ -137,18 +143,23 @@
     font-family: Manrope, "Segoe UI", sans-serif;
     letter-spacing: -0.011em;
   }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: hsl(var(--tilo));
+  }
 }
 
-/* Thin teal edge on the sidebar. The wordmark stays on its white chip. */
+/* Brand-red edge on the sidebar. The wordmark stays on its white chip. */
 [data-sidebar="sidebar"] {
-  box-shadow: inset 2px 0 0 hsl(var(--tilo));
+  box-shadow: inset 3px 0 0 hsl(var(--tilo));
 }
 
-/* Light block edges. White fill, a visible hairline, no heavy card shadow. */
+/* Light block edges. White fill, a red top rule, no heavy card shadow. */
 .tilo-frame {
-  border: 1px solid hsl(215 16% 76%);
+  border: 1px solid hsl(12 14% 82%);
   border-radius: 0.9rem;
   background: #fff;
+  box-shadow: inset 0 2px 0 hsl(var(--tilo));
 }
 
 .tilo-cells {

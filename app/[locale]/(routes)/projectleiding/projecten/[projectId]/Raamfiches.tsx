@@ -239,7 +239,7 @@ function NoteColumn({
         type="button"
         disabled={locked || busy || draft === fiche.note}
         data-testid="raamfiche-save"
-        className="h-7 self-start rounded-md bg-[hsl(var(--tilo))] px-2 text-[12px] font-medium text-white disabled:opacity-50"
+        className="h-7 self-start rounded-md bg-[hsl(var(--tilo-deep))] px-2 text-[12px] font-medium text-white disabled:opacity-50"
         onClick={() => void save()}
       >
         Bewaren
@@ -339,7 +339,7 @@ export function ChecklistNaPlaatsing({
           type="button"
           disabled={locked || busy || !dirty}
           data-testid="checklist-save"
-          className="mt-2 h-8 rounded-full bg-[hsl(var(--tilo))] px-3 text-sm disabled:opacity-50"
+          className="mt-2 h-8 rounded-full bg-[hsl(var(--tilo-deep))] px-3 text-sm text-white disabled:opacity-50"
           onClick={() => void save()}
         >
           Bewaren
@@ -529,7 +529,7 @@ export function Raamfiches({
                       data-number={item.number}
                       aria-pressed={current}
                       data-ok={item.ok ? "true" : "false"}
-                      className={`flex w-full items-center gap-1 rounded px-1.5 py-1 text-left ${current ? "bg-[hsl(183_40%_94%)]" : "hover:bg-[hsl(210_20%_96%)]"}`}
+                      className={`flex w-full items-center gap-1 rounded px-1.5 py-1 text-left ${current ? "bg-[hsl(var(--tilo-wash))]" : "hover:bg-[hsl(var(--accent))]"}`}
                       onClick={() => setSelected(item.id)}
                     >
                       <span>{item.number} — {item.place}</span>
@@ -589,7 +589,7 @@ export function Raamfiches({
               type="button"
               data-testid="raamfiche-pdf-save"
               disabled={locked || pdfBusy || !previewBytes}
-              className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo))] px-4 text-sm disabled:opacity-60"
+              className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo-deep))] px-4 text-sm text-white disabled:opacity-60"
               onClick={() => void savePdf()}
             >
               Zet de werffiche bij het project

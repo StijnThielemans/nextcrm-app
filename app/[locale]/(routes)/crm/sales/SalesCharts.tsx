@@ -7,7 +7,7 @@ import { euro } from "@/lib/sales/labels";
 const amountConfig = {
   amount: {
     label: "Totaal bruto",
-    theme: { light: "hsl(183 53% 36%)", dark: "hsl(183 53% 68%)" },
+    theme: { light: "hsl(4 76% 44%)", dark: "hsl(4 85% 60%)" },
   },
 };
 

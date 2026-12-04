@@ -4,7 +4,7 @@ import type { PlanningGoogleBoardStatus } from "@/lib/sales/planning";
 
 export function PlanningGoogleStatus({ google }: { google: PlanningGoogleBoardStatus }) {
   const tone = google.ready
-    ? "border-[hsl(183_40%_38%)]/35 bg-[hsl(183_42%_96%)] text-[#08332f] dark:bg-[hsl(183_20%_16%)] dark:text-[hsl(183_42%_90%)]"
+    ? "border-[hsl(var(--tilo-deep))]/35 bg-[hsl(var(--tilo-wash))] text-[hsl(var(--tilo-ink))]"
     : "border-[hsl(35_90%_55%)]/40 bg-[hsl(42_96%_93%)] text-[hsl(28_70%_22%)] dark:bg-[hsl(28_30%_14%)] dark:text-[hsl(42_90%_88%)]";
 
   return (

@@ -784,7 +784,7 @@ export function WerffotoNumbering({
               data-testid="werffoto-save"
               disabled={pending}
               onClick={() => void save()}
-              className="inline-flex h-8 items-center rounded-full bg-[hsl(var(--tilo))] px-3 text-sm text-[hsl(190_28%_14%)] disabled:opacity-60"
+              className="inline-flex h-8 items-center rounded-full bg-[hsl(var(--tilo-deep))] px-3 text-sm text-white disabled:opacity-60"
             >
               Opslaan bij Fotos
             </button>
@@ -938,7 +938,7 @@ export function WerffotoNumbering({
               data-testid="werffoto-mark"
               aria-pressed={markMode}
               onClick={toggleMark}
-              className={`mt-1.5 inline-flex h-8 w-full items-center justify-center rounded-full px-3 text-sm ${markMode ? "bg-[hsl(var(--tilo))] text-[hsl(190_28%_14%)]" : "border border-border"}`}
+              className={`mt-1.5 inline-flex h-8 w-full items-center justify-center rounded-full px-3 text-sm ${markMode ? "bg-[hsl(var(--tilo-deep))] text-white" : "border border-border"}`}
             >
               {markMode ? "Stop met aanduiden" : "Begin met aanduiden"}
             </button>
@@ -1055,7 +1055,7 @@ export function WerffotoNumbering({
               data-testid="werffoto-pdf-save"
               disabled={pending || !previewBytes}
               onClick={() => void savePdf()}
-              className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo))] px-4 text-sm text-[hsl(190_28%_14%)] disabled:opacity-60"
+              className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo-deep))] px-4 text-sm text-white disabled:opacity-60"
             >
               Zet de PDF bij de bestanden
             </button>

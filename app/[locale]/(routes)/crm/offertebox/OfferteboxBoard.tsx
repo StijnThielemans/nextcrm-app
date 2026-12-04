@@ -165,7 +165,7 @@ export function OfferteboxBoard({ view }: { view: OfferteboxView }) {
       )}
       <div className="flex shrink-0 items-center gap-2">
         <div
-          className={`flex min-w-0 flex-1 items-center gap-2 rounded-[0.9rem] border border-dashed border-[hsl(215_16%_72%)] bg-white px-3 py-1.5 ${dragOver ? "border-[hsl(var(--tilo))] bg-[hsl(183_42%_97%)]" : ""}`}
+          className={`flex min-w-0 flex-1 items-center gap-2 rounded-[0.9rem] border border-dashed border-[hsl(215_16%_72%)] bg-white px-3 py-1.5 ${dragOver ? "border-[hsl(var(--tilo))] bg-[hsl(var(--tilo-wash))]" : ""}`}
           data-testid="offertebox-drop"
         >
           <p className="min-w-0 truncate text-sm leading-tight" title={t("offertebox.dropHint")}>

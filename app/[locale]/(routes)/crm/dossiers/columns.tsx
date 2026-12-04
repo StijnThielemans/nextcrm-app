@@ -46,7 +46,7 @@ function StatusCell({ row }: { row: DossierSearchRow }) {
   const key = stepMessageKey(text);
   const label = show(key && t.has(key) ? t(key) : text);
   return (
-    <span className="inline-flex items-center rounded-full bg-[hsl(183_40%_94%)] px-2.5 py-0.5 text-xs font-medium text-[hsl(190_28%_24%)]">
+    <span className="inline-flex items-center rounded-full bg-[hsl(var(--tilo-wash))] px-2.5 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]">
       {label}
     </span>
   );

@@ -84,7 +84,7 @@ function ProjectCard({ project, t }: { project: ProjectBoardRow; t: SalesText })
             </Link>
           )}
         </h2>
-        <span className="ml-auto inline-flex items-center rounded-full bg-[hsl(183_40%_94%)] px-2.5 py-0.5 text-xs font-medium text-[hsl(190_28%_24%)]" data-testid="project-status">
+        <span className="ml-auto inline-flex items-center rounded-full bg-[hsl(var(--tilo-wash))] px-2.5 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]" data-testid="project-status">
           {status}
         </span>
       </header>
@@ -242,7 +242,7 @@ export async function ProjectBoard() {
           <ul className="tilo-rows text-sm">
             {board.wonWithoutProject.map((dossier) => (
               <li key={dossier.id}>
-                <Link className="flex min-h-12 items-center gap-3 hover:text-[hsl(183_35%_28%)]" href={`/crm/dossiers/${dossier.id}`}>
+                <Link className="flex min-h-12 items-center gap-3 hover:text-[hsl(var(--tilo-ink))]" href={`/crm/dossiers/${dossier.id}`}>
                   <span className="tabular-nums">{dossier.number}</span>
                   <span className="min-w-0 flex-1">{dossier.name || dossier.customer}</span>
                   <span className="text-muted-foreground">{dossier.seller}</span>

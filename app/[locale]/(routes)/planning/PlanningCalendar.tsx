@@ -601,7 +601,7 @@ function MonthCell({
       className={cn(
         "flex min-h-0 flex-col gap-0.5 overflow-hidden border-b border-l border-[hsl(214_18%_84%)] p-0.5 dark:border-[hsl(210_8%_28%)]",
         weekend || outside ? "bg-[hsl(210_16%_94%)] dark:bg-[hsl(210_8%_15%)]" : "bg-white dark:bg-[hsl(210_8%_11%)]",
-        isOver && "bg-[hsl(183_42%_96%)] dark:bg-[hsl(183_20%_16%)]",
+        isOver && "bg-[hsl(var(--tilo-wash))]",
       )}
     >
       <div
@@ -777,7 +777,7 @@ function DayColumn({
       className={cn(
         "relative flex h-full min-h-0 flex-col border-l border-[hsl(214_18%_84%)] dark:border-[hsl(210_8%_28%)]",
         paper,
-        isOver && "bg-[hsl(183_42%_96%)] dark:bg-[hsl(183_20%_16%)]",
+        isOver && "bg-[hsl(var(--tilo-wash))]",
       )}
     >
       {isToday && <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 z-30 w-[3px] bg-[#107c10]" />}
@@ -1290,7 +1290,7 @@ function HandItemForm({ colleagues }: { colleagues: PlanningColleague[] }) {
               <li key={`${hit.kind}:${hit.id}`}>
                 <button
                   type="button"
-                  className="block w-full px-2 py-1 text-left text-[12px] hover:bg-[hsl(183_42%_96%)] dark:hover:bg-white/10"
+                  className="block w-full px-2 py-1 text-left text-[12px] hover:bg-[hsl(var(--tilo-wash))] dark:hover:bg-white/10"
                   onClick={() => {
                     setPicked(hit);
                     setQuery("");

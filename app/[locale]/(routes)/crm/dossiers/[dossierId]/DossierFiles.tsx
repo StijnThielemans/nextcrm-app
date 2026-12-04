@@ -340,7 +340,7 @@ export function DossierFiles({
     <>
       {!locked && (
         <label
-          className={`flex min-h-16 cursor-pointer items-center justify-center rounded-2xl border border-dashed border-border px-4 py-4 text-center text-sm text-muted-foreground ${dragging ? "border-[hsl(var(--tilo))] bg-[hsl(183_42%_97%)] text-foreground" : ""}`}
+          className={`flex min-h-16 cursor-pointer items-center justify-center rounded-2xl border border-dashed border-border px-4 py-4 text-center text-sm text-muted-foreground ${dragging ? "border-[hsl(var(--tilo))] bg-[hsl(var(--tilo-wash))] text-foreground" : ""}`}
           onDragOver={(event) => {
             event.preventDefault();
             setDragging(true);
@@ -433,7 +433,7 @@ export function DossierFiles({
       testId="dossier-files"
       title={t("documentsTitle")}
       titleClassName="text-sm font-medium"
-      className="tilo-frame space-y-4 p-5 text-sm"
+      className="tilo-frame space-y-3 p-3 text-sm"
       bodyClassName="space-y-4"
       actions={attachments}
     >

@@ -334,7 +334,7 @@ export async function SalesDashboard({
               <li key={row.id}>
                 <Link
                   href={`/crm/dossiers/${row.id}`}
-                  className="grid gap-1 px-1 py-2.5 hover:text-[hsl(183_35%_28%)] sm:grid-cols-[1.1fr_1.4fr_auto_auto_auto_auto] sm:items-center sm:gap-3"
+                  className="grid gap-1 px-1 py-2.5 hover:text-[hsl(var(--tilo-ink))] sm:grid-cols-[1.1fr_1.4fr_auto_auto_auto_auto] sm:items-center sm:gap-3"
                   data-testid="follow-up-row"
                 >
                   <span className="truncate">{row.customer}</span>
@@ -364,7 +364,7 @@ export async function SalesDashboard({
                 {tasks[column.kind].map((task) => (
                   <li key={task.id}>
                     <Link
-                      className="flex min-h-11 items-center hover:text-[hsl(183_35%_28%)]"
+                      className="flex min-h-11 items-center hover:text-[hsl(var(--tilo-ink))]"
                       href={task.href}
                       data-testid={task.request ? "sales-task-request" : "sales-task-row"}
                     >
@@ -388,7 +388,7 @@ export async function SalesDashboard({
             <ul className="tilo-rows text-sm">
               {recent.customers.map((customer) => (
                 <li key={customer.id}>
-                  <Link className="flex h-12 items-center hover:text-[hsl(183_35%_28%)]" href={`/crm/accounts/${customer.id}`}>{customer.name}</Link>
+                  <Link className="flex h-12 items-center hover:text-[hsl(var(--tilo-ink))]" href={`/crm/accounts/${customer.id}`}>{customer.name}</Link>
                 </li>
               ))}
             </ul>
@@ -402,7 +402,7 @@ export async function SalesDashboard({
             <ul className="tilo-rows text-sm">
               {recent.dossiers.map((dossier) => (
                 <li key={dossier.id}>
-                  <Link className="flex h-12 items-center hover:text-[hsl(183_35%_28%)]" href={`/crm/dossiers/${dossier.id}`}>{dossier.label}</Link>
+                  <Link className="flex h-12 items-center hover:text-[hsl(var(--tilo-ink))]" href={`/crm/dossiers/${dossier.id}`}>{dossier.label}</Link>
                 </li>
               ))}
             </ul>
@@ -424,7 +424,7 @@ function SellerBarList({ rows }: { rows: { seller: string; amount: number }[] })
           <span className="truncate">{row.seller}</span>
           <span className="h-2 overflow-hidden rounded-full bg-[hsl(215_16%_90%)] dark:bg-[hsl(210_8%_24%)]">
             <span
-              className="block h-full rounded-full bg-[hsl(183_53%_36%)] dark:bg-[hsl(183_53%_68%)]"
+              className="block h-full rounded-full bg-[hsl(var(--tilo-deep))]"
               style={{ width: `${Math.max(4, (row.amount / max) * 100)}%` }}
             />
           </span>

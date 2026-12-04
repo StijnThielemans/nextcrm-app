@@ -113,14 +113,14 @@ function placementLabel(start: string | null, end: string | null) {
 
 type FieldBlock = "algemeen" | "plaatsing";
 
-function Block({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+function Block({ id, label, wide, children }: { id: string; label: string; wide?: boolean; children: ReactNode }) {
   return (
     <CollapsibleBlock
       title={label}
       titleId={`project-heading-${id}`}
       testId={`project-section-${id}`}
       panelTestId={`project-panel-${id}`}
-      className="space-y-2"
+      className={`min-w-0 space-y-2 ${wide ? "xl:col-span-2" : ""}`}
       titleClassName="text-xs font-medium"
     >
       {children}
@@ -262,7 +262,7 @@ export function ProjectDossierFields({
 
   return (
     <>
-      <Block id="algemeen" label={p("tabs.algemeen")}>
+      <Block id="algemeen" label={p("tabs.algemeen")} wide>
         <section className="tilo-frame overflow-hidden" data-testid="project-dossier-fields">
           <div className={sheet}>
             <div className={cell}>{product}</div>
