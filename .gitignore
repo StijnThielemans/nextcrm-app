@@ -77,7 +77,6 @@ v8-compile-cache-*/
 #superpowers plugin
 .superpowers/
 
-services/raamstudio-vision/.venv/
 __pycache__/
 *.pyc
 
