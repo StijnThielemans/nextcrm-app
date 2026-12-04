@@ -170,7 +170,7 @@ export function FollowUpTasks({
       testId="follow-up-tasks"
       title={t("followUpTasks")}
       titleClassName="text-sm font-medium"
-      className="@container tilo-frame min-w-0 space-y-4 p-5 text-sm"
+      className="@container tilo-frame min-w-0 space-y-3 p-3 text-sm"
       bodyClassName="space-y-4"
     >
       {body}

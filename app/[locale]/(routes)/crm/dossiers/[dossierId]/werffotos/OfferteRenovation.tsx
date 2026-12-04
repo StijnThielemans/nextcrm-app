@@ -98,7 +98,7 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
             key={item}
             type="button"
             data-testid={`renovation-step-${item}`}
-            className={`inline-flex h-8 items-center rounded-full px-3 text-sm ${step === item ? "bg-[hsl(var(--tilo))]" : "border border-border"}`}
+            className={`inline-flex h-8 items-center rounded-full px-3 text-sm ${step === item ? "bg-[hsl(var(--tilo-deep))] text-white" : "border border-border"}`}
             onClick={() => setStep(item)}
           >
             {index + 1} · {item}
@@ -127,7 +127,7 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
                       <button
                         key={type}
                         type="button"
-                        className={`rounded-md border px-2 py-1 ${measure.windowType === type ? "border-[hsl(var(--tilo))] bg-[hsl(183_40%_94%)]" : ""}`}
+                        className={`rounded-md border px-2 py-1 ${measure.windowType === type ? "border-[hsl(var(--tilo))] bg-[hsl(var(--tilo-wash))]" : ""}`}
                         onClick={() => updateMeasure(item.number, { windowType: type })}
                       >
                         {type}
@@ -195,7 +195,7 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
 function SaveRow({ busy, notice, onSave }: { busy: boolean; notice: string | null; onSave: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" disabled={busy} data-testid="renovation-save" className="inline-flex h-8 items-center rounded-full bg-[hsl(var(--tilo))] px-3 text-sm disabled:opacity-60" onClick={onSave}>
+      <button type="button" disabled={busy} data-testid="renovation-save" className="inline-flex h-8 items-center rounded-full bg-[hsl(var(--tilo-deep))] px-3 text-sm text-white disabled:opacity-60" onClick={onSave}>
         Opslaan in het calculatieproject
       </button>
       {notice ? <p className="text-sm">{notice}</p> : null}

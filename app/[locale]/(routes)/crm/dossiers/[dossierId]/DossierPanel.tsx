@@ -280,10 +280,11 @@ export function DossierPanel({
   const acceptedPrice = wonTotal == null ? null : shownPrice(wonTotal, t("noPrice"));
 
   return (
-    <div className="space-y-4">
-      <section className="@container tilo-frame flex min-w-0 flex-col gap-3 px-3 py-3 md:flex-row md:flex-wrap md:items-center md:gap-x-1.5 md:px-2 md:py-1.5" aria-label={t("status")} data-testid="dossier-bar">
-        <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-base font-medium leading-snug md:shrink-0 md:text-[10.5px] md:leading-none">
-          <span aria-hidden className="h-3 w-[3px] shrink-0 rounded-full bg-[hsl(var(--tilo))]" />
+    <div className="space-y-3">
+      <section className="tilo-frame" aria-label={t("status")} data-testid="dossier-bar">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+        <h2 className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-base font-medium md:text-sm">
+          <span aria-hidden className="h-3 w-[3px] shrink-0 self-center rounded-full bg-[hsl(var(--tilo))]" />
           {surface === "project" && dossier.executionProjectNumber ? (
             <span className="whitespace-nowrap font-semibold" data-execution-project-number={dossier.executionProjectNumber}>
               {dossier.executionProjectNumber}
@@ -306,43 +307,14 @@ export function DossierPanel({
         {dossier.status === "GEWONNEN" && (dossier.wonQuotes.length > 0 || dossier.acceptedQuote) && (
           <AcceptedQuoteName dossier={dossier} />
         )}
-        <ol className="flex flex-wrap items-center gap-y-2 md:flex-1 md:flex-nowrap md:gap-y-0">
-          {stepper.steps.map((step, index) => (
-            <li key={step.id} className={cn("flex items-center", index > 0 && "flex-1")}>
-              {index > 0 && <span aria-hidden className="mx-px h-px w-1.5 shrink-0 bg-border" />}
-              <span
-                data-step={step.id}
-                data-state={step.state}
-                aria-current={step.state === "current" ? "step" : undefined}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm leading-none md:gap-0.5 md:text-[10.5px]",
-                  step.state === "current" && "font-semibold",
-                  step.state === "upcoming" && "text-muted-foreground",
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs md:size-3 md:text-[0.6rem]",
-                    step.state === "current" && "border-transparent bg-[hsl(183_42%_38%)] text-white",
-                    step.state === "complete" && "border-[hsl(183_40%_72%)] bg-[hsl(183_42%_94%)] text-[hsl(183_35%_28%)]",
-                    step.state === "upcoming" && "border-dashed",
-                  )}
-                >
-                  {step.state === "complete" ? <Check className="size-2.5" aria-hidden /> : index + 1}
-                </span>
-                {t(`steps.${step.id}`)}
-              </span>
-            </li>
-          ))}
-        </ol>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             asChild
             data-testid="dossier-raamstudio"
             data-raamstudio={dossier.raamstudioUsed ? "saved" : "missing"}
             className={cn(
-              "h-10 px-3 text-sm text-white md:h-6 md:px-1.5 md:text-[11px]",
+              "h-8 px-3 text-sm text-white",
               dossier.raamstudioUsed
                 ? "bg-green-600 hover:bg-green-700"
                 : "bg-red-600 hover:bg-red-700",
@@ -356,23 +328,23 @@ export function DossierPanel({
             data-testid="dossier-werffotos"
             data-werffotos={dossier.werffotoOfferteUsed ? "used" : "empty"}
             className={cn(
-              "h-10 px-3 text-sm text-white md:h-6 md:px-1.5 md:text-[11px]",
+              "h-8 px-3 text-sm text-white",
               dossier.werffotoOfferteUsed ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700",
             )}
           >
             <Link href={`/crm/dossiers/${dossier.id}/werffotos`}>{"Werffoto's offerte"}</Link>
           </Button>
           {acceptedPrice && (
-            <span className="whitespace-nowrap text-base font-semibold tabular-nums leading-none md:text-[12px]" data-accepted-price="">{acceptedPrice}</span>
+            <span className="whitespace-nowrap text-sm font-semibold tabular-nums" data-accepted-price="">{acceptedPrice}</span>
           )}
           {dossier.status === "VERLOREN" && (
-            <Button type="button" size="sm" className="h-10 px-3 text-sm md:h-6 md:px-1.5 md:text-[11px]" disabled={busy} data-testid="reopen-dossier" onClick={() => { void run(() => reopenDossierAction(dossier.id)); }}>{t("reopenDossier")}</Button>
+            <Button type="button" size="sm" className="h-8 px-3 text-sm" disabled={busy} data-testid="reopen-dossier" onClick={() => { void run(() => reopenDossierAction(dossier.id)); }}>{t("reopenDossier")}</Button>
           )}
           {dossier.status === "GEWONNEN" && !dossier.executionProjectNumber && (
             <Button
               type="button"
               size="sm"
-              className="h-10 px-3 text-sm md:h-6 md:px-1.5 md:text-[11px]"
+              className="h-8 px-3 text-sm"
               disabled={busy}
               data-testid="make-project"
               onClick={() => {
@@ -393,17 +365,47 @@ export function DossierPanel({
             </Button>
           )}
           {surface !== "project" && dossier.executionProjectNumber && (
-            <Button size="sm" variant="outline" className="h-10 px-3 text-sm md:h-6 md:px-1.5 md:text-[11px]" asChild>
+            <Button size="sm" variant="outline" className="h-8 px-3 text-sm" asChild>
               <Link href={`/projectleiding/projecten/${dossier.id}`}>{t("openProject")}</Link>
             </Button>
           )}
           {!dossier.terminal && (
             <>
-              <Button type="button" size="sm" className="h-10 px-3 text-sm md:h-6 md:px-1.5 md:text-[11px]" disabled={busy} onClick={() => setCloseMode("won")}>{t("won")}</Button>
-              <Button type="button" size="sm" variant="outline" className="h-10 px-3 text-sm md:h-6 md:px-1.5 md:text-[11px]" disabled={busy} onClick={() => setCloseMode("lost")}>{t("lost")}</Button>
+              <Button type="button" size="sm" className="h-8 px-3 text-sm" disabled={busy} onClick={() => setCloseMode("won")}>{t("won")}</Button>
+              <Button type="button" size="sm" variant="outline" className="h-8 px-3 text-sm" disabled={busy} onClick={() => setCloseMode("lost")}>{t("lost")}</Button>
             </>
           )}
         </div>
+        </div>
+        <ol className="flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-[hsl(12_14%_88%)] px-3 py-2">
+          {stepper.steps.map((step, index) => (
+            <li key={step.id} className="flex items-center">
+              {index > 0 && <span aria-hidden className="mx-1.5 h-px w-4 shrink-0 bg-[hsl(var(--tilo)/0.35)]" />}
+              <span
+                data-step={step.id}
+                data-state={step.state}
+                aria-current={step.state === "current" ? "step" : undefined}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm leading-none",
+                  step.state === "current" && "font-semibold",
+                  step.state === "upcoming" && "text-muted-foreground",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs",
+                    step.state === "current" && "border-transparent bg-[hsl(var(--tilo-deep))] text-white",
+                    step.state === "complete" && "border-[hsl(var(--tilo)/0.45)] bg-[hsl(var(--tilo-wash))] text-[hsl(var(--tilo-ink))]",
+                    step.state === "upcoming" && "border-dashed",
+                  )}
+                >
+                  {step.state === "complete" ? <Check className="size-3" aria-hidden /> : index + 1}
+                </span>
+                {t(`steps.${step.id}`)}
+              </span>
+            </li>
+          ))}
+        </ol>
       </section>
       <Dialog open={closeMode != null} onOpenChange={(open) => { if (!open) setCloseMode(null); }}>
         <DialogContent>
@@ -448,7 +450,7 @@ export function DossierPanel({
           </form>
         </DialogContent>
       </Dialog>
-      <section className="grid items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+      <section className="grid items-start gap-3 xl:grid-cols-2 [&>*]:min-w-0">
         <CollapsibleBlock
           title={t("customerAndDossier")}
           titleClassName="text-sm font-medium"
@@ -502,7 +504,7 @@ export function DossierPanel({
           <label className="flex items-center gap-2 pt-1 text-[13px]" data-testid="projectleiding-action">
             <input
               type="checkbox"
-              className="size-3.5 accent-[hsl(183_42%_38%)]"
+              className="size-3.5 accent-[hsl(var(--tilo))]"
               checked={actionOn}
               disabled={busy}
               onChange={(event) => {
@@ -540,11 +542,10 @@ export function DossierPanel({
           )}
         </CollapsibleBlock>
 
-        <div className="contents xl:grid xl:min-w-0 xl:content-start xl:items-start xl:gap-4">
         <CollapsibleBlock
           title={t("quotes")}
           titleClassName="text-sm font-medium"
-          className={`tilo-frame min-w-0 space-y-4 p-5 text-sm max-xl:order-1 ${quoteDragging ? "bg-[hsl(183_42%_97%)]" : ""}`}
+          className={`tilo-frame min-w-0 space-y-3 p-3 text-sm xl:col-span-2 ${quoteDragging ? "bg-[hsl(var(--tilo-wash))]" : ""}`}
           bodyClassName="space-y-4"
           onDragOver={(event) => {
             if (dossier.terminal) return;
@@ -766,7 +767,6 @@ export function DossierPanel({
           </Dialog>
         </CollapsibleBlock>
 
-        <div className="min-w-0 max-xl:order-3">
         <DossierFiles
           dossierId={dossier.id}
           documents={dossier.documents}
@@ -774,16 +774,13 @@ export function DossierPanel({
           pendingAttachments={pendingAttachments}
           promptAttachments={promptAttachments}
         />
-        </div>
 
-        <div className="min-w-0 xl:col-span-2">
-          <DossierPlanningAppointments appointments={appointments} testId="dossier-appointments" />
-        </div>
+        <DossierPlanningAppointments appointments={appointments} testId="dossier-appointments" />
 
         <CollapsibleBlock
           title={t("followUp")}
           titleClassName="text-sm font-medium"
-          className="tilo-frame min-w-0 space-y-4 p-5 text-sm max-xl:order-5"
+          className={`tilo-frame min-w-0 space-y-3 p-3 text-sm ${currentUserId ? "" : "xl:col-span-2"}`}
           bodyClassName="space-y-4"
         >
           <ul className="tilo-rows text-sm">
@@ -822,11 +819,8 @@ export function DossierPanel({
             </form>
           )}
         </CollapsibleBlock>
-        </div>
 
-        <div className="contents xl:grid xl:min-w-0 xl:content-start xl:items-start xl:gap-4">
         {currentUserId && (
-          <div className="min-w-0 max-xl:order-2">
           <FollowUpTasks
             key={taskQuoteId ?? "dossier"}
             dossierId={dossier.id}
@@ -837,15 +831,13 @@ export function DossierPanel({
             canWrite={!dossier.terminal}
             presetQuoteId={taskQuoteId}
           />
-          </div>
         )}
 
-        <div className="min-w-0 max-xl:order-4">
+        <div className="min-w-0 xl:col-span-2">
         <QuotePositionsSection
           dossierId={dossier.id}
           quotes={quoteRows.map((quote) => ({ pdfId: quote.pdfId, pdfName: quote.pdfName, date: quote.date, addedAt: quote.addedAt }))}
         />
-        </div>
         </div>
       </section>
 

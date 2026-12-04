@@ -121,7 +121,7 @@ export function Materiaallijst({
           type="button"
           disabled={busy || !dirty}
           data-testid="material-save"
-          className="mt-2 h-8 rounded-full bg-[hsl(var(--tilo))] px-3 text-sm disabled:opacity-50"
+          className="mt-2 h-8 rounded-full bg-[hsl(var(--tilo-deep))] px-3 text-sm text-white disabled:opacity-50"
           onClick={() => void save()}
         >
           Bewaren

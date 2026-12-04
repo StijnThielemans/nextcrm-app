@@ -173,10 +173,10 @@ function ProjectSections({
   sections,
 }: {
   before?: ReactNode;
-  sections: { id: string; label: string; content: ReactNode }[];
+  sections: { id: string; label: string; content: ReactNode; wide?: boolean }[];
 }) {
   return (
-    <div className="space-y-3" data-testid="project-sections">
+    <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2" data-testid="project-sections">
       {before}
       {sections.map((section) => (
         <CollapsibleBlock
@@ -185,7 +185,7 @@ function ProjectSections({
           titleId={`project-heading-${section.id}`}
           testId={`project-section-${section.id}`}
           panelTestId={`project-panel-${section.id}`}
-          className="space-y-2"
+          className={`min-w-0 space-y-2 ${section.wide ? "xl:col-span-2" : ""}`}
           titleClassName="text-xs font-medium"
         >
           {section.content}
@@ -267,7 +267,7 @@ export async function ProjectScreen({
             >
               {"Werffoto's projectleiding"}
             </Link>
-            <span className="inline-flex items-center rounded-full bg-[hsl(183_40%_94%)] px-2.5 py-0.5 text-xs font-medium text-[hsl(190_28%_24%)]" data-testid="project-status">
+            <span className="inline-flex items-center rounded-full bg-[hsl(var(--tilo-wash))] px-2.5 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]" data-testid="project-status">
               {status}
             </span>
           </div>
@@ -375,6 +375,7 @@ export async function ProjectScreen({
           {
             id: "materiaallijst",
             label: "Materiaallijst",
+            wide: true,
             content: (
               <Materiaallijst
                 projectId={project.id}
@@ -387,6 +388,7 @@ export async function ProjectScreen({
           {
             id: "checklist-na-plaatsing",
             label: "Checklist na plaatsing",
+            wide: true,
             content: (
               <ChecklistNaPlaatsing
                 projectId={project.id}
@@ -399,6 +401,7 @@ export async function ProjectScreen({
           {
             id: "raamfiches",
             label: "Raamfiches",
+            wide: true,
             content: (
               <Raamfiches
                 projectId={project.id}
@@ -497,6 +500,7 @@ export async function ProjectScreen({
           {
             id: "dienst-na-verkoop",
             label: "Dienst na verkoop",
+            wide: true,
             content: (
               <ServiceDossierBlock
                 rows={serviceDossiers?.rows ?? []}
