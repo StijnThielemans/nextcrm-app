@@ -118,6 +118,8 @@ Op Planning vul je Aantal werkdagen chassis en Aantal werkdagen glas in als een 
 
 Een veld zonder gegevens blijft leeg, met een streepje, tot iemand het invult. **Projectinhoud** toont de offertes die al op het dossier staan. **Bestanden** toont de documenten die er al zijn.
 
+**Bestellingen** toont de bestanden uit de mappen Bestellingen en Orderbevestiging. Elk bestand volgt de status Gereed, Verstuurd, Bevestigd, Geleverd, Gefactureerd of Betaald. Een latere stap mag meteen gekozen worden. Geannuleerd sluit de lijn. Zonder zo’n bestand blijft het vak leeg.
+
 ### Projectbox
 
 Een dossier staat in **Projectbox** als **Actie projectleiding** aan staat en het dossier al een projectnummer van 10 cijfers heeft.
