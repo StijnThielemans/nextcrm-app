@@ -156,6 +156,113 @@ export function photoNumberPercent(
   return { left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` };
 }
 
+/** Screen size of a number badge. Kept in CSS pixels so the text stays readable. */
+export function photoBadgeSize(number: string): { width: number; height: number } {
+  const text = number.trim();
+  return { width: Math.max(28, Math.ceil(text.length * 7.5 + 14)), height: 22 };
+}
+
+export type PlacedPhotoBadge = {
+  number: string;
+  anchorX: number;
+  anchorY: number;
+  /** Badge center in photo pixels. The anchor when the badge did not have to move. */
+  badgeX: number;
+  badgeY: number;
+  moved: boolean;
+};
+
+/**
+ * Put each number on its saved photo pixel.
+ * When two badges would cover each other, nudge only as far as needed and keep the anchor.
+ */
+export function placePhotoBadges(
+  marks: readonly { number: string; x: number; y: number }[],
+  imageWidth: number,
+  imageHeight: number,
+  displayWidth: number,
+  displayHeight: number,
+): PlacedPhotoBadge[] {
+  const fallback = marks.map((mark) => ({
+    number: mark.number,
+    anchorX: mark.x,
+    anchorY: mark.y,
+    badgeX: mark.x,
+    badgeY: mark.y,
+    moved: false,
+  }));
+  if (imageWidth < 1 || imageHeight < 1 || displayWidth < 1 || displayHeight < 1) return fallback;
+  const sx = displayWidth / imageWidth;
+  const sy = displayHeight / imageHeight;
+  const gap = 4;
+  const items = marks.map((mark, index) => {
+    const size = photoBadgeSize(mark.number);
+    return {
+      number: mark.number,
+      index,
+      anchorX: mark.x,
+      anchorY: mark.y,
+      cx: mark.x * sx,
+      cy: mark.y * sy,
+      w: size.width,
+      h: size.height,
+    };
+  });
+  for (let pass = 0; pass < 24; pass += 1) {
+    let shifted = false;
+    for (let i = 0; i < items.length; i += 1) {
+      for (let j = i + 1; j < items.length; j += 1) {
+        const a = items[i];
+        const b = items[j];
+        if (!a || !b) continue;
+        const overlapX = (a.w + b.w) / 2 + gap - Math.abs(a.cx - b.cx);
+        const overlapY = (a.h + b.h) / 2 + gap - Math.abs(a.cy - b.cy);
+        if (overlapX <= 0 || overlapY <= 0) continue;
+        const horizontal = overlapX <= overlapY;
+        const sign = horizontal
+          ? (b.cx > a.cx || (b.cx === a.cx && b.index > a.index) ? 1 : -1)
+          : (b.cy > a.cy || (b.cy === a.cy && b.index > a.index) ? 1 : -1);
+        const push = (horizontal ? overlapX : overlapY) / 2;
+        if (horizontal) {
+          a.cx -= push * sign;
+          b.cx += push * sign;
+        } else {
+          a.cy -= push * sign;
+          b.cy += push * sign;
+        }
+        shifted = true;
+      }
+    }
+    for (const item of items) {
+      const minX = item.w / 2;
+      const maxX = Math.max(minX, displayWidth - item.w / 2);
+      const minY = item.h / 2;
+      const maxY = Math.max(minY, displayHeight - item.h / 2);
+      const nextX = Math.min(maxX, Math.max(minX, item.cx));
+      const nextY = Math.min(maxY, Math.max(minY, item.cy));
+      if (nextX !== item.cx || nextY !== item.cy) {
+        item.cx = nextX;
+        item.cy = nextY;
+        shifted = true;
+      }
+    }
+    if (!shifted) break;
+  }
+  return items.map((item) => {
+    const badgeX = item.cx / sx;
+    const badgeY = item.cy / sy;
+    const moved = Math.hypot(item.cx - item.anchorX * sx, item.cy - item.anchorY * sy) > 1;
+    return {
+      number: item.number,
+      anchorX: item.anchorX,
+      anchorY: item.anchorY,
+      badgeX,
+      badgeY,
+      moved,
+    };
+  });
+}
+
 /** ProjectPhotoCanvas._label_radius. */
 export function labelRadius(number: string): number {
   const size = pythonRound(10.5 + String(number).length * 0.65);

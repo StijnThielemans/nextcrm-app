@@ -36,10 +36,14 @@ export async function saveWerffotoNumberingAction(
   }
 }
 
-export async function saveWerffotoPdfAction(projectId: string, input: { payload: string }) {
+export async function saveWerffotoPdfAction(
+  projectId: string,
+  input: { payload: string },
+  photoScope: WerffotoPhotoScope,
+) {
   try {
     const user = await requireAuthenticated();
-    const saved = await saveWerffotoPdf(user, projectId, werffotoPdfPayload(input) ?? "");
+    const saved = await saveWerffotoPdf(user, projectId, werffotoPdfPayload(input) ?? "", photoScope);
     revalidateWerffotos();
     return { ok: true as const, fileName: saved.fileName };
   } catch (error) {

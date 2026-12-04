@@ -12,25 +12,28 @@ import { MINIO_BUCKET, minioClient } from "@/lib/minio";
 import { prismadb } from "@/lib/prisma";
 import { readDocumentBytesById } from "@/lib/documents/read-bytes";
 import { SalesError } from "@/lib/sales/errors";
-import { systemTypeForFiling } from "@/lib/sales/labels";
+import { systemTypeForFiling, type DossierDocumentCategory } from "@/lib/sales/labels";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
 import {
   photoProjectArchive,
+  werffotoArchiveTarget,
+  WERFFOTO_OFFERTE_DESCRIPTION,
+  WERFFOTO_OFFERTE_FILE,
+  WERFFOTO_OFFERTE_PDF_DESCRIPTION,
   WERFFOTO_PDF_DESCRIPTION,
-  WERFFOTO_PROJECT_DESCRIPTION,
-  WERFFOTO_PROJECT_FILE,
+  WERFFOTO_PROJECT_PDF_DESCRIPTION,
+  type PhotoProjectLabel,
 } from "./werffoto-archive";
 import { numberedPdfName } from "./werffoto-pdf";
 import {
-  applyRenovationCalculatie,
-  renovationDraft,
+  applyOffertePhotoRecords,
+  draftFromPhotoProject,
   renovationRecords,
   type RenovationLabelInput,
   type RenovationMeasureInput,
 } from "./renovation-calculatie";
-import { RAAMSTUDIO_APP_VERSION, RAAMSTUDIO_DOCUMENT_DESCRIPTION, raamstudioDocumentName } from "@/lib/raamstudio/workspace-model";
-import { RAAMSTUDIO_FORMAT, RaamstudioFileError, readRaamstudioPayload } from "@/lib/raamstudio/read-project";
-import { ProjectJsonError, replaceProjectJson, zipProjectJson } from "@/lib/raamstudio/project-archive";
+import { RaamstudioFileError, readZipProjectJson } from "@/lib/raamstudio/read-project";
+import { ProjectJsonError, replaceProjectJson } from "@/lib/raamstudio/project-archive";
 import {
   isWerffotoFileName,
   mergeWerffotoPhotos,
@@ -157,21 +160,19 @@ export async function getWerffotoWorkspace(
     photos,
     photoScope,
     renovation: row.project_group === "RENOVATIE" && photoScope === "offerte"
-      ? renovationDraft(await renovationPayload(row.documents.map((link) => link.document)))
+      ? await renovationPayload(row.documents.map((link) => link.document))
       : null,
   };
 }
 
 async function renovationPayload(documents: readonly { id: string; document_name: string; description: string | null }[]) {
-  const files = documents.filter((document) => document.document_name.toLowerCase().endsWith(".tc-raam"));
-  const file = files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION && document.document_name.startsWith("RaamStudio "))
-    ?? files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION)
-    ?? files[0];
+  const file = documents.find((document) => document.description === WERFFOTO_OFFERTE_DESCRIPTION)
+    ?? documents.find((document) => document.document_name === WERFFOTO_OFFERTE_FILE);
   if (!file) return null;
   const bytes = await readDocumentBytesById(file.id).catch(() => null);
   if (!bytes) return null;
   try {
-    return await readRaamstudioPayload(bytes);
+    return draftFromPhotoProject(await readZipProjectJson(bytes));
   } catch (error) {
     if (error instanceof RaamstudioFileError) return null;
     throw error;
@@ -227,7 +228,7 @@ export async function saveWerffotoNumbering(
       id: true,
       documents: {
         where: { document: { deletedAt: null } },
-        select: { document: { select: { id: true, document_name: true, filing_category: true, document_system_type: true } } },
+        select: { document: { select: { id: true, document_name: true, description: true, filing_category: true, document_system_type: true } } },
       },
       werffoto_numbering: {
         select: { floor_code: true, next_number: true, photos: true },
@@ -253,7 +254,9 @@ export async function saveWerffotoNumbering(
   const annotations = new Map(merged.map((photo) => [photo.documentId, photo.annotations]));
   const names = new Map(images.map((doc) => [doc.id, doc.name]));
   const packed: { name: string; bytes: Buffer; annotations: PhotoAnnotation[] }[] = [];
+  const visible = new Set(visibleIds);
   for (const photo of images) {
+    if (!visible.has(photo.id)) continue;
     const bytes = await readDocumentBytesById(photo.id);
     if (!bytes) throw new SalesError("missingFile");
     if (bytes.length > PHOTO_BYTE_LIMIT) throw new SalesError("tooLarge");
@@ -263,15 +266,31 @@ export async function saveWerffotoNumbering(
       annotations: annotations.get(photo.id) ?? [],
     });
   }
+  const target = werffotoArchiveTarget(photoScope);
+  const previous = row.documents.map((link) => link.document).find((document) => (
+    document.description === target.description
+    || target.legacyDescriptions.includes(document.description ?? "")
+    || document.document_name === target.fileName
+  ));
+  const kept = await keptPhotoExtras(previous?.id);
   const archive = photoProjectArchive({
     floorCode: saved.floorCode,
     nextNumber: saved.nextNumber,
-    photos: packed,
+    application: photoScope === "offerte"
+      ? "Thielemans & Co RaamStudio Offerte"
+      : "Thielemans & Co RaamStudio Projectleiding",
+    measurements: kept.measurements,
+    photos: packed.map((photo) => ({
+      ...photo,
+      infoLabels: kept.labels.get(photo.name) ?? [],
+    })),
   });
   await storeProjectFile(user, projectId, {
     bytes: archive,
-    fileName: WERFFOTO_PROJECT_FILE,
-    description: WERFFOTO_PROJECT_DESCRIPTION,
+    fileName: target.fileName,
+    description: target.description,
+    legacyDescriptions: target.legacyDescriptions,
+    category: target.category,
     mime: "application/zip",
     extension: "tc-foto",
     auditField: "werffoto_project",
@@ -304,13 +323,14 @@ export async function saveWerffotoNumbering(
     ],
     userId: user.id,
   });
-  return { fileName: WERFFOTO_PROJECT_FILE };
+  return { fileName: target.fileName };
 }
 
 export async function saveWerffotoPdf(
   user: AuthzUser,
   projectId: string,
   pdfBase64: string,
+  photoScope: WerffotoPhotoScope,
 ): Promise<{ fileName: string }> {
   denyPartner(user);
   await guardProjectWrite(user, projectId);
@@ -327,16 +347,54 @@ export async function saveWerffotoPdf(
   if (bytes.length < 8 || bytes.length > PDF_BYTE_LIMIT || bytes.subarray(0, 5).toString("utf8") !== "%PDF-") {
     throw new SalesError("invalidPdf");
   }
-  const fileName = numberedPdfName(row.name ?? "", row.execution_project_number ?? row.dossier_number ?? "");
+  const target = werffotoArchiveTarget(photoScope);
+  const fileName = numberedPdfName(row.name ?? "", row.execution_project_number ?? row.dossier_number ?? "", photoScope);
   await storeProjectFile(user, projectId, {
     bytes,
     fileName,
-    description: WERFFOTO_PDF_DESCRIPTION,
+    description: photoScope === "offerte" ? WERFFOTO_OFFERTE_PDF_DESCRIPTION : WERFFOTO_PROJECT_PDF_DESCRIPTION,
+    legacyDescriptions: photoScope === "projectleiding" ? [WERFFOTO_PDF_DESCRIPTION] : [],
+    category: target.category,
     mime: "application/pdf",
     extension: "pdf",
     auditField: "werffoto_pdf",
   });
   return { fileName };
+}
+
+async function keptPhotoExtras(documentId: string | undefined): Promise<{
+  measurements: unknown[];
+  labels: Map<string, PhotoProjectLabel[]>;
+}> {
+  const labels = new Map<string, PhotoProjectLabel[]>();
+  if (!documentId) return { measurements: [], labels };
+  const bytes = await readDocumentBytesById(documentId).catch(() => null);
+  if (!bytes) return { measurements: [], labels };
+  try {
+    const payload = await readZipProjectJson(bytes);
+    const measurements = Array.isArray(payload.renovation_measurements) ? payload.renovation_measurements : [];
+    if (Array.isArray(payload.photos)) {
+      for (const photo of payload.photos) {
+        if (!photo || typeof photo !== "object" || Array.isArray(photo)) continue;
+        const name = "name" in photo && typeof photo.name === "string" ? photo.name : "";
+        const stored = "info_labels" in photo && Array.isArray(photo.info_labels) ? photo.info_labels : [];
+        const parsed = stored.flatMap((label): PhotoProjectLabel[] => {
+          if (!label || typeof label !== "object" || Array.isArray(label)) return [];
+          const text = "text" in label && typeof label.text === "string" ? label.text.trim() : "";
+          const x = "x" in label && typeof label.x === "number" ? label.x : null;
+          const y = "y" in label && typeof label.y === "number" ? label.y : null;
+          if (!name || !text || x == null || y == null) return [];
+          const category = "category" in label && typeof label.category === "string" ? label.category : undefined;
+          return [{ text, x, y, ...(category ? { category } : {}) }];
+        });
+        if (parsed.length) labels.set(name, parsed);
+      }
+    }
+    return { measurements, labels };
+  } catch (error) {
+    if (error instanceof RaamstudioFileError) return { measurements: [], labels };
+    throw error;
+  }
 }
 
 async function storeProjectFile(
@@ -346,6 +404,8 @@ async function storeProjectFile(
     bytes: Buffer;
     fileName: string;
     description: string;
+    legacyDescriptions?: string[];
+    category: DossierDocumentCategory;
     mime: string;
     extension: string;
     auditField: string;
@@ -360,10 +420,11 @@ async function storeProjectFile(
     Body: file.bytes,
     ContentType: file.mime,
   }));
+  const descriptions = [file.description, ...(file.legacyDescriptions ?? [])];
   const existing = await prismadb.documents.findFirst({
     where: {
       deletedAt: null,
-      description: file.description,
+      description: { in: descriptions },
       opportunities: { some: { opportunity_id: projectId } },
     },
     select: { id: true, key: true },
@@ -378,8 +439,8 @@ async function storeProjectFile(
         ...stored,
         size: file.bytes.length,
         document_file_mimeType: file.mime,
-        filing_category: "FOTOS",
-        document_system_type: systemTypeForFiling("FOTOS"),
+        filing_category: file.category,
+        document_system_type: systemTypeForFiling(file.category),
       },
     });
     await writeAuditLog({
@@ -398,8 +459,8 @@ async function storeProjectFile(
         ...stored,
         size: file.bytes.length,
         document_file_mimeType: file.mime,
-        document_system_type: systemTypeForFiling("FOTOS"),
-        filing_category: "FOTOS",
+        document_system_type: systemTypeForFiling(file.category),
+        filing_category: file.category,
         processing_status: "PENDING",
         createdBy: user.id,
         assigned_user: user.id,
@@ -427,7 +488,7 @@ async function storeProjectFile(
   }
 }
 
-/** Write maten and raaminfo into the dossier .tc-raam, the same records Calculatie renovatie saves. */
+/** Write maten and raaminfo into the offerte photo project. That file is not the RaamStudio .tc-raam. */
 export async function saveRenovationCalculatie(
   user: AuthzUser,
   dossierId: string,
@@ -455,77 +516,60 @@ export async function saveRenovationCalculatie(
   if (!row) throw new SalesError("notFound");
   if (row.dossier_status === "VERLOREN") throw new SalesError("terminal");
   const records = renovationRecords(input);
-  const files = row.documents.map((link) => link.document).filter((document) => document.document_name.toLowerCase().endsWith(".tc-raam"));
-  const file = files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION && document.document_name.startsWith("RaamStudio "))
-    ?? files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION)
-    ?? files[0];
+  const target = werffotoArchiveTarget("offerte");
+  const file = row.documents.map((link) => link.document).find((document) => (
+    document.description === target.description || document.document_name === target.fileName
+  ));
   let archive: Buffer;
   if (file) {
     const bytes = await readDocumentBytesById(file.id);
     if (!bytes) throw new SalesError("missingFile");
     let payload: Record<string, unknown>;
     try {
-      payload = await readRaamstudioPayload(bytes);
+      payload = await readZipProjectJson(bytes);
     } catch {
       throw new SalesError("unreadable");
     }
     try {
-      archive = replaceProjectJson(bytes, applyRenovationCalculatie(payload, records));
+      archive = replaceProjectJson(bytes, applyOffertePhotoRecords(payload, records));
     } catch (error) {
       if (error instanceof ProjectJsonError) throw new SalesError("file");
       throw error;
     }
-    if (!MINIO_BUCKET) throw new SalesError("file");
-    const key = `documents/${randomUUID()}.tc-raam`;
-    const stored = await newDocumentFile(key);
-    await minioClient.send(new PutObjectCommand({
-      Bucket: MINIO_BUCKET,
-      Key: key,
-      Body: archive,
-      ContentType: "application/zip",
-    }));
-    await prismadb.documents.update({
-      where: { id: file.id },
-      data: { ...stored, size: archive.length, document_file_mimeType: "application/zip" },
-    });
-    if (file.key && file.key !== key) {
-      await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: file.key })).catch(() => undefined);
-    }
   } else {
-    archive = zipProjectJson({
-      format: RAAMSTUDIO_FORMAT,
-      format_version: 1,
-      application: "Thielemans & Co RaamStudio",
-      app_version: RAAMSTUDIO_APP_VERSION,
-      project_details: { project_name: row.name ?? "", project_number: row.dossier_number ?? "" },
-      ...records,
-    });
-    if (!MINIO_BUCKET) throw new SalesError("file");
-    const key = `documents/${randomUUID()}.tc-raam`;
-    const stored = await newDocumentFile(key);
-    await minioClient.send(new PutObjectCommand({
-      Bucket: MINIO_BUCKET,
-      Key: key,
-      Body: archive,
-      ContentType: "application/zip",
-    }));
-    await prismadb.documents.create({
-      data: {
-        v: 0,
-        document_name: raamstudioDocumentName(row.dossier_number),
-        description: RAAMSTUDIO_DOCUMENT_DESCRIPTION,
-        ...stored,
-        size: archive.length,
-        document_file_mimeType: "application/zip",
-        document_system_type: "OTHER",
-        filing_category: "CALCULATIE",
-        processing_status: "PENDING",
-        createdBy: user.id,
-        assigned_user: user.id,
-        opportunities: { create: { opportunity_id: dossierId } },
-      },
+    const wanted = new Map(records.renovation_photos.map((photo) => [photo.name, photo]));
+    const packed: { name: string; bytes: Buffer; annotations: PhotoAnnotation[]; infoLabels: PhotoProjectLabel[] }[] = [];
+    for (const link of row.documents) {
+      const name = link.document.document_name;
+      const photo = wanted.get(name);
+      if (!photo || !isWerffotoFileName(name)) continue;
+      const bytes = await readDocumentBytesById(link.document.id);
+      if (!bytes) continue;
+      packed.push({
+        name,
+        bytes,
+        annotations: photo.annotations,
+        infoLabels: photo.info_labels,
+      });
+    }
+    if (!packed.length) throw new SalesError("missingFile");
+    archive = photoProjectArchive({
+      floorCode: "0",
+      nextNumber: "0.1",
+      application: "Thielemans & Co RaamStudio Offerte",
+      measurements: records.renovation_measurements,
+      photos: packed,
     });
   }
+  await storeProjectFile(user, dossierId, {
+    bytes: archive,
+    fileName: target.fileName,
+    description: target.description,
+    category: target.category,
+    mime: "application/zip",
+    extension: "tc-foto",
+    auditField: "werffoto_offerte",
+  });
   await writeAuditLog({
     entityType: "opportunity",
     entityId: dossierId,

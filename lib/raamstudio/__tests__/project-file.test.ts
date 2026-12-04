@@ -1,6 +1,6 @@
 import { crc32, deflateRawSync } from "node:zlib";
 
-import { readRaamstudioPayload, readRaamstudioProject } from "../read-project";
+import { raamstudioWorkStarted, readRaamstudioPayload, readRaamstudioProject } from "../read-project";
 import { zipProjectJson } from "../project-archive";
 import {
   WORKSPACE_STEPS,
@@ -101,6 +101,22 @@ describe("RaamStudio workspace file", () => {
 
   it("names the dossier file as a RaamStudio project", () => {
     expect(raamstudioDocumentName("OFF-2026-0014")).toBe("RaamStudio OFF-2026-0014.tc-raam");
+  });
+
+  it("counts RaamStudio work and ignores a photo-only shell", () => {
+    expect(raamstudioWorkStarted({
+      format: "thielemans-raamstudio-project",
+      renovation_photos: [{ name: "werf.jpg" }],
+      selections: [],
+    })).toBe(false);
+    expect(raamstudioWorkStarted({
+      format: "thielemans-raamstudio-photo-project",
+      photos: [{ name: "werf.jpg" }],
+    })).toBe(false);
+    expect(raamstudioWorkStarted({
+      format: "thielemans-raamstudio-project",
+      window_markers: [{ number: "0.1" }],
+    })).toBe(true);
   });
 
   it("opens RaamStudio on the offertedossier path and picks that dossier's .tc-raam", () => {

@@ -187,3 +187,32 @@ export function applyRenovationCalculatie(
 ): Record<string, unknown> {
   return { ...payload, ...records };
 }
+
+/** Maten and raaminfo live on the offerte photo project, not in the RaamStudio .tc-raam. */
+export function applyOffertePhotoRecords(
+  payload: Record<string, unknown>,
+  records: ReturnType<typeof renovationRecords>,
+): Record<string, unknown> {
+  const labels = new Map(records.renovation_photos.map((photo) => [photo.name, photo.info_labels]));
+  const photos = Array.isArray(payload.photos)
+    ? payload.photos.map((photo) => {
+        if (!isRecord(photo) || typeof photo.name !== "string") return photo;
+        return { ...photo, info_labels: labels.get(photo.name) ?? [] };
+      })
+    : payload.photos;
+  return {
+    ...payload,
+    renovation_measurements: records.renovation_measurements,
+    photos,
+  };
+}
+
+/** Read maten and labels from the offerte .tc-foto. `photos` holds the labels. */
+export function draftFromPhotoProject(payload: Record<string, unknown> | null) {
+  if (!payload) return renovationDraft(null);
+  const photos = Array.isArray(payload.photos) ? payload.photos : payload.renovation_photos;
+  return renovationDraft({
+    renovation_measurements: payload.renovation_measurements,
+    renovation_photos: photos,
+  });
+}

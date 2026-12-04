@@ -342,6 +342,7 @@ export function WerffotoNumbering({
   const [shape, setShape] = useState<Shape>("auto");
   const [manualFallback, setManualFallback] = useState(false);
   const [zooms, setZooms] = useState<Record<string, number>>({});
+  const [naturals, setNaturals] = useState<Record<string, { width: number; height: number }>>({});
   const [viewports, setViewports] = useState<Record<string, { width: number; height: number }>>({});
   const [zoomFocus, setZoomFocus] = useState<string | null>(workspace.photos[0]?.documentId ?? null);
   const [selected, setSelected] = useState<number | null>(
@@ -361,7 +362,9 @@ export function WerffotoNumbering({
   const stackRef = useRef<HTMLDivElement>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
   const viewportsRef = useRef(viewports);
-  const userScaled = useRef(new Set<string>());
+  const naturalsRef = useRef(naturals);
+  const zoomsRef = useRef(zooms);
+  const [scaledIds, setScaledIds] = useState<ReadonlySet<string>>(new Set());
   viewportsRef.current = viewports;
   const dragRef = useRef<DragSession | null>(null);
   const photosRef = useRef(photos);
@@ -379,6 +382,14 @@ export function WerffotoNumbering({
   }, [polygon]);
 
   useEffect(() => {
+    naturalsRef.current = naturals;
+  }, [naturals]);
+
+  useEffect(() => {
+    zoomsRef.current = zooms;
+  }, [zooms]);
+
+  useEffect(() => {
     if (dragRef.current?.kind === "corner") return;
     photosRef.current = photos;
   }, [photos]);
@@ -394,9 +405,16 @@ export function WerffotoNumbering({
     const image = images.current.get(documentId);
     const capped = clampZoom(next);
     const limit = image ? frameLimit(documentId, image) : capped;
-    if (!image || Math.abs(capped - limit) < 1e-6) userScaled.current.delete(documentId);
-    else userScaled.current.add(documentId);
-    setZooms((current) => ({ ...current, [documentId]: capped }));
+    const manual = !!image && Math.abs(capped - limit) >= 1e-6;
+    setScaledIds((current) => {
+      const has = current.has(documentId);
+      if (manual === has) return current;
+      const copy = new Set(current);
+      if (manual) copy.add(documentId);
+      else copy.delete(documentId);
+      return copy;
+    });
+    setZooms((current) => (current[documentId] === capped ? current : { ...current, [documentId]: capped }));
   }
 
   useEffect(() => {
@@ -409,61 +427,59 @@ export function WerffotoNumbering({
       if (!documentId) return;
       event.preventDefault();
       setZoomFocus(documentId);
-      setZooms((current) => {
-        const image = images.current.get(documentId);
-        const prev = current[documentId] ?? 1;
-        const next = wheelZoom(prev, event.deltaY);
-        const limit = image ? frameLimit(documentId, image) : next;
-        if (!image || Math.abs(next - limit) < 1e-6) userScaled.current.delete(documentId);
-        else userScaled.current.add(documentId);
-        return { ...current, [documentId]: next };
+      const image = images.current.get(documentId);
+      const natural = naturalsRef.current[documentId];
+      const box = viewportsRef.current[documentId];
+      const fitted = natural && box && box.width >= 2 && box.height >= 2
+        ? fitZoom(box.width, box.height, natural.width, natural.height)
+        : 1;
+      const prev = zoomsRef.current[documentId] ?? fitted;
+      const next = wheelZoom(prev, event.deltaY);
+      const limit = image ? frameLimit(documentId, image) : next;
+      const manual = !!image && Math.abs(next - limit) >= 1e-6;
+      setScaledIds((scaled) => {
+        const has = scaled.has(documentId);
+        if (manual === has) return scaled;
+        const copy = new Set(scaled);
+        if (manual) copy.add(documentId);
+        else copy.delete(documentId);
+        return copy;
       });
+      setZooms((current) => (current[documentId] === next ? current : { ...current, [documentId]: next }));
     };
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
   }, []);
 
-  useEffect(() => {
-    setZooms((current) => {
-      let changed = false;
-      const next = { ...current };
-      for (const [documentId, box] of Object.entries(viewports)) {
-        const image = images.current.get(documentId);
-        if (!image || box.width < 2 || box.height < 2) continue;
-        const limit = fitZoom(box.width, box.height, image.naturalWidth, image.naturalHeight);
-        const prev = current[documentId];
-        const value = prev == null || !userScaled.current.has(documentId) ? limit : clampZoom(prev);
-        if (value !== prev) {
-          next[documentId] = value;
-          changed = true;
-          if (value >= limit - 1e-6) userScaled.current.delete(documentId);
-        }
-      }
-      return changed ? next : current;
-    });
-  }, [viewports]);
-
   const rememberViewport = useCallback((documentId: string, size: { width: number; height: number }) => {
+    if (size.width < 2 || size.height < 2) return;
     setViewports((current) => {
       const prev = current[documentId];
-      if (prev && prev.width === size.width && prev.height === size.height) return current;
+      // Ignore scrollbar jitter. Fitting into a frame that grows and shrinks by a scrollbar restarted the zoom.
+      if (prev && Math.abs(prev.width - size.width) < 16 && Math.abs(prev.height - size.height) < 16) return current;
       return { ...current, [documentId]: size };
     });
   }, []);
 
   function photoZoom(documentId: string) {
-    return zooms[documentId] ?? 1;
+    if (scaledIds.has(documentId) && zooms[documentId] != null) return zooms[documentId];
+    const natural = naturals[documentId];
+    const box = viewports[documentId];
+    if (natural && box && box.width >= 2 && box.height >= 2) {
+      return fitZoom(box.width, box.height, natural.width, natural.height);
+    }
+    return 1;
   }
 
   const shownZoom = shownId ? photoZoom(shownId) : 1;
 
   function rememberImage(photo: ScreenPhoto, image: HTMLImageElement) {
     images.current.set(photo.documentId, image);
-    userScaled.current.delete(photo.documentId);
-    const limit = frameLimit(photo.documentId, image);
-    setZooms((current) => (
-      current[photo.documentId] == null ? { ...current, [photo.documentId]: limit } : current
-    ));
+    setNaturals((current) => {
+      const prev = current[photo.documentId];
+      if (prev && prev.width === image.naturalWidth && prev.height === image.naturalHeight) return current;
+      return { ...current, [photo.documentId]: { width: image.naturalWidth, height: image.naturalHeight } };
+    });
   }
 
   function updatePhoto(index: number, nextAnnotations: PhotoAnnotation[], selectRow: number | null) {
@@ -784,7 +800,7 @@ export function WerffotoNumbering({
   async function savePdf() {
     if (!previewBytes) return;
     setPending(true);
-    const result = await saveWerffotoPdfAction(workspace.id, { payload: bytesToBase64(previewBytes) });
+    const result = await saveWerffotoPdfAction(workspace.id, { payload: bytesToBase64(previewBytes) }, workspace.photoScope);
     setPending(false);
     if ("error" in result && result.error) {
       setNotice(result.error);
@@ -975,7 +991,7 @@ export function WerffotoNumbering({
                 className="rounded-full border border-border px-2.5 py-1 text-xs"
                 onClick={() => {
                   if (!shownId) return;
-                  writeZoom(shownId, (zooms[shownId] ?? 1) / ZOOM_STEP);
+                  writeZoom(shownId, photoZoom(shownId) / ZOOM_STEP);
                 }}
               >
                 Kleiner
@@ -986,7 +1002,7 @@ export function WerffotoNumbering({
                 className="rounded-full border border-border px-2.5 py-1 text-xs"
                 onClick={() => {
                   if (!shownId) return;
-                  writeZoom(shownId, (zooms[shownId] ?? 1) * ZOOM_STEP);
+                  writeZoom(shownId, photoZoom(shownId) * ZOOM_STEP);
                 }}
               >
                 Groter
@@ -1208,10 +1224,12 @@ function SitePhoto({
               onPointerLeave={onPointerLeave}
             />
           )}
-          {image && (
+          {image && size && (
             <PhotoNumberBadges
               naturalWidth={image.naturalWidth}
               naturalHeight={image.naturalHeight}
+              displayWidth={size.width}
+              displayHeight={size.height}
               marks={photo.annotations.map((annotation) => ({
                 number: annotation.number,
                 x: annotation.label_x,
