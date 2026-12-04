@@ -3,6 +3,7 @@ import Container from "@/app/[locale]/(routes)/components/ui/Container";
 import { WerffotoNumbering } from "@/app/[locale]/(routes)/projectleiding/werffotos/[projectId]/WerffotoNumbering";
 import { requireAuthenticated } from "@/lib/authz";
 import { getWerffotoWorkspace } from "@/lib/projectleiding/werffoto-data";
+import { OfferteRenovation } from "./OfferteRenovation";
 
 export default async function DossierWerffotosPage(props: { params: Promise<{ dossierId: string }> }) {
   const { dossierId } = await props.params;
@@ -11,11 +12,15 @@ export default async function DossierWerffotosPage(props: { params: Promise<{ do
   if (!workspace) notFound();
   return (
     <Container bare>
-      <WerffotoNumbering
-        workspace={workspace}
-        returnHref={`/crm/dossiers/${workspace.id}`}
-        returnLabel="Offertedossier"
-      />
+      {workspace.renovation ? (
+        <OfferteRenovation workspace={workspace} />
+      ) : (
+        <WerffotoNumbering
+          workspace={workspace}
+          returnHref={`/crm/dossiers/${workspace.id}`}
+          returnLabel="Offertedossier"
+        />
+      )}
     </Container>
   );
 }

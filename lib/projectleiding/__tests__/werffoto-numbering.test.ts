@@ -18,6 +18,7 @@ import {
   nextNumber,
   photoPoint,
   mergeWerffotoPhotos,
+  scopeNumbered,
   numberingToSave,
   parseAnnotation,
   photosFromDocuments,
@@ -275,6 +276,31 @@ describe("calculatie checklist", () => {
       "☐ 0.1",
       "☑ 0.2",
     ]);
+  });
+});
+
+describe("folder button", () => {
+  const ann = {
+    number: "0.1",
+    rect: [0, 0, 4, 4] as [number, number, number, number],
+    label_x: 2,
+    label_y: 2,
+    label_centered: true,
+  };
+  const documents = [
+    { id: "offerte", name: "calc.jpg", category: "FOTOS_OFFERTE" },
+    { id: "project", name: "werf.jpg", category: "FOTOS_PROJECTLEIDING" },
+    { id: "old", name: "oud.jpg", category: "FOTOS" },
+  ];
+
+  it("turns the dossier green only when a Fotos offerte photo has a number", () => {
+    const stored = [{ documentId: "project", annotations: [ann] }];
+    expect(scopeNumbered(stored, documents, "offerte")).toBe(false);
+    expect(scopeNumbered(stored, documents, "projectleiding")).toBe(true);
+    expect(scopeNumbered([{ documentId: "offerte", annotations: [ann] }], documents, "offerte")).toBe(true);
+    expect(scopeNumbered([{ documentId: "old", annotations: [ann] }], documents, "offerte")).toBe(true);
+    expect(scopeNumbered([{ documentId: "old", annotations: [ann] }], documents, "projectleiding")).toBe(true);
+    expect(scopeNumbered(null, documents, "offerte")).toBe(false);
   });
 });
 

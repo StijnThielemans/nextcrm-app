@@ -387,6 +387,22 @@ export function parseStoredPhotos(value: unknown): StoredPhoto[] {
 
 export type SitePhotoWindow = { number: string; photoName: string };
 
+/** True when this dossier or project already has a number on a photo of that folder. */
+export function scopeNumbered(
+  storedPhotos: unknown,
+  documents: readonly { id: string; name: string; category?: string | null }[],
+  scope: WerffotoPhotoScope,
+): boolean {
+  const byId = new Map(documents.map((document) => [document.id, document]));
+  for (const photo of parseStoredPhotos(storedPhotos)) {
+    const document = byId.get(photo.documentId);
+    if (!document || !isWerffotoFileName(document.name)) continue;
+    if (!werffotoVisibleInScope(document.category, scope)) continue;
+    if (photo.annotations.some((item) => item.number.trim())) return true;
+  }
+  return false;
+}
+
 /** Numbers already stored on the dossier photos. A photo without a number adds nothing. */
 export function sitePhotoWindowNumbers(
   storedPhotos: unknown,

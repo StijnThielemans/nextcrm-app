@@ -31,6 +31,7 @@ import {
 import { dossierOpenLabel } from "./recent-opens";
 import { dossierTaskKind, type DossierTaskKind } from "./task-lists";
 import { distributedMailsToMake, mergeDistributedIntoToMake, type DistributedMail } from "./distributed-requests";
+import { scopeNumbered } from "@/lib/projectleiding/werffoto-numbering";
 import { DOSSIER_STATUSES, DOSSIER_DOCUMENT_CATEGORIES, systemTypeForFiling, type DossierDocumentCategory, type DossierStatus, type RequestChannel, CHANNELS } from "./labels";
 import { uploadExtension } from "@/lib/upload-content-types";
 import { previewNumber } from "@/lib/orders/numbering";
@@ -627,6 +628,8 @@ export type DossierDetail = {
   executionProjectNumber: string | null;
   projectCreated: boolean;
   projectleidingAction: boolean;
+  /** A number already sits on a Fotos offerte photo of this dossier. */
+  werffotoOfferteUsed: boolean;
 };
 
 export async function getDossier(user: AuthzUser, dossierId: string): Promise<DossierDetail | null> {
@@ -678,9 +681,17 @@ export async function getDossier(user: AuthzUser, dossierId: string): Promise<Do
           document: { select: { id: true, document_name: true, document_system_type: true, filing_category: true, deletedAt: true } },
         },
       },
+      werffoto_numbering: { select: { photos: true } },
     },
   });
   if (!row || !row.assigned_account) return null;
+  const documents = row.documents
+    .filter((link) => link.document.deletedAt == null)
+    .map((link) => ({
+      id: link.document.id,
+      name: link.document.document_name,
+      category: link.document.filing_category ?? link.document.document_system_type,
+    }));
   const quotesById = new Map<string, string>();
   const families = row.quote_families.map((family) => ({
     id: family.id,
@@ -743,13 +754,7 @@ export async function getDossier(user: AuthzUser, dossierId: string): Promise<Do
       address: [row.assigned_account.billing_street, row.assigned_account.billing_postal_code, row.assigned_account.billing_city].filter(Boolean).join(", "),
       role: row.assigned_account.account_role,
     },
-    documents: row.documents
-      .filter((link) => link.document.deletedAt == null)
-      .map((link) => ({
-        id: link.document.id,
-        name: link.document.document_name,
-        category: link.document.filing_category ?? link.document.document_system_type,
-      })),
+    documents,
     seller: row.seller_name ?? row.assigned_to_user?.name ?? null,
     channels: row.channel_events.map((event) => ({
       id: event.id,
@@ -785,6 +790,7 @@ export async function getDossier(user: AuthzUser, dossierId: string): Promise<Do
     executionProjectNumber: row.execution_project_number,
     projectCreated: Boolean(row.execution_project_number),
     projectleidingAction: row.projectleiding_action === true,
+    werffotoOfferteUsed: scopeNumbered(row.werffoto_numbering?.photos, documents, "offerte"),
   };
 }
 

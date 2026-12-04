@@ -22,6 +22,16 @@ import {
 } from "./werffoto-archive";
 import { numberedPdfName } from "./werffoto-pdf";
 import {
+  applyRenovationCalculatie,
+  renovationDraft,
+  renovationRecords,
+  type RenovationLabelInput,
+  type RenovationMeasureInput,
+} from "./renovation-calculatie";
+import { RAAMSTUDIO_APP_VERSION, RAAMSTUDIO_DOCUMENT_DESCRIPTION, raamstudioDocumentName } from "@/lib/raamstudio/workspace-model";
+import { RAAMSTUDIO_FORMAT, RaamstudioFileError, readRaamstudioPayload } from "@/lib/raamstudio/read-project";
+import { ProjectJsonError, replaceProjectJson, zipProjectJson } from "@/lib/raamstudio/project-archive";
+import {
   isWerffotoFileName,
   mergeWerffotoPhotos,
   numberingToSave,
@@ -73,6 +83,8 @@ export type WerffotoWorkspace = {
   nextNumber: string;
   photos: WerffotoPhoto[];
   photoScope: WerffotoPhotoScope;
+  /** Set on a renovation dossier. Null on projectleiding and on other dossiers. */
+  renovation: { measures: RenovationMeasureInput[]; labels: RenovationLabelInput[] } | null;
 };
 
 function photoCategory(filing: string | null | undefined, systemType: string | null | undefined): string | null {
@@ -99,11 +111,20 @@ export async function getWerffotoWorkspace(
       execution_project_number: true,
       dossier_number: true,
       name: true,
+      project_group: true,
       assigned_account: { select: { name: true } },
       documents: {
         where: { document: { deletedAt: null } },
         select: {
-          document: { select: { id: true, document_name: true, filing_category: true, document_system_type: true } },
+          document: {
+            select: {
+              id: true,
+              document_name: true,
+              description: true,
+              filing_category: true,
+              document_system_type: true,
+            },
+          },
         },
       },
       werffoto_numbering: {
@@ -135,7 +156,26 @@ export async function getWerffotoWorkspace(
     nextNumber: row.werffoto_numbering?.next_number ?? "0.1",
     photos,
     photoScope,
+    renovation: row.project_group === "RENOVATIE" && photoScope === "offerte"
+      ? renovationDraft(await renovationPayload(row.documents.map((link) => link.document)))
+      : null,
   };
+}
+
+async function renovationPayload(documents: readonly { id: string; document_name: string; description: string | null }[]) {
+  const files = documents.filter((document) => document.document_name.toLowerCase().endsWith(".tc-raam"));
+  const file = files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION && document.document_name.startsWith("RaamStudio "))
+    ?? files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION)
+    ?? files[0];
+  if (!file) return null;
+  const bytes = await readDocumentBytesById(file.id).catch(() => null);
+  if (!bytes) return null;
+  try {
+    return await readRaamstudioPayload(bytes);
+  } catch (error) {
+    if (error instanceof RaamstudioFileError) return null;
+    throw error;
+  }
 }
 
 /** One local SAM 2 click on the shape under the point. The photo stays in Bestanden. */
@@ -385,4 +425,112 @@ async function storeProjectFile(
   } catch (error) {
     console.error("[werffoto] document enrich event failed", error);
   }
+}
+
+/** Write maten and raaminfo into the dossier .tc-raam, the same records Calculatie renovatie saves. */
+export async function saveRenovationCalculatie(
+  user: AuthzUser,
+  dossierId: string,
+  input: {
+    photos: { name: string; annotations: PhotoAnnotation[] }[];
+    measures: RenovationMeasureInput[];
+    labels: RenovationLabelInput[];
+  },
+): Promise<void> {
+  denyPartner(user);
+  await guardProjectWrite(user, dossierId);
+  const row = await prismadb.crm_Opportunities.findFirst({
+    where: { id: dossierId, is_dossier: true, project_group: "RENOVATIE", ...projectReadWhere(user) },
+    select: {
+      id: true,
+      dossier_number: true,
+      name: true,
+      dossier_status: true,
+      documents: {
+        where: { document: { deletedAt: null } },
+        select: { document: { select: { id: true, document_name: true, description: true, key: true } } },
+      },
+    },
+  });
+  if (!row) throw new SalesError("notFound");
+  if (row.dossier_status === "VERLOREN") throw new SalesError("terminal");
+  const records = renovationRecords(input);
+  const files = row.documents.map((link) => link.document).filter((document) => document.document_name.toLowerCase().endsWith(".tc-raam"));
+  const file = files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION && document.document_name.startsWith("RaamStudio "))
+    ?? files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION)
+    ?? files[0];
+  let archive: Buffer;
+  if (file) {
+    const bytes = await readDocumentBytesById(file.id);
+    if (!bytes) throw new SalesError("missingFile");
+    let payload: Record<string, unknown>;
+    try {
+      payload = await readRaamstudioPayload(bytes);
+    } catch {
+      throw new SalesError("unreadable");
+    }
+    try {
+      archive = replaceProjectJson(bytes, applyRenovationCalculatie(payload, records));
+    } catch (error) {
+      if (error instanceof ProjectJsonError) throw new SalesError("file");
+      throw error;
+    }
+    if (!MINIO_BUCKET) throw new SalesError("file");
+    const key = `documents/${randomUUID()}.tc-raam`;
+    const stored = await newDocumentFile(key);
+    await minioClient.send(new PutObjectCommand({
+      Bucket: MINIO_BUCKET,
+      Key: key,
+      Body: archive,
+      ContentType: "application/zip",
+    }));
+    await prismadb.documents.update({
+      where: { id: file.id },
+      data: { ...stored, size: archive.length, document_file_mimeType: "application/zip" },
+    });
+    if (file.key && file.key !== key) {
+      await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: file.key })).catch(() => undefined);
+    }
+  } else {
+    archive = zipProjectJson({
+      format: RAAMSTUDIO_FORMAT,
+      format_version: 1,
+      application: "Thielemans & Co RaamStudio",
+      app_version: RAAMSTUDIO_APP_VERSION,
+      project_details: { project_name: row.name ?? "", project_number: row.dossier_number ?? "" },
+      ...records,
+    });
+    if (!MINIO_BUCKET) throw new SalesError("file");
+    const key = `documents/${randomUUID()}.tc-raam`;
+    const stored = await newDocumentFile(key);
+    await minioClient.send(new PutObjectCommand({
+      Bucket: MINIO_BUCKET,
+      Key: key,
+      Body: archive,
+      ContentType: "application/zip",
+    }));
+    await prismadb.documents.create({
+      data: {
+        v: 0,
+        document_name: raamstudioDocumentName(row.dossier_number),
+        description: RAAMSTUDIO_DOCUMENT_DESCRIPTION,
+        ...stored,
+        size: archive.length,
+        document_file_mimeType: "application/zip",
+        document_system_type: "OTHER",
+        filing_category: "CALCULATIE",
+        processing_status: "PENDING",
+        createdBy: user.id,
+        assigned_user: user.id,
+        opportunities: { create: { opportunity_id: dossierId } },
+      },
+    });
+  }
+  await writeAuditLog({
+    entityType: "opportunity",
+    entityId: dossierId,
+    action: "updated",
+    changes: [{ field: "renovation_calculatie", old: null, new: String(records.renovation_measurements.length) }],
+    userId: user.id,
+  });
 }

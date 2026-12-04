@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
-import { saveRaamficheNote } from "@/lib/projectleiding/raamfiche-data";
+import { saveRaamficheNote, saveRaamfichePdf } from "@/lib/projectleiding/raamfiche-data";
 import { SalesError } from "@/lib/sales/errors";
 
 export async function saveRaamficheNoteAction(projectId: string, input: { number: string; note: string }) {
@@ -25,5 +25,25 @@ export async function saveRaamficheNoteAction(projectId: string, input: { number
     }
     console.error("[raamfiche]", error);
     return { error: "De opmerking kon niet worden bewaard." };
+  }
+}
+
+export async function saveRaamfichePdfAction(projectId: string, input: { payload: string }) {
+  try {
+    const user = await requireAuthenticated();
+    const saved = await saveRaamfichePdf(user, projectId, input.payload);
+    revalidatePath("/[locale]/(routes)/projectleiding/projecten/[projectId]", "page");
+    return { ok: true as const, fileName: saved.fileName };
+  } catch (error) {
+    if (error instanceof AuthenticationError) return { error: "Je bent niet aangemeld." };
+    if (error instanceof SalesError) {
+      if (error.code === "notFound") return { error: "Dit project is niet gevonden." };
+      if (error.code === "forbidden") return { error: "Je hebt geen toegang." };
+      if (error.code === "terminal") return { error: "Dit project is afgesloten." };
+      if (error.code === "invalidPdf") return { error: "De PDF is niet geldig." };
+      if (error.code === "file") return { error: "De PDF kon niet worden bewaard." };
+    }
+    console.error("[raamfiche] pdf", error);
+    return { error: "De PDF kon niet worden bewaard." };
   }
 }

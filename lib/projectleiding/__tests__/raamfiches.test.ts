@@ -88,7 +88,12 @@ describe("raamfiches from a calculatie project", () => {
     expect(fiches[0]?.facade).toMatchObject({ documentId: "gevel-1", page: 1 });
     expect(fiches[0]?.facade?.marks.some((mark) => mark.number === "0.1" && mark.active)).toBe(true);
     expect(fiches[0]?.photo).toBeNull();
-    expect(fiches[1]?.photo).toMatchObject({ documentId: "photo-1", number: "0.2", labelX: 40, labelY: 70 });
+    expect(fiches[1]?.photo).toMatchObject({
+      documentId: "photo-1",
+      marks: [expect.objectContaining({ number: "0.2", labelX: 40, labelY: 70, active: true })],
+    });
+    expect(fiches[0]?.calculatiePhoto).toBeNull();
+    expect(fiches[0]?.projectPhoto).toBeNull();
     expect(fiches[1]?.facade).toBeNull();
     expect(fiches[1]?.note).toBe("");
   });
@@ -118,7 +123,41 @@ describe("raamfiches from a calculatie project", () => {
       detail: null,
       facade: null,
       photo: null,
+      calculatiePhoto: null,
+      projectPhoto: null,
     });
+  });
+
+  it("keeps nieuwbouw on six drawings and puts renovation on the two stored photos", () => {
+    const calc = {
+      documentId: "calc",
+      name: "calc.jpg",
+      url: "/api/documents/calc/file",
+      folder: "offerte" as const,
+      annotations: [photo("0.1")],
+    };
+    const leader = {
+      documentId: "leader",
+      name: "leader.jpg",
+      url: "/api/documents/leader/file",
+      folder: "projectleiding" as const,
+      annotations: [photo("0.1")],
+    };
+    const renovatie = raamfichesFromPayload({
+      project_type: "Renovatie",
+      renovation_measurements: [{ number: "0.1", projectleader_note: "dorpel" }],
+      renovation_photos: [{ name: "calc.jpg", annotations: [photo("0.1")] }],
+      report_photos: [{ name: "calc.jpg", annotations: [photo("0.1")] }],
+    }, plans, [calc, leader]);
+
+    expect(renovatie[0]?.situering).toBeNull();
+    expect(renovatie[0]?.detail).toBeNull();
+    expect(renovatie[0]?.facade).toBeNull();
+    expect(renovatie[0]?.photo).toBeNull();
+    expect(renovatie[0]?.calculatiePhoto?.documentId).toBe("calc");
+    expect(renovatie[0]?.calculatiePhoto?.marks.some((mark) => mark.number === "0.1" && mark.active)).toBe(true);
+    expect(renovatie[0]?.projectPhoto?.documentId).toBe("leader");
+    expect(renovatie[0]?.note).toBe("dorpel");
   });
 
   it("places a PDF-point marker only when the page size is known", () => {

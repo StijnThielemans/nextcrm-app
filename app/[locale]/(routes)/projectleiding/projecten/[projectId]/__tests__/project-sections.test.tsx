@@ -46,6 +46,7 @@ jest.mock("@/actions/crm/sales/actions", () => ({
 }));
 jest.mock("@/actions/crm/projectleiding/raamfiches", () => ({
   saveRaamficheNoteAction: jest.fn(),
+  saveRaamfichePdfAction: jest.fn(),
 }));
 
 import React, { type ReactElement } from "react";
@@ -177,6 +178,7 @@ function project(): ProjectScreenData {
     nextStep: null,
     quotes: [],
     documents: [],
+    werffotoProjectUsed: false,
     followUps: [],
   };
 }
