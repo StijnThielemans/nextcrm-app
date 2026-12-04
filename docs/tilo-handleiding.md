@@ -128,7 +128,7 @@ Kies in de kolom **Projectleider** één van de vijf projectleiders. Die naam wo
 
 In het menu **Planning** staan **Planning binnendienst**, **Planning buitendienst** en **Planning Dienst Na Verkoop**. Elke pagina is een weekkalender. Links staan de jobs die nog geen dag hebben.
 
-De drie agenda's tonen de week zoals Outlook: bovenaan Vandaag en de periode (bijvoorbeeld 23 - 29 november 2026), de dagen van maandag tot zondag, en een tijdraster van 6:00 tot 19:00. Een werf staat als gekleurd blok op de uren, standaard van 8:00 tot 16:00 als er geen kloktijd is. Blokken die elkaar overlappen staan naast elkaar, en dezelfde werf houdt haar kleur op elke dag.
+De drie agenda's tonen de week zoals Outlook: bovenaan Vandaag en de periode (bijvoorbeeld 23 - 29 november 2026), de dagen van maandag tot zondag, en een tijdraster van 6:00 tot 19:00. De Belgische feestdagen staan automatisch bovenaan, op binnendienst, buitendienst en dienst na verkoop, met de naam op die dag. Een werf staat als gekleurd blok op de uren, standaard van 8:00 tot 16:00 als er geen kloktijd is. Blokken die elkaar overlappen staan naast elkaar, en dezelfde werf houdt haar kleur op elke dag.
 
 Een project met werkdagen komt vanzelf links. Chassis staat op buitendienst. Glas staat voorlopig ook op buitendienst, zolang het project geen splitsing heeft. Het projectnummer opent het project. Het adres opent Google Maps. Sleep de job op een dag: de plandatums zijn dat aantal werkdagen, maandag tot vrijdag, vanaf die dag (een weekend begint de maandag erna). Dezelfde job houdt één kleur over al die dagen. Jobs op dezelfde dag krijgen een andere kleur.
 
@@ -140,13 +140,11 @@ Onderaan buitendienst staan de plaatsers MICHA, YVES DN, GLASPLOEG, YVES VB, RAF
 
 ## 5. Urenregistratie
 
-In het menu **Uren** klok je in en uit.
+In het menu **Uren** klok je in en uit, op de gsm of op de computer. Elke in- en uitklok maakt een urenprestatie. Die staat per dag, per week en per maand. Een open inklok blijft «Bezig sinds» dat uur; er komt geen eindtijd bij.
 
-Op de werf bij Thielemans staat de Datafox-klok. Die stuurt een stempel naar TILO via HTTP API level 1, dezelfde aanpak als [Opentakt Zeit](https://github.com/christiankohrn/opentakt-zeit). De badge op de klok moet bij een bestaande gebruiker horen. Een beheerder vult dat nummer in bij **Uren**. Zonder nummer antwoordt de klok «Onbekende badge» en komt er geen stempel in TILO.
+In **Instellingen** vult een beheerder de urenregeling in, per weekdag. Leeg betekent dat er geen verwachte uren zijn. Iedereen vult eigen vakantiedagen in. Een beheerder kan dat ook voor een bestaande gebruiker. Een Belgische feestdag en een vakantiedag tellen niet als verwachte uren.
 
-Buiten de werf klok je op deze pagina, op de gsm of op de computer. De knoppen volgen je laatste echte stempel: afwezig, aanwezig of pauze. Een stempel die er niet is, wordt niet getoond.
-
-De tijd van een stempel op de gsm of de computer is het tijdstip waarop je de knop indrukt. De tijd van de Datafox-klok is de tijd die het toestel meestuurt.
+Op de werf bij Thielemans kan de Datafox-klok nog stempels sturen naar `/api/terminals/datafox`. Een beheerder koppelt de badge aan een bestaande gebruiker. Zonder nummer komt er geen stempel in TILO. De tijd van een stempel op de gsm of de computer is het tijdstip waarop je de knop indrukt.
 
 ## 6. Stroomschema
 

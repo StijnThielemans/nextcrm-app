@@ -16,6 +16,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { Link, useRouter } from "@/i18n/navigation";
+import { holidayLabel, holidayName, holidaysOnDays } from "@/lib/feestdagen/belgie";
 import { CrewPortrait } from "./crew-portraits";
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import {
@@ -119,6 +120,23 @@ function minutesOnDay(day: string, clientY: number): number | null {
   const rect = grid.getBoundingClientRect();
   if (rect.height <= 0 || clientY < rect.top || clientY > rect.bottom) return null;
   return planningDropMinutes((clientY - rect.top) / rect.height);
+}
+
+function FeestdagStrip({ days }: { days: string[] }) {
+  const items = holidaysOnDays(days);
+  if (items.length === 0) return null;
+  return (
+    <div
+      data-testid="planning-feestdagen"
+      className="shrink-0 border-b border-[hsl(var(--tilo))] bg-[hsl(var(--tilo-wash))] px-2 py-1.5 text-sm font-semibold text-[hsl(var(--tilo-ink))]"
+    >
+      {items.map((item) => (
+        <p key={item.day}>
+          {holidayLabel(item.day)} · {item.name}
+        </p>
+      ))}
+    </div>
+  );
 }
 
 function holdClick(event: ReactPointerEvent) {
@@ -403,6 +421,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
             </p>
           )}
           {data.google.ready ? <PlanningGoogleStatus google={data.google} /> : null}
+          <FeestdagStrip days={view === "month" ? monthGridDays(data.weekStart) : shownDays} />
           <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row">
             <div className="flex max-h-[46%] min-h-0 w-full shrink-0 flex-col gap-2 md:max-h-none md:w-64">
               {data.serviceQueue ? (
@@ -592,6 +611,7 @@ function MonthCell({
   const { setNodeRef, isOver } = useDroppable({ id: `day:${day}`, data: { type: "day", day } });
   const weekend = weekdayIndex(day) === 0 || weekdayIndex(day) === 6;
   const isToday = day === today;
+  const feestdag = holidayName(day);
   return (
     <div
       ref={setNodeRef}
@@ -613,6 +633,11 @@ function MonthCell({
       >
         {formatDayLong(day).day}
       </div>
+      {feestdag ? (
+        <p data-testid={`planning-feestdag-${day}`} className="truncate text-[10px] font-semibold leading-tight text-[hsl(var(--tilo-ink))]">
+          {feestdag}
+        </p>
+      ) : null}
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
         {jobs.map((job) => (
           <MonthChip
@@ -763,6 +788,7 @@ function DayColumn({
   const weekend = weekdayIndex(day) === 0 || weekdayIndex(day) === 6;
   const isToday = day === today;
   const allDay = jobs.filter((job) => planningDisplaySpan(job).allDay);
+  const feestdag = holidayName(day);
   const timed = jobs.filter((job) => !planningDisplaySpan(job).allDay);
   const boxes = new Map(layoutPlanningBlocks(spans).map((box) => [box.id, box]));
   const paper = weekend
@@ -800,6 +826,11 @@ function DayColumn({
           style={{ height: ALLDAY_PX }}
           data-testid={`planning-allday-${day}`}
         >
+          {feestdag ? (
+            <span data-testid={`planning-feestdag-${day}`} className="truncate text-xs font-semibold text-[hsl(var(--tilo-ink))]">
+              {feestdag}
+            </span>
+          ) : null}
           {allDay.map((job) => (
             <span
               key={job.id}
