@@ -7,7 +7,6 @@ import { EMPTY_REGELING } from "@/lib/uren/prestaties";
 
 jest.mock("@/actions/uren/actions", () => ({
   clockPunch: jest.fn(),
-  saveBadge: jest.fn(),
   saveRegeling: jest.fn(),
   addVakantie: jest.fn(),
   removeVakantie: jest.fn(),
@@ -21,7 +20,6 @@ const empty: Board = {
   allowed: ["in"],
   punches: [],
   isAdmin: false,
-  terminalReady: false,
   people: [],
   recent: [],
   periode: "dag",
@@ -58,20 +56,24 @@ describe("urenscherm", () => {
     expect(html).toContain("min-h-16");
     expect(html).toContain("w-full");
     expect(html).not.toContain("08:00");
+    expect(html).not.toContain("Datafox");
+    expect(html).not.toContain("badge");
   });
 
-  it("toont de Datafox-koppeling alleen voor een beheerder, met bestaande gebruikers", () => {
+  it("toont voor een beheerder de stempels, zonder klok of badge", () => {
     const admin: Board = {
       ...empty,
       isAdmin: true,
-      terminalReady: true,
-      people: [{ id: "11111111-1111-4111-8111-111111111111", label: "Ideler Yannick", transponder: "" }],
+      people: [{ id: "11111111-1111-4111-8111-111111111111", label: "Ideler Yannick" }],
       recent: [],
     };
     const html = renderToStaticMarkup(createElement(UrenBoard, { initial: admin }));
-    expect(html).toContain("/api/terminals/datafox");
-    expect(html).toContain("Badge van Ideler Yannick");
+    expect(html).toContain("Alle stempels");
     expect(html).toContain("Nog geen stempel.");
+    expect(html).toContain("Vakantie voor");
+    expect(html).not.toContain("Datafox");
+    expect(html).not.toContain("badge");
+    expect(html).not.toContain("/api/terminals/datafox");
     expect(html).not.toContain("08:00");
   });
 });

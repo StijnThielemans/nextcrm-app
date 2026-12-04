@@ -1,7 +1,6 @@
-/** Stempelsoort. Zelfde toetsen als Opentakt Zeit op een Datafox-klok. */
 export type PunchKind = "in" | "out" | "break_start" | "break_end";
 
-export type PunchSource = "terminal" | "phone" | "desktop";
+export type PunchSource = "phone" | "desktop";
 
 export type Presence = "away" | "in" | "break";
 
@@ -36,7 +35,6 @@ export type UrenPunchView = {
 export type UrenPerson = {
   id: string;
   label: string;
-  transponder: string;
 };
 
 export type Periode = "dag" | "week" | "maand";
@@ -96,8 +94,6 @@ export type UrenBoard = {
   allowed: PunchKind[];
   punches: UrenPunchView[];
   isAdmin: boolean;
-  /** Alleen voor een beheerder: of DATAFOX_SECRET op de server staat. */
-  terminalReady: boolean;
   people: UrenPerson[];
   recent: UrenPunchView[];
   periode: Periode;

@@ -14,7 +14,6 @@ export const PRESENCE_LABELS: Record<Presence, string> = {
 };
 
 export const SOURCE_LABELS = {
-  terminal: "Datafox-klok",
   phone: "Gsm",
   desktop: "Computer",
 } as const;
@@ -34,7 +33,7 @@ export function statusFromPunches(kinds: readonly PunchKind[]): Presence {
   return state;
 }
 
-/** Wat je nu mag stempelen. Zelfde keten als Opentakt Zeit. */
+/** Wat je nu mag stempelen. */
 export function allowedKinds(state: Presence): PunchKind[] {
   if (state === "away") return ["in"];
   if (state === "in") return ["out", "break_start"];

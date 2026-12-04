@@ -1,7 +1,7 @@
 import { Clock } from "lucide-react";
 import { NavItem } from "../nav-main";
 
-/** Urenregistratie: Datafox op de werf, gsm of computer daarbuiten. */
+/** Urenregistratie op gsm of computer. */
 export const getUrenMenuItem = (): NavItem => {
   return {
     title: "Uren",

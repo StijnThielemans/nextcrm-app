@@ -1316,8 +1316,6 @@ model Users {
   assigned_planning_items crm_PlanningItems[]       @relation("PlanningAssignee")
   service_assigned        crm_ServiceDossiers[]     @relation("ServiceAssignee")
   service_technician      crm_ServiceInterventions[] @relation("ServiceTechnician")
-  /// Transponder van de Datafox-klok. Leeg tot een beheerder het nummer invult.
-  transponderId           String?                   @unique(map: "Users_transponder_id_key") @map("transponder_id")
   timePunches             TimePunch[]
   vakantiedagen           Vakantiedag[]
 
@@ -3079,7 +3077,6 @@ model crm_ServiceHistory {
   @@index([intervention_id])
 }
 
-/// Stempelsoort. Zelfde volgorde als de functietoetsen op een Datafox-klok.
 enum TimePunchKind {
   in
   out
@@ -3087,9 +3084,8 @@ enum TimePunchKind {
   break_end
 }
 
-/// Waar de stempel vandaan komt. De klok op de werf, of de gsm, of de computer.
+/// Gsm of computer.
 enum TimePunchSource {
-  terminal
   phone
   desktop
 }
