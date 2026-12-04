@@ -3,10 +3,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { UrenBoard as Board } from "@/lib/uren/types";
+import { EMPTY_REGELING } from "@/lib/uren/prestaties";
 
 jest.mock("@/actions/uren/actions", () => ({
   clockPunch: jest.fn(),
   saveBadge: jest.fn(),
+  saveRegeling: jest.fn(),
+  addVakantie: jest.fn(),
+  removeVakantie: jest.fn(),
 }));
 
 import { UrenBoard } from "@/app/[locale]/(routes)/uren/UrenBoard";
@@ -20,6 +24,25 @@ const empty: Board = {
   terminalReady: false,
   people: [],
   recent: [],
+  periode: "dag",
+  anchor: "2026-07-01",
+  periodeLabel: "woensdag 1 juli",
+  prevAnchor: "2026-06-30",
+  nextAnchor: "2026-07-02",
+  prestaties: [
+    {
+      userId: "me",
+      label: "Ideler Yannick",
+      days: [],
+      totalMinutes: null,
+      totalLabel: null,
+      regelingMinutes: null,
+      regelingLabel: null,
+      openSince: null,
+    },
+  ],
+  regeling: { ...EMPTY_REGELING },
+  vakanties: [],
 };
 
 describe("urenscherm", () => {
@@ -29,6 +52,8 @@ describe("urenscherm", () => {
     expect(html).toContain("Afwezig");
     expect(html).toContain("Inklokken");
     expect(html).toContain("Nog geen stempel.");
+    expect(html).toContain("Nog geen prestatie.");
+    expect(html).toContain("Nog niet ingevuld.");
     expect(html).not.toContain("Uitklokken");
     expect(html).toContain("min-h-16");
     expect(html).toContain("w-full");

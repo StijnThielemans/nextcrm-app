@@ -39,6 +39,57 @@ export type UrenPerson = {
   transponder: string;
 };
 
+export type Periode = "dag" | "week" | "maand";
+
+export type Regeling = {
+  mon: number | null;
+  tue: number | null;
+  wed: number | null;
+  thu: number | null;
+  fri: number | null;
+  sat: number | null;
+  sun: number | null;
+};
+
+export type PrestatieSpan = {
+  from: string;
+  to: string;
+  minutes: number;
+  minutesLabel: string;
+};
+
+export type PrestatieDag = {
+  day: string;
+  dayLabel: string;
+  minutes: number | null;
+  minutesLabel: string | null;
+  spans: PrestatieSpan[];
+  openSince: string | null;
+  feestdag: string | null;
+  vakantie: boolean;
+  regelingMinutes: number | null;
+  regelingLabel: string | null;
+};
+
+export type PrestatiePersoon = {
+  userId: string;
+  label: string;
+  days: PrestatieDag[];
+  totalMinutes: number | null;
+  totalLabel: string | null;
+  regelingMinutes: number | null;
+  regelingLabel: string | null;
+  openSince: string | null;
+};
+
+export type VakantieView = {
+  id: string;
+  userId: string;
+  label: string;
+  day: string;
+  dayLabel: string;
+};
+
 export type UrenBoard = {
   viewerName: string;
   presence: Presence;
@@ -49,4 +100,12 @@ export type UrenBoard = {
   terminalReady: boolean;
   people: UrenPerson[];
   recent: UrenPunchView[];
+  periode: Periode;
+  anchor: string;
+  periodeLabel: string;
+  prevAnchor: string;
+  nextAnchor: string;
+  prestaties: PrestatiePersoon[];
+  regeling: Regeling;
+  vakanties: VakantieView[];
 };

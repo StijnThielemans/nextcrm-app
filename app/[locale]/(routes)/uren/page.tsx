@@ -11,7 +11,8 @@ export const metadata = {
   title: "Uren",
 };
 
-export default async function UrenPage() {
+export default async function UrenPage(props: { searchParams: Promise<{ periode?: string; dag?: string }> }) {
+  const query = await props.searchParams;
   let board;
   try {
     const auth = await requireAuthenticated();
@@ -20,7 +21,7 @@ export default async function UrenPage() {
       select: { id: true, name: true, email: true, role: true, banned: true },
     });
     if (!user || user.banned || user.role === "partner") redirect("/");
-    board = await loadBoard(user, user.role);
+    board = await loadBoard(user, user.role, new Date(), query);
   } catch (error) {
     if (error instanceof AuthenticationError) redirect("/");
     throw error;
@@ -29,9 +30,9 @@ export default async function UrenPage() {
   return (
     <Container
       title="Uren"
-      description="Op de werf stempel je op de Datafox-klok. Daarbuiten klok je hier in, op de gsm of op de computer."
+      description="Klok in en uit. De uren staan per dag, per week en per maand."
     >
-      <UrenBoard initial={board} />
+      <UrenBoard key={`${board.periode}-${board.anchor}`} initial={board} />
     </Container>
   );
 }
