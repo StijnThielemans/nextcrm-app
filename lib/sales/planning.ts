@@ -392,6 +392,59 @@ export function resolvePlanningAppointment(
   return { ok: true, text };
 }
 
+export type DossierPlanningAppointment = {
+  id: string;
+  date: string;
+  start: string;
+  end: string;
+  type: string;
+  colleague: string | null;
+  text: string;
+};
+
+/** A listed choice is the type. Anything else was stored as vrije tekst. */
+export function planningAppointmentKind(text: string): { type: string; text: string } {
+  const body = text.trim();
+  if ((PLANNING_APPOINTMENT_CHOICES as readonly string[]).includes(body)) return { type: body, text: body };
+  return { type: PLANNING_FREE_TEXT_CHOICE, text: body };
+}
+
+/** An appointment belongs on the offertedossier and on the project when either link is that dossier. */
+export function planningItemOnDossier(
+  item: { opportunityId: string | null; dossierId: string | null },
+  dossierId: string,
+): boolean {
+  return item.opportunityId === dossierId || item.dossierId === dossierId;
+}
+
+/** A planned binnendienst appointment. Unscheduled rows stay off the dossier. */
+export function dossierPlanningAppointment(row: {
+  id: string;
+  text: string;
+  planStart: string | null;
+  startMinutes?: number | null;
+  endMinutes?: number | null;
+  colleague: string | null;
+}): DossierPlanningAppointment | null {
+  if (!row.planStart || !/^\d{4}-\d{2}-\d{2}$/.test(row.planStart)) return null;
+  const span = planningDisplaySpan({ startMinutes: row.startMinutes, endMinutes: row.endMinutes });
+  const kind = planningAppointmentKind(row.text);
+  const colleague = row.colleague?.trim() || null;
+  return {
+    id: row.id,
+    date: row.planStart,
+    start: formatPlanningClockInput(span.start),
+    end: formatPlanningClockInput(span.end),
+    type: kind.type,
+    colleague,
+    text: kind.text,
+  };
+}
+
+export function sortDossierPlanningAppointments(rows: readonly DossierPlanningAppointment[]): DossierPlanningAppointment[] {
+  return [...rows].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+}
+
 export type OverlapLane = { id: string; column: number; columns: number };
 
 /** Outlook overlap: jobs that share a clock range split the day into equal lanes. */

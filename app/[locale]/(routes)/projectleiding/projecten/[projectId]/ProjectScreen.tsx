@@ -5,8 +5,10 @@ import { OpenStoredFile } from "@/components/files/OpenStoredFile";
 import { linkedDossierHref } from "@/lib/sales/dossier-project-link";
 import { euro } from "@/lib/sales/labels";
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
+import { DossierPlanningAppointments } from "@/components/sales/DossierPlanningAppointments";
 import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
 import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-tasks";
+import type { DossierPlanningAppointment } from "@/lib/sales/planning";
 import type { ProjectFollowUpLine, ProjectScreenAddress, ProjectScreenData } from "@/lib/sales/projects";
 import type { RaamficheBoard } from "@/lib/projectleiding/raamfiches";
 import { positieoverzichtFiles } from "@/lib/projectleiding/positieoverzicht";
@@ -200,6 +202,7 @@ export async function ProjectScreen({
   currentUserId,
   raamfiches = emptyRaamfiches,
   serviceDossiers,
+  appointments = [],
 }: {
   project: ProjectScreenData;
   tasks: FollowUpTaskRow[];
@@ -207,6 +210,7 @@ export async function ProjectScreen({
   currentUserId: string;
   raamfiches?: RaamficheBoard;
   serviceDossiers?: ServiceBlock;
+  appointments?: DossierPlanningAppointment[];
 }) {
   const t = await getTranslations("Sales");
   const p = await getTranslations("Sales.projectScreen");
@@ -350,7 +354,8 @@ export async function ProjectScreen({
             id: "planning",
             label: p("tabs.planning"),
             content: (
-              <section className="tilo-frame space-y-1 p-3" data-testid="project-planning">
+              <section className="tilo-frame space-y-3 p-3" data-testid="project-planning">
+                <DossierPlanningAppointments appointments={appointments} testId="project-appointments" />
                 <PlanningWorkDays
                   projectId={project.id}
                   chassis={project.chassisWorkDays}

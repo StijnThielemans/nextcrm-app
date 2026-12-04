@@ -13,6 +13,7 @@ import {
   boardForGlass,
   crewDropDays,
   dateKey,
+  dossierPlanningAppointment,
   jobId,
   jobsFromProject,
   projectTruckFigures,
@@ -31,6 +32,8 @@ import {
   todayIso,
   weekDays,
   weekFromParam,
+  sortDossierPlanningAppointments,
+  type DossierPlanningAppointment,
   type PlanningAssignmentView,
   type PlanningBoardId,
   type PlanningBoardView,
@@ -414,6 +417,50 @@ export async function searchPlanningLinks(user: AuthzUser, rawQuery: string): Pr
     subtitle: [row.family.dossier.assigned_account?.name, row.family.dossier.dossier_number].filter(Boolean).join(" · ") || null,
   }));
   return [...projectHits, ...quoteHits];
+}
+
+/** Planned binnendienst appointments for one dossier, whether the link is the project or one of its quotes. */
+export async function listPlannedDossierAppointments(user: AuthzUser, dossierId: string): Promise<DossierPlanningAppointment[]> {
+  const id = dossierId.trim();
+  if (!id) return [];
+  const dossier = await prismadb.crm_Opportunities.findFirst({
+    where: { id, is_dossier: true, ...visibleWhere(user) },
+    select: { id: true },
+  });
+  if (!dossier) return [];
+  const rows = await prismadb.crm_PlanningItems.findMany({
+    where: {
+      deletedAt: null,
+      board: "BINNENDIENST",
+      plan_start: { not: null },
+      OR: [
+        { opportunity_id: dossier.id },
+        { quote: { family: { dossier_id: dossier.id } } },
+      ],
+    },
+    select: {
+      id: true,
+      text: true,
+      plan_start: true,
+      start_minutes: true,
+      end_minutes: true,
+      assignee: { select: { name: true, account_name: true, email: true } },
+    },
+    orderBy: [{ plan_start: "asc" }, { start_minutes: "asc" }, { id: "asc" }],
+  });
+  return sortDossierPlanningAppointments(rows.flatMap((row) => {
+    const view = dossierPlanningAppointment({
+      id: row.id,
+      text: row.text,
+      planStart: dateKey(row.plan_start),
+      startMinutes: row.start_minutes,
+      endMinutes: row.end_minutes,
+      colleague: row.assignee
+        ? planningColleagueName({ name: row.assignee.name, accountName: row.assignee.account_name, email: row.assignee.email })
+        : null,
+    });
+    return view ? [view] : [];
+  }));
 }
 
 async function requireColleague(assigneeId: string) {

@@ -22,8 +22,10 @@ import {
   type RequestChannel,
 } from "@/lib/sales/labels";
 import { OpenStoredFile } from "@/components/files/OpenStoredFile";
+import { DossierPlanningAppointments } from "@/components/sales/DossierPlanningAppointments";
 import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
 import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-tasks";
+import type { DossierPlanningAppointment } from "@/lib/sales/planning";
 import { DOSSIER_FOLLOW_UP_AFTER_DAYS, stepperForDossier } from "@/lib/sales/dossier-step";
 import { raamstudioDossierHref } from "@/lib/raamstudio/workspace-model";
 import { MISSING_QUOTE_PRICE, quoteCanWin, quotePriceLabel, wonQuotesTotal } from "@/lib/sales/quote-choice";
@@ -179,6 +181,7 @@ export function DossierPanel({
   tasks = [],
   assignees = [],
   currentUserId,
+  appointments = [],
 }: {
   dossier: DossierDetail;
   pendingAttachments?: PendingOfferteboxAttachment[];
@@ -190,6 +193,7 @@ export function DossierPanel({
   tasks?: FollowUpTaskRow[];
   assignees?: FollowUpAssignee[];
   currentUserId?: string;
+  appointments?: DossierPlanningAppointment[];
 }) {
   const t = useTranslations("Sales");
   const router = useRouter();
@@ -775,6 +779,10 @@ export function DossierPanel({
           pendingAttachments={pendingAttachments}
           promptAttachments={promptAttachments}
         />
+        </div>
+
+        <div className="min-w-0 xl:col-span-2">
+          <DossierPlanningAppointments appointments={appointments} testId="dossier-appointments" />
         </div>
 
         <section className="tilo-frame min-w-0 space-y-4 p-5 max-xl:order-5" aria-label={t("followUp")}>
