@@ -18,7 +18,7 @@ export default async function ServiceMapPage() {
   return (
     <Container
       title="Kaart"
-      description="Google Maps met de openstaande dossiers en interventies. Elke status heeft een eigen kleur op het punt. Een adres opent in een nieuw tabblad. De koppeling met track and trace moet nog gemaakt worden."
+      description="Google Maps met alle dossiers, ook gesloten en afgeronde. Elke status heeft een eigen kleur op het punt. Een adres opent in een nieuw tabblad. De koppeling met track and trace moet nog gemaakt worden."
       actions={
         <Link href="/dienst-na-verkoop/dossiers" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm">
           Alle dossiers
