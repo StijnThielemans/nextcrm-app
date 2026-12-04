@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { saveRaamstudioExportPdfAction, saveRaamstudioProjectAction } from "@/actions/crm/raamstudio/actions";
+import { uploadPdf } from "../sales/upload-pdf";
 import type { RaamstudioDossierOpen } from "@/lib/raamstudio/dossier-plans";
 import type { WindowMeasure } from "@/lib/raamstudio/opening-measures";
 import { localPointInClip, nextSharedNumber, pagePointInClip, reorderItems } from "@/lib/raamstudio/plan-edit";
@@ -20,6 +21,8 @@ import {
   RAAMINFO_OPTIONS,
   WORKSPACE_STEPS,
   nextWindowNumber,
+  raamstudioExportName,
+  renameOpeningNumber,
   openingStep,
   pageRotationOf,
   stepFromActiveStep,
@@ -42,6 +45,10 @@ import { PlanSheet, type SheetMark, type SheetPlace } from "./PlanSheet";
 
 const fieldClass =
   "flex h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm focus-visible:border-[hsl(var(--tilo))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--tilo)/0.35)]";
+
+/** Plan column that stays on screen and scales to the viewport, without its own scroll. */
+const pinnedPlanClass =
+  "flex h-[calc(100dvh-12rem)] max-h-[calc(100dvh-12rem)] min-h-0 min-w-0 flex-col overflow-hidden lg:sticky lg:top-2 lg:self-start";
 
 const WHOLE_PAGE: NormRect = { x: 0.01, y: 0.01, w: 0.98, h: 0.98 };
 
@@ -116,6 +123,42 @@ function measureSheets(draft: WorkspaceDraft, pdfs: { id: string; name: string }
 function shortDossierNumber(number: string | null): string {
   if (!number) return "Zonder nummer";
   return number.replace(/^OFF-\d{4}-/, "");
+}
+
+function fileLabel(name: string): string {
+  const parts = name.split(/[/\\]/);
+  return parts[parts.length - 1] || name;
+}
+
+function OpeningNumberField({ number, onCommit }: { number: string; onCommit: (value: string) => boolean }) {
+  const [value, setValue] = useState(number);
+  const skip = useRef(false);
+  return (
+    <Input
+      className="h-7 w-[4.5rem] px-1.5 text-xs"
+      value={value}
+      aria-label={`Nummer ${number}`}
+      data-testid="raamstudio-opening-number"
+      data-number={number}
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={() => {
+        if (skip.current) {
+          skip.current = false;
+          return;
+        }
+        const kept = onCommit(value);
+        if (!kept) setValue(number);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Escape") {
+          skip.current = true;
+          setValue(number);
+          event.currentTarget.blur();
+        }
+      }}
+    />
+  );
 }
 
 export function RaamstudioWorkspace({
@@ -533,6 +576,24 @@ export function RaamstudioWorkspace({
     if (kind === "facade") touch({ ...draft, facades: draft.facades.filter((_, item) => item !== index) });
   }
 
+  function commitOpeningNumber(index: number, raw: string): boolean {
+    const current = draftRef.current;
+    const previous = current.openings[index]?.number;
+    const next = renameOpeningNumber(current, index, raw);
+    if (!next) {
+      setStatus(raw.trim() ? "Dat nummer staat er al." : "Vul een nummer in.");
+      return false;
+    }
+    if (next === current) return true;
+    const number = next.openings[index]?.number ?? "";
+    touch(next);
+    if (previous && number) {
+      setInfoNumber((value) => (value === previous ? number : value));
+      setArmed((value) => (value === previous ? number : value));
+    }
+    return true;
+  }
+
   function reorderDrawings(from: number, to: number) {
     const selectedIndex = selectedId?.startsWith("drawing:") ? Number(selectedId.slice("drawing:".length)) : -1;
     const selected = selectedIndex >= 0 ? draft.drawings[selectedIndex] : null;
@@ -675,12 +736,23 @@ export function RaamstudioWorkspace({
     setPdfBusy(true);
     setError(null);
     try {
-      const result = await saveRaamstudioExportPdfAction(dossier.id, bytesToBase64(pdf));
+      const fileName = raamstudioExportName(dossier.number);
+      const uploaded = await uploadPdf(new File([pdf], fileName, { type: "application/pdf" }));
+      if ("error" in uploaded) {
+        setError(uploaded.error);
+        return;
+      }
+      const result = await saveRaamstudioExportPdfAction(dossier.id, {
+        key: uploaded.key,
+        size: uploaded.size,
+        mimeType: uploaded.mimeType,
+      });
       if ("error" in result) {
         setError(result.error);
         return;
       }
-      setStatus(`PDF opgeslagen in Documentbeheer: ${result.fileName}`);
+      setStatus(`PDF opgeslagen bij Fotos: ${result.fileName}`);
+      router.refresh();
     } catch {
       setError("De PDF kon niet worden opgeslagen.");
     } finally {
@@ -805,7 +877,7 @@ export function RaamstudioWorkspace({
   const fileNotice = "Geen opgeslagen selectie. Het planbestand van het dossier staat hier.";
 
   return (
-    <section className="overflow-hidden rounded-xl border border-black/10 bg-card" data-testid="raamstudio-program">
+    <section className="min-w-0 rounded-xl border border-black/10 bg-card" data-testid="raamstudio-program">
       <div className="border-b border-black/10" data-testid="raamstudio-header">
         <div className="flex flex-wrap items-center gap-2 px-2 py-1">
           <Link
@@ -881,46 +953,53 @@ export function RaamstudioWorkspace({
               : "lg:grid-cols-[minmax(0,0.7fr)_minmax(460px,1.15fr)]",
       )}>
         {step === "tekeningen" ? (
-        <div className="border-black/10 lg:border-r" data-testid="raamstudio-plan-list">
-          <p className="px-3 pt-3 text-xs font-medium">Geïmporteerde PDF&apos;s</p>
+        <div className="min-w-0 border-black/10 lg:self-start lg:border-r" data-testid="raamstudio-plan-list">
+          <p className="px-2 pt-2 text-xs font-medium">Geïmporteerde PDF&apos;s</p>
           {pdfs.length ? (
-            <ul className="max-h-[640px] overflow-auto p-2" data-testid="raamstudio-plans">
-              {pdfs.map((plan) => (
-                <li key={plan.id}>
-                  <button
-                    type="button"
-                    className={cn("w-full rounded-md px-2 py-2 text-left text-sm", active?.id === plan.id && "bg-accent")}
-                    data-testid={active?.id === plan.id ? "raamstudio-plan-selected" : undefined}
-                    onClick={() => {
-                      if (plan.id !== active?.id) suggestFor(plan.name);
-                      setActiveId(plan.id);
-                      setPage(0);
-                    }}
-                  >
-                    <span className="block">{plan.name}</span>
-                    <span className="text-xs text-muted-foreground">{plan.folder}</span>
-                  </button>
-                </li>
-              ))}
+            <ul className="space-y-0.5 p-1" data-testid="raamstudio-plans">
+              {pdfs.map((plan) => {
+                const label = fileLabel(plan.name);
+                return (
+                  <li key={plan.id}>
+                    <button
+                      type="button"
+                      className={cn(
+                        "w-full rounded px-1.5 py-0.5 text-left text-[11px] leading-4 break-words",
+                        active?.id === plan.id && "bg-accent font-medium",
+                      )}
+                      title={plan.folder ? `${plan.name} · ${plan.folder}` : plan.name}
+                      data-plan-name={plan.name}
+                      data-testid={active?.id === plan.id ? "raamstudio-plan-selected" : undefined}
+                      onClick={() => {
+                        if (plan.id !== active?.id) suggestFor(plan.name);
+                        setActiveId(plan.id);
+                        setPage(0);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
-            <p className="px-3 py-3 text-sm text-muted-foreground">Geen plannen op dit dossier.</p>
+            <p className="px-2 py-2 text-xs text-muted-foreground">Geen plannen op dit dossier.</p>
           )}
         </div>
         ) : null}
 
         {step === "grondplan" ? (
-          <div className="border-black/10 p-3 lg:border-r" data-testid="raamstudio-opening-numbers">
+          <div className="flex max-h-[calc(100dvh-12rem)] min-h-0 flex-col overflow-hidden border-black/10 p-3 lg:sticky lg:top-2 lg:self-start lg:border-r" data-testid="raamstudio-opening-numbers">
             <p className="text-sm font-medium">Nummering</p>
             <label className="mt-2 block text-xs text-muted-foreground">
               Verdieping / code
               <Input className="mt-1 h-8" value={floor} onChange={(event) => setFloor(event.target.value)} data-testid="raamstudio-floor" />
             </label>
             {draft.openings.length ? (
-              <ul className="mt-3 space-y-1" data-testid="raamstudio-openings">
+              <ul className="mt-3 min-h-0 flex-1 space-y-1 overflow-auto" data-testid="raamstudio-openings">
                 {draft.openings.map((opening, index) => (
-                  <li key={`${opening.number}-${index}`} className="flex items-center gap-1">
-                    <span className="w-12 shrink-0 text-xs font-medium" data-testid="raamstudio-opening-number" data-number={opening.number}>{opening.number}</span>
+                  <li key={index} className="flex items-center gap-1">
+                    <OpeningNumberField key={`${index}:${opening.number}`} number={opening.number} onCommit={(value) => commitOpeningNumber(index, value)} />
                     <button type="button" className="ml-auto text-[11px] text-muted-foreground underline" onClick={() => touch({ ...draft, openings: draft.openings.filter((_, item) => item !== index) })}>Weg</button>
                   </li>
                 ))}
@@ -1060,7 +1139,14 @@ export function RaamstudioWorkspace({
           </div>
         ) : null}
 
-        <div className="flex min-h-[520px] min-w-0 flex-col overflow-auto bg-neutral-100" data-testid="raamstudio-plan-view">
+        <div
+          className={cn(
+            "bg-neutral-100",
+            step === "grondplan" ? pinnedPlanClass : "flex min-h-[520px] min-w-0 flex-col overflow-auto",
+          )}
+          data-testid="raamstudio-plan-view"
+          data-pinned={step === "grondplan" ? "true" : undefined}
+        >
           {step === "tekeningen" && pageCount > 1 ? (
             <div className="flex items-center gap-2 border-b border-black/10 bg-white px-2 py-1.5">
               <Button type="button" size="sm" variant="outline" disabled={page <= 0} onClick={() => setPage((value) => value - 1)}>Vorige pagina</Button>
@@ -1076,6 +1162,7 @@ export function RaamstudioWorkspace({
               onPlace={placeOnClip}
               onMove={(id, x, y) => moveMark(id, { x, y })}
               onRemove={removeClipNumber}
+              fitFrames
               notice={floorShown.fromFile ? fileNotice : undefined}
               fromFile={floorShown.fromFile}
               emptyText="Duid eerst in stap 1 een grondplan aan. Gevels en snedes staan hier niet."
@@ -1156,8 +1243,8 @@ export function RaamstudioWorkspace({
         </div>
 
         {step === "gevels" || step === "maten" || step === "raaminfo" ? (
-          <aside className="flex max-h-[calc(100dvh-7.5rem)] min-h-0 flex-col border-black/10 bg-white lg:sticky lg:top-2 lg:border-l" data-testid="raamstudio-floor-overview">
-            <div className="px-3 pt-3">
+          <aside className={cn(pinnedPlanClass, "border-black/10 bg-white lg:border-l")} data-testid="raamstudio-floor-overview" data-pinned="true">
+            <div className="shrink-0 px-3 pt-3">
               <p className="text-sm font-medium">Grondplannen</p>
               <p className="text-xs text-muted-foreground">Overzicht met de nummers. Hier plaats je niets.</p>
             </div>
@@ -1166,6 +1253,7 @@ export function RaamstudioWorkspace({
               planNames={draft.drawings.map((drawing) => drawing.planName)}
               numbers={clipNumbers(draft)}
               testId="raamstudio-floor-overview-board"
+              fitFrames
               notice={floorShown.fromFile ? fileNotice : undefined}
               fromFile={floorShown.fromFile}
               emptyText="Duid eerst in stap 1 een grondplan aan."
@@ -1259,6 +1347,8 @@ export function RaamstudioWorkspace({
           <div className="flex h-[min(820px,90vh)] w-[min(1000px,96vw)] flex-col rounded-xl bg-white p-3 shadow-xl">
             <p className="text-sm font-medium">PDF-voorbeeld</p>
             <iframe title="PDF-voorbeeld" src={previewUrl} className="mt-2 min-h-0 flex-1 rounded border" data-testid="raamstudio-pdf-frame" />
+            {error ? <p role="alert" className="mt-2 text-sm text-destructive" data-testid="raamstudio-error">{error}</p> : null}
+            {status.startsWith("PDF opgeslagen") ? <p className="mt-2 text-sm" data-testid="raamstudio-pdf-saved">{status}</p> : null}
             <div className="mt-3 flex justify-end gap-2">
               <Button type="button" size="sm" variant="outline" onClick={closePreview}>Sluiten</Button>
               <Button type="button" size="sm" disabled={pdfBusy} data-testid="raamstudio-pdf-save" onClick={() => void savePreview()}>Opslaan in dossier</Button>
@@ -1266,7 +1356,7 @@ export function RaamstudioWorkspace({
           </div>
         </div>
       ) : null}
-      {error ? <p role="alert" className="px-3 py-2 text-sm text-destructive" data-testid="raamstudio-error">{error}</p> : null}
+      {!previewUrl && error ? <p role="alert" className="px-3 py-2 text-sm text-destructive" data-testid="raamstudio-error">{error}</p> : null}
     </section>
   );
 }
@@ -1336,15 +1426,6 @@ function ClipStack({
 
 function round(value: number): number {
   return Math.round(value * 10000) / 10000;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const step = 0x8000;
-  for (let index = 0; index < bytes.length; index += step) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + step));
-  }
-  return btoa(binary);
 }
 
 function visibleClips(

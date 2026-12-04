@@ -305,10 +305,40 @@ export function raamstudioDocumentName(number: string | null): string {
 
 export const RAAMSTUDIO_EXPORT_DESCRIPTION = "RaamStudio-onderaansluitingen";
 
-/** The PDF of this last step, stored beside the project file in Documentbeheer. */
+/** Bestanden → Fotos. That folder is already on the dossier file list. */
+export const RAAMSTUDIO_EXPORT_CATEGORY = "FOTOS" as const;
+
+/** The PDF of this last step, stored on the dossier under Fotos. */
 export function raamstudioExportName(number: string | null): string {
   const safe = clean(number ?? "", 80).replace(/[<>:"/\\|?*]/g, "_") || "dossier";
   return `RaamStudio ${safe} onderaansluitingen.pdf`;
+}
+
+/**
+ * Change one placed raamnummer. Gevels, maten and raaminfo follow when no other
+ * opening still uses the old code. Null means the code is empty or already used.
+ * The same draft means nothing changed. No opening is added.
+ */
+export function renameOpeningNumber(draft: WorkspaceDraft, index: number, raw: string): WorkspaceDraft | null {
+  const opening = draft.openings[index];
+  if (!opening) return null;
+  const number = clean(raw, 40);
+  if (!number) return null;
+  if (number === opening.number) return draft;
+  if (draft.openings.some((item, itemIndex) => itemIndex !== index && item.number === number)) return null;
+  const previous = opening.number;
+  const openings = draft.openings.slice();
+  openings[index] = { ...opening, number };
+  const stillUsed = openings.some((item) => item.number === previous);
+  const nextNumber = (value: string) => (!stillUsed && value === previous ? number : value);
+  return {
+    ...draft,
+    openings,
+    facades: draft.facades.map((item) => ({ ...item, number: nextNumber(item.number) })),
+    sizes: draft.sizes.map((item) => ({ ...item, number: nextNumber(item.number) })),
+    measurePlaces: draft.measurePlaces?.map((item) => ({ ...item, number: nextNumber(item.number) })),
+    raaminfo: draft.raaminfo.map((item) => ({ ...item, number: nextNumber(item.number) })),
+  };
 }
 
 /** MainWindow.next_number: the next raamnummer on a floor. */
