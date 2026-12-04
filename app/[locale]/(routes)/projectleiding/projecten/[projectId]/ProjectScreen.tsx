@@ -8,12 +8,16 @@ import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
 import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-tasks";
 import type { ProjectFollowUpLine, ProjectScreenAddress, ProjectScreenData } from "@/lib/sales/projects";
+import type { RaamficheBoard } from "@/lib/projectleiding/raamfiches";
+import { positieoverzichtFiles } from "@/lib/projectleiding/positieoverzicht";
 import { DossierFiles } from "../../../crm/dossiers/[dossierId]/DossierFiles";
 import { ProjectDossierFields } from "./ProjectDossierFields";
 import { CheckInField, ProjectNotesField, ProjectSpecFields } from "./ProjectOverviewFields";
 import { PlanningWorkDays } from "./PlanningWorkDays";
 import { ServiceDossierBlock } from "@/components/service/ServiceDossierBlock";
 import type { ServiceBlock } from "@/lib/service/data";
+import { Positieoverzicht } from "./Positieoverzicht";
+import { Raamfiches } from "./Raamfiches";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -187,17 +191,21 @@ function ProjectSections({
   );
 }
 
+const emptyRaamfiches: RaamficheBoard = { status: "missing-file", documentId: null, fiches: [] };
+
 export async function ProjectScreen({
   project,
   tasks,
   assignees,
   currentUserId,
+  raamfiches = emptyRaamfiches,
   serviceDossiers,
 }: {
   project: ProjectScreenData;
   tasks: FollowUpTaskRow[];
   assignees: FollowUpAssignee[];
   currentUserId: string;
+  raamfiches?: RaamficheBoard;
   serviceDossiers?: ServiceBlock;
 }) {
   const t = await getTranslations("Sales");
@@ -344,6 +352,26 @@ export async function ProjectScreen({
                   <GridValue label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
                   <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
                 </div>
+              </section>
+            ),
+          },
+          {
+            id: "raamfiches",
+            label: "Raamfiches",
+            content: (
+              <Raamfiches
+                projectId={project.id}
+                board={raamfiches}
+                locked={project.status === "VERLOREN"}
+              />
+            ),
+          },
+          {
+            id: "positieoverzicht",
+            label: "Positieoverzicht",
+            content: (
+              <section className="tilo-frame p-3" data-testid="project-positieoverzicht">
+                <Positieoverzicht files={positieoverzichtFiles(project.documents)} />
               </section>
             ),
           },

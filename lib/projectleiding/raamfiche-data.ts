@@ -1,0 +1,222 @@
+import { randomUUID } from "crypto";
+import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+
+import { writeAuditLog } from "@/lib/audit-log";
+import type { AuthzUser } from "@/lib/authz";
+import { AuthorizationError } from "@/lib/authz/errors";
+import { assertCanWriteOpportunity, opportunityReadScopeWhere } from "@/lib/authz/scopes/crm";
+import { documentFileRoute } from "@/lib/documents/file-key";
+import { newDocumentFile } from "@/lib/documents/new-document-file";
+import { readDocumentBytesById } from "@/lib/documents/read-bytes";
+import { MINIO_BUCKET, minioClient } from "@/lib/minio";
+import { prismadb } from "@/lib/prisma";
+import { RAAMSTUDIO_DOCUMENT_DESCRIPTION } from "@/lib/raamstudio/workspace-model";
+import { plansOnDossier } from "@/lib/raamstudio/dossier-plans";
+import { ProjectJsonError, replaceProjectJson } from "@/lib/raamstudio/project-archive";
+import { RaamstudioFileError, readRaamstudioPayload } from "@/lib/raamstudio/read-project";
+import { planPageBox } from "@/lib/raamstudio/render-plan-page";
+import { SalesError } from "@/lib/sales/errors";
+import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
+import {
+  planPagesToMeasure,
+  raamfichesFromPayload,
+  withProjectleaderNote,
+  type PageBox,
+  type RaamficheBoard,
+} from "./raamfiches";
+import { isWerffotoFileName, parseStoredPhotos } from "./werffoto-numbering";
+
+const RAAMSTUDIO_MIME = "application/zip";
+
+const EMPTY_BOARD: RaamficheBoard = { status: "missing-file", documentId: null, fiches: [] };
+
+function denyPartner(user: AuthzUser) {
+  if (user.role === "partner") throw new SalesError("forbidden");
+}
+
+function projectReadWhere(user: AuthzUser) {
+  if (projectLeaderNameForUser(user)) return { deletedAt: null };
+  return opportunityReadScopeWhere(user);
+}
+
+async function guardProjectWrite(user: AuthzUser, projectId: string) {
+  if (projectLeaderNameForUser(user)) return;
+  try {
+    await assertCanWriteOpportunity(user, projectId);
+  } catch (error) {
+    if (error instanceof AuthorizationError) throw new SalesError("forbidden");
+    throw error;
+  }
+}
+
+type StoredDocument = {
+  id: string;
+  name: string;
+  category: string | null;
+  description: string | null;
+  key: string | null;
+};
+
+async function projectDocuments(user: AuthzUser, projectId: string) {
+  denyPartner(user);
+  return prismadb.crm_Opportunities.findFirst({
+    where: {
+      id: projectId,
+      is_dossier: true,
+      execution_project_number: { not: null },
+      ...projectReadWhere(user),
+    },
+    select: {
+      id: true,
+      dossier_status: true,
+      documents: {
+        where: { document: { deletedAt: null } },
+        select: {
+          document: {
+            select: {
+              id: true,
+              document_name: true,
+              filing_category: true,
+              document_system_type: true,
+              description: true,
+              key: true,
+            },
+          },
+        },
+      },
+      werffoto_numbering: { select: { photos: true } },
+    },
+  });
+}
+
+function storedDocuments(row: NonNullable<Awaited<ReturnType<typeof projectDocuments>>>): StoredDocument[] {
+  return row.documents.map((link) => ({
+    id: link.document.id,
+    name: link.document.document_name,
+    category: link.document.filing_category ?? link.document.document_system_type,
+    description: link.document.description,
+    key: link.document.key,
+  }));
+}
+
+function tcRaamFile(documents: readonly StoredDocument[]): StoredDocument | null {
+  const files = documents.filter((document) => document.name.toLowerCase().endsWith(".tc-raam"));
+  return files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION && document.name.startsWith("RaamStudio "))
+    ?? files.find((document) => document.description === RAAMSTUDIO_DOCUMENT_DESCRIPTION)
+    ?? files.find((document) => document.name.startsWith("RaamStudio "))
+    ?? files[0]
+    ?? null;
+}
+
+async function pageBoxes(
+  payload: Record<string, unknown>,
+  plans: { id: string; name: string }[],
+): Promise<Map<string, PageBox>> {
+  const boxes = new Map<string, PageBox>();
+  const requests = planPagesToMeasure(payload, plans).slice(0, 8);
+  const bytesById = new Map<string, Buffer>();
+  for (const request of requests) {
+    let bytes = bytesById.get(request.documentId);
+    if (!bytes) {
+      const read = await readDocumentBytesById(request.documentId).catch(() => null);
+      if (!read) continue;
+      bytes = read;
+      bytesById.set(request.documentId, bytes);
+    }
+    const box = await planPageBox(bytes, request.page).catch(() => null);
+    if (box) boxes.set(`${request.documentId}:${request.page - 1}`, box);
+  }
+  return boxes;
+}
+
+/** Windows from the linked dossier's .tc-raam. An empty board when that file is absent. */
+export async function getRaamfiches(user: AuthzUser, projectId: string): Promise<RaamficheBoard> {
+  if (user.role === "partner") return EMPTY_BOARD;
+  const row = await projectDocuments(user, projectId);
+  if (!row) return EMPTY_BOARD;
+  const documents = storedDocuments(row);
+  const file = tcRaamFile(documents);
+  if (!file) return EMPTY_BOARD;
+  const bytes = await readDocumentBytesById(file.id).catch(() => null);
+  if (!bytes) return { status: "unreadable", documentId: file.id, fiches: [] };
+  let payload: Record<string, unknown>;
+  try {
+    payload = await readRaamstudioPayload(bytes);
+  } catch (error) {
+    if (error instanceof RaamstudioFileError) return { status: "unreadable", documentId: file.id, fiches: [] };
+    throw error;
+  }
+  const plans = plansOnDossier(documents).filter((plan) => plan.kind === "plan").map((plan) => ({ id: plan.id, name: plan.name }));
+  const stored = parseStoredPhotos(row.werffoto_numbering?.photos);
+  const annotations = new Map(stored.map((photo) => [photo.documentId, photo.annotations]));
+  const photos = documents.filter((document) => isWerffotoFileName(document.name)).map((document) => ({
+    documentId: document.id,
+    name: document.name,
+    url: documentFileRoute(document.id),
+    annotations: annotations.get(document.id) ?? [],
+  }));
+  const boxes = await pageBoxes(payload, plans);
+  const fiches = raamfichesFromPayload(payload, plans, photos, boxes);
+  return {
+    status: fiches.length ? "ready" : "empty",
+    documentId: file.id,
+    fiches,
+  };
+}
+
+/** Store one remark in the .tc-raam. Unknown window numbers are refused. */
+export async function saveRaamficheNote(user: AuthzUser, projectId: string, number: string, note: string): Promise<void> {
+  denyPartner(user);
+  await guardProjectWrite(user, projectId);
+  if (typeof note !== "string" || typeof number !== "string") throw new SalesError("invalidNumber");
+  const row = await projectDocuments(user, projectId);
+  if (!row) throw new SalesError("notFound");
+  if (row.dossier_status === "VERLOREN") throw new SalesError("terminal");
+  const documents = storedDocuments(row);
+  const file = tcRaamFile(documents);
+  if (!file) throw new SalesError("missingFile");
+  const bytes = await readDocumentBytesById(file.id);
+  if (!bytes) throw new SalesError("missingFile");
+  let payload: Record<string, unknown>;
+  try {
+    payload = await readRaamstudioPayload(bytes);
+  } catch {
+    throw new SalesError("unreadable");
+  }
+  const next = withProjectleaderNote(payload, number, note);
+  if (!next) throw new SalesError("invalidNumber");
+  let archive: Buffer;
+  try {
+    archive = replaceProjectJson(bytes, next);
+  } catch (error) {
+    if (error instanceof ProjectJsonError) throw new SalesError("file");
+    throw error;
+  }
+  if (!MINIO_BUCKET) throw new SalesError("file");
+  const key = `documents/${randomUUID()}.tc-raam`;
+  const stored = await newDocumentFile(key);
+  await minioClient.send(new PutObjectCommand({
+    Bucket: MINIO_BUCKET,
+    Key: key,
+    Body: archive,
+    ContentType: RAAMSTUDIO_MIME,
+  }));
+  await prismadb.documents.update({
+    where: { id: file.id },
+    data: {
+      ...stored,
+      size: archive.length,
+      document_file_mimeType: RAAMSTUDIO_MIME,
+    },
+  });
+  if (file.key && file.key !== key) {
+    await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: file.key })).catch(() => undefined);
+  }
+  await writeAuditLog({
+    entityType: "opportunity",
+    entityId: projectId,
+    action: "updated",
+    changes: [{ field: "raamfiche_note", old: null, new: number.trim() }],
+    userId: user.id,
+  });
+}
