@@ -6,6 +6,7 @@ import {
   WORKSPACE_STEPS,
   buildRaamstudioPayload,
   nextWindowNumber,
+  renameOpeningNumber,
   normalizeDraft,
   openingStep,
   raamstudioDocumentName,
@@ -44,6 +45,32 @@ describe("RaamStudio workspace file", () => {
     expect(nextWindowNumber(null, "0")).toBe("0.1");
     expect(nextWindowNumber("0.1", "0")).toBe("0.2");
     expect(nextWindowNumber("0.2a", "0")).toBe("0.2b");
+  });
+
+  it("renames a placed opening and keeps the same windows", () => {
+    const renamed = renameOpeningNumber({
+      ...draft,
+      measurePlaces: [{ number: "0.1", orientation: "width", dx: 0.1, dy: 0.2 }],
+    }, 0, "0.3");
+    expect(renamed).not.toBeNull();
+    expect(renamed!.openings).toEqual([{ planName: plans[0], floor: "0", number: "0.3" }]);
+    expect(renamed!.facades).toEqual([{ planName: plans[1], number: "0.3" }]);
+    expect(renamed!.sizes).toEqual([{ number: "0.3", orientation: "width", valueMm: "1200" }]);
+    expect(renamed!.raaminfo).toEqual([{ number: "0.3", category: "Onderaansluiting", text: "Rubber" }]);
+    expect(renamed!.measurePlaces).toEqual([{ number: "0.3", orientation: "width", dx: 0.1, dy: 0.2 }]);
+    expect(renamed!.openings).toHaveLength(draft.openings.length);
+    expect(draft.openings[0].number).toBe("0.1");
+  });
+
+  it("leaves the placed number when the new code is empty or already used", () => {
+    expect(renameOpeningNumber(draft, 0, "  ")).toBeNull();
+    expect(renameOpeningNumber(draft, 0, "0.1")).toBe(draft);
+    const two: WorkspaceDraft = {
+      ...draft,
+      openings: [...draft.openings, { planName: plans[0], floor: "1", number: "1.2" }],
+    };
+    expect(renameOpeningNumber(two, 0, "1.2")).toBeNull();
+    expect(two.openings.map((item) => item.number)).toEqual(["0.1", "1.2"]);
   });
 
   it("opens on Tekeningen, where gevels are marked, and skips the PDF step", () => {

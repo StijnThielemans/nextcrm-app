@@ -4,7 +4,6 @@ import { writeAuditLog } from "@/lib/audit-log";
 import type { AuthzUser } from "@/lib/authz/session";
 import { isManagerOrAdmin } from "@/lib/authz/roles";
 import { accountReadScopeWhere, opportunityReadScopeWhere } from "@/lib/authz/scopes/crm";
-import { newDocumentFile } from "@/lib/documents/new-document-file";
 import { allocateNumber } from "@/lib/orders/numbering";
 import { OrderError } from "@/lib/orders/types";
 import { isAccountRole, isVatChoice, type AccountRole, type VatChoice } from "@/lib/sales/aanvraag-fields";
@@ -1010,6 +1009,7 @@ export async function registerServiceEmail(user: AuthzUser, dossierId: string, i
 async function storeDocument(user: AuthzUser, file: ServiceFileInput, systemType: "PHOTO" | "OTHER") {
   let stored: { key: string; document_file_url: string };
   try {
+    const { newDocumentFile } = await import("@/lib/documents/new-document-file");
     stored = await newDocumentFile(file.key);
   } catch {
     throw new ServiceError("fileInvalid");

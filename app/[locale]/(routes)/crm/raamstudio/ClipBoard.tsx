@@ -99,7 +99,7 @@ export function ClipBoard({
   }
   return (
     <div className={fitFrames ? "flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3" : "min-h-0 flex-1 space-y-3 overflow-auto p-3"} data-testid={testId} data-fit={fitFrames ? "true" : "false"} data-from-file={fromFile ? "true" : "false"}>
-      {notice ? <p className="text-xs text-muted-foreground" data-testid="raamstudio-plan-fallback">{notice}</p> : null}
+      {notice ? <p className="shrink-0 text-xs text-muted-foreground" data-testid="raamstudio-plan-fallback">{notice}</p> : null}
       {clips.map((clip) => (
         <ClipCard
           key={`${clip.planId}-${clip.page}-${clip.index}`}
@@ -259,7 +259,7 @@ function ClipCard({
       const frame = frameRef.current;
       if (!frame) return;
       const over = event.target instanceof Node && frame.contains(event.target);
-      if (!event.ctrlKey && !event.metaKey) return;
+      if (fill || (!event.ctrlKey && !event.metaKey)) return;
       if (!over) return;
       event.preventDefault();
       if (event.buttons !== 0 || !event.deltaY) return;
@@ -276,7 +276,7 @@ function ClipCard({
     };
     window.addEventListener("wheel", onWheel, { passive: false, capture: true });
     return () => window.removeEventListener("wheel", onWheel, { capture: true });
-  }, []);
+  }, [fill]);
   const visible = numbers.flatMap((number) => {
     if (number.planName !== planName || number.page !== clip.page) return [];
     const placed = localPointInClip(clip.rect, number.x, number.y);
@@ -306,17 +306,19 @@ function ClipCard({
   }
 
   return (
-    <article className={fill ? "flex min-h-[220px] flex-1 flex-col rounded-lg border border-black/10 bg-white p-2" : "rounded-lg border border-black/10 bg-white p-2"} data-testid="raamstudio-clip-view" data-clip-name={clip.name} data-clip-kind={clip.kind}>
+    <article className={fill ? "flex min-h-0 flex-1 flex-col rounded-lg border border-black/10 bg-white p-2" : "rounded-lg border border-black/10 bg-white p-2"} data-testid="raamstudio-clip-view" data-clip-name={clip.name} data-clip-kind={clip.kind}>
       <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2">
         <p className="text-sm font-medium">{clip.name} <span className="font-normal text-muted-foreground">· {clip.kind}</span></p>
-        <div className="ml-auto flex items-center gap-1">
-          <button type="button" className="rounded border px-2 py-0.5 text-sm" aria-label="Uitzoomen" onClick={() => setZoom((value) => clampZoom(value - 0.25))}>−</button>
-          <button type="button" className="rounded border px-2 py-0.5 text-xs" onClick={() => { zoomAnchor.current = null; setZoom(1); const frame = frameRef.current; if (frame) { frame.scrollLeft = 0; frame.scrollTop = 0; } }}>Passend</button>
-          <button type="button" className="rounded border px-2 py-0.5 text-sm" aria-label="Inzoomen" onClick={() => setZoom((value) => clampZoom(value + 0.25))}>+</button>
-          <span className="w-10 text-right text-xs" data-testid="raamstudio-clip-zoom">{Math.round(zoom * 100)}%</span>
-        </div>
+        {fill ? null : (
+          <div className="ml-auto flex items-center gap-1">
+            <button type="button" className="rounded border px-2 py-0.5 text-sm" aria-label="Uitzoomen" onClick={() => setZoom((value) => clampZoom(value - 0.25))}>−</button>
+            <button type="button" className="rounded border px-2 py-0.5 text-xs" onClick={() => { zoomAnchor.current = null; setZoom(1); const frame = frameRef.current; if (frame) { frame.scrollLeft = 0; frame.scrollTop = 0; } }}>Passend</button>
+            <button type="button" className="rounded border px-2 py-0.5 text-sm" aria-label="Inzoomen" onClick={() => setZoom((value) => clampZoom(value + 0.25))}>+</button>
+            <span className="w-10 text-right text-xs" data-testid="raamstudio-clip-zoom">{Math.round(zoom * 100)}%</span>
+          </div>
+        )}
       </div>
-      <div ref={frameRef} className={fill ? "min-h-0 flex-1 overflow-auto" : "overflow-auto"} style={fill ? { padding: FRAME_PAD } : { height: aspect ? frameHeight : undefined, minHeight: aspect ? undefined : frameHeight, padding: FRAME_PAD }} data-testid="raamstudio-clip-scroll">
+      <div ref={frameRef} className={fill ? "min-h-0 flex-1 overflow-hidden" : "overflow-auto"} style={fill ? { padding: FRAME_PAD } : { height: aspect ? frameHeight : undefined, minHeight: aspect ? undefined : frameHeight, padding: FRAME_PAD }} data-testid="raamstudio-clip-scroll" data-overflow={fill ? "hidden" : "auto"}>
       <div className="relative overflow-hidden bg-neutral-100" style={{ width: sheetWidth, height: sheetHeight, marginInline: zoom <= 1 ? "auto" : undefined }} data-testid="raamstudio-clip-sheet" data-zoom={zoom}>
         <canvas
           ref={canvasRef}
@@ -493,7 +495,7 @@ function ClipCard({
         </div>
       </div>
       </div>
-      {onRemove ? (
+      {onRemove && !fill ? (
         <ul className="mt-2 space-y-1">
           {visible.map((number) => (
             <li key={number.id} className="flex items-center justify-between text-xs">

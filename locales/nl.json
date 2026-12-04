@@ -1082,6 +1082,7 @@
     "overview": "Overzicht",
     "history": "Historiek",
     "noDossiers": "Nog geen offertedossiers.",
+    "noAccountProjects": "Nog geen projecten.",
     "noDossiersFound": "Geen dossiers gevonden.",
     "noQuotes": "Nog geen offertes.",
     "noQuotesFound": "Geen offertes gevonden.",
@@ -1246,6 +1247,7 @@
       "GEWONNEN": "Gewonnen",
       "VERLOREN": "Verloren",
       "PROJECT_MAKEN": "Project maken",
+      "PROJECT": "Project",
       "AFSLUITING": "Gewonnen / Verloren"
     },
     "dossierStatus": {

@@ -978,6 +978,7 @@
     "overview": "Aperçu",
     "history": "Historique",
     "noDossiers": "Pas encore de dossiers d'offre.",
+    "noAccountProjects": "Pas encore de projets.",
     "noDossiersFound": "Aucun dossier trouvé.",
     "noQuotes": "Pas encore d'offres.",
     "noQuotesFound": "Aucune offre trouvée.",
@@ -1142,6 +1143,7 @@
       "GEWONNEN": "Gagné",
       "VERLOREN": "Perdu",
       "PROJECT_MAKEN": "Créer le projet",
+      "PROJECT": "Projet",
       "AFSLUITING": "Gagné / Perdu"
     },
     "dossierStatus": {

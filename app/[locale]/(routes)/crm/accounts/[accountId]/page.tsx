@@ -12,6 +12,7 @@ import { Link } from "@/i18n/navigation";
 import { crm_Accounts } from "@prisma/client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { listProjectsForAccount } from "@/lib/sales/projects";
 import { listDossiersForAccount } from "@/lib/sales/service";
 import { serviceBlockForAccount } from "@/lib/service/data";
 import { ServiceDossierBlock } from "@/components/service/ServiceDossierBlock";
@@ -35,6 +36,7 @@ const AccountDetailPage = async (props: AccountDetailPageProps) => {
   // snapshot_rate are Prisma Decimals. Client views cannot receive those.
   const account: crm_Accounts | null = serializeDecimals(await getAccount(accountId));
   const dossiers = actorUser.role === "partner" ? [] : await listDossiersForAccount(actorUser, accountId);
+  const projects = actorUser.role === "partner" ? [] : await listProjectsForAccount(actorUser, accountId);
   const service = actorUser.role === "partner" ? null : await serviceBlockForAccount(actorUser, accountId);
 
   const sales = await getTranslations("Sales");
@@ -80,6 +82,42 @@ const AccountDetailPage = async (props: AccountDetailPageProps) => {
               {dossiers.length === 0 && (
                 <tr>
                   <td colSpan={3} className="py-2.5 text-muted-foreground">{sales("noDossiers")}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </section>
+        <section className="tilo-frame p-3 text-sm" data-testid="account-projects">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-medium">
+              <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+              {sales("projects")}
+            </h2>
+          </div>
+          <table className="tilo-grid w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs font-medium text-muted-foreground">
+                <th className="py-2 font-medium">{sales("executionProjectNumber")}</th>
+                <th className="py-2 font-medium">{sales("name")}</th>
+                <th className="py-2 font-medium">{sales("status")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {projects.map((row) => {
+                const statusKey = `steps.${row.status}`;
+                return (
+                  <tr key={row.id} className="border-b last:border-0">
+                    <td className="py-2.5">
+                      <Link className="font-medium underline underline-offset-4" href={`/projectleiding/projecten/${row.id}`}>{row.projectNumber}</Link>
+                    </td>
+                    <td className="py-2.5">{row.name?.trim() ? row.name : "—"}</td>
+                    <td className="py-2.5">{sales.has(statusKey) ? sales(statusKey) : row.status}</td>
+                  </tr>
+                );
+              })}
+              {projects.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="py-2.5 text-muted-foreground">{sales("noAccountProjects")}</td>
                 </tr>
               )}
             </tbody>

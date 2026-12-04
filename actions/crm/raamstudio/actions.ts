@@ -27,12 +27,19 @@ export async function saveRaamstudioProjectAction(dossierId: string, draft: Work
   }
 }
 
-export async function saveRaamstudioExportPdfAction(dossierId: string, pdfBase64: string) {
+export async function saveRaamstudioExportPdfAction(
+  dossierId: string,
+  file: { key: string; size: number; mimeType: string },
+) {
   try {
     const user = await requireAuthenticated();
-    const saved = await saveRaamstudioExportPdf(user, dossierId, pdfBase64);
+    const saved = await saveRaamstudioExportPdf(user, dossierId, file);
     revalidatePath("/[locale]/(routes)/crm/raamstudio", "page");
+    revalidatePath("/[locale]/(routes)/crm/dossiers", "page");
     revalidatePath("/[locale]/(routes)/crm/dossiers/[dossierId]", "page");
+    revalidatePath("/[locale]/(routes)/projectleiding/projecten", "page");
+    revalidatePath("/[locale]/(routes)/projectleiding/projecten/[projectId]", "page");
+    revalidatePath("/[locale]/(routes)/projectleiding/dashboard", "page");
     return saved;
   } catch (error) {
     if (error instanceof AuthenticationError || error instanceof AuthorizationError) {

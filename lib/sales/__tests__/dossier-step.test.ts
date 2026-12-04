@@ -76,16 +76,24 @@ describe("dossier status stepper", () => {
     ]);
   });
 
-  it("makes Project maken current only when a project was actually created", () => {
-    const view = labels({
+  it("shows Project as the current step once a project exists", () => {
+    const input = {
       hasDocuments: true,
       sentAt: "2026-11-01T00:00:00.000Z",
       status: "GEWONNEN",
       projectCreated: true,
-    });
-    expect(view.current).toBe("Project maken");
+    };
+    const view = labels(input);
+    expect(view.current).toBe("Project");
     expect(view.steps.at(-2)).toBe("Gewonnen:complete");
-    expect(view.steps.at(-1)).toBe("Project maken:current");
+    expect(view.steps.at(-1)).toBe("Project:current");
+    expect(currentDossierStep({ ...input, now })).toBe("PROJECT");
+  });
+
+  it("keeps Gewonnen current while Project maken is still the next step", () => {
+    const input = { hasDocuments: true, sentAt: "2026-11-01T00:00:00.000Z", status: "GEWONNEN" };
+    expect(currentDossierStep({ ...input, now })).toBe("GEWONNEN");
+    expect(currentDossierStep({ ...input, projectCreated: false, now })).toBe("GEWONNEN");
   });
 
   it("puts a reopened dossier back on the step of its quotes", () => {
