@@ -33,6 +33,15 @@ import { DataTableToolbar } from "@/app/[locale]/(routes)/crm/accounts/table-com
 import { useTableLayout } from "@/components/crm/use-table-layout";
 import type { TableId } from "@/lib/sales/table-layout";
 
+function columnLabel(
+  labelKey: string | undefined,
+  header: unknown,
+  t: { (key: string): string; has: (key: string) => boolean },
+) {
+  if (labelKey && t.has(labelKey)) return t(labelKey);
+  return typeof header === "string" ? header : "";
+}
+
 function SortableHead({ id, children }: { id: string; children: React.ReactNode }) {
   const t = useTranslations("Sales");
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
@@ -79,6 +88,7 @@ export function CrmListTable<TData>({
   emptyMessage: string;
   actions?: ReactNode;
 }) {
+  const t = useTranslations("Sales");
   const layout = useTableLayout(tableId);
   const [rowSelection, setRowSelection] = useState({});
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -158,7 +168,7 @@ export function CrmListTable<TData>({
           <div className="tilo-frame overflow-hidden">
             <div className="overflow-x-auto">
             <DndContext id={`${tableId}-columns`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-              <Table className="tilo-grid" data-testid={tableTestId}>
+              <Table className="tilo-grid tilo-stack" data-testid={tableTestId}>
                 <TableHeader>
                   {table.getHeaderGroups().map((headerGroup) => (
                     <TableRow key={headerGroup.id}>
@@ -184,7 +194,7 @@ export function CrmListTable<TData>({
                         data-project-number={tableId === "projects" || tableId === "werffotos" ? String((row.original as { projectNumber?: string }).projectNumber ?? "") : undefined}
                       >
                         {row.getVisibleCells().map((cell) => (
-                          <TableCell key={cell.id} className="whitespace-nowrap px-3 py-3 text-base md:px-2.5 md:py-1.5 md:text-[0.8125rem]">
+                          <TableCell key={cell.id} data-label={columnLabel(cell.column.columnDef.meta?.labelKey, cell.column.columnDef.header, t)} className="px-3 py-3 text-base md:whitespace-nowrap md:px-2.5 md:py-1.5 md:text-[0.8125rem]">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </TableCell>
                         ))}

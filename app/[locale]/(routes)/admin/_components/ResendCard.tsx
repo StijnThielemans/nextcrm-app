@@ -16,7 +16,7 @@ const ResendCard = async () => {
   const resend_key = await getResendKeyStatus();
 
   return (
-    <Card className="min-w-[350px] max-w-[450px]">
+    <Card className="w-full min-w-0 max-w-[450px]">
       <CardHeader className="text-lg">
         <CardTitle>Resend.com - API Key</CardTitle>
         <CardDescription className="text-xs">

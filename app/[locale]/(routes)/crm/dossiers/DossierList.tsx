@@ -18,7 +18,7 @@ export function DossierList({ rows, title }: { rows: DossierSearchRow[]; title: 
       data={rows}
       title={title}
       actions={
-        <Button size="sm" className="h-8 rounded-full px-3 text-xs" asChild>
+        <Button size="sm" className="h-11 rounded-full px-3 text-sm md:h-8 md:text-xs" asChild>
           <Link href="/crm/aanvraag">{t("newRequestPlus")}</Link>
         </Button>
       }

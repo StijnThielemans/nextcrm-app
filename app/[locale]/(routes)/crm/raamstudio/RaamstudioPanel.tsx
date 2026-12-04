@@ -165,7 +165,7 @@ function ProjectCard({ fileName, project }: { fileName: string | null; project: 
           <h3 className="text-sm font-medium">Genummerde posities</h3>
           {project.positions.length ? (
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-sm" data-testid="raamstudio-positions">
+              <table className="tilo-stack w-full text-base md:text-sm" data-testid="raamstudio-positions">
                 <thead>
                   <tr className="border-b text-left text-xs text-muted-foreground">
                     {columns.map((column) => (
@@ -177,7 +177,7 @@ function ProjectCard({ fileName, project }: { fileName: string | null; project: 
                   {project.positions.map((position) => (
                     <tr key={position.number} className="border-b border-black/[0.06] align-top">
                       {columns.map((column) => (
-                        <td key={column.key} className="py-2 pr-4">
+                        <td key={column.key} className="py-2 pr-4" data-label={column.label}>
                           {column.key === "number" ? (
                             <div>
                               <div>{position.number}</div>

@@ -55,10 +55,10 @@ export default async function ServiceDossiersPage(props: {
           <option value="today">Vandaag</option>
           <option value="late">Te laat</option>
         </select>
-        <button type="submit" className="h-9 rounded bg-[#008080] px-3 text-sm text-white">Zoeken</button>
+        <button type="submit" className="h-11 rounded bg-[hsl(var(--tilo-deep))] px-3 text-base text-white md:h-9 md:text-sm">Zoeken</button>
       </form>
       <div className="tilo-frame overflow-x-auto p-3">
-        <table className="tilo-grid w-full text-sm" data-testid="service-table">
+        <table className="tilo-grid tilo-stack w-full text-base md:text-sm" data-testid="service-table">
           <thead>
             <tr className="border-b text-left text-xs font-medium text-muted-foreground">
               <th className="py-2 font-medium">Nummer</th>
@@ -75,17 +75,17 @@ export default async function ServiceDossiersPage(props: {
           <tbody>
             {rows.map((row) => (
               <tr key={row.id} className="border-b last:border-0">
-                <td className="py-2.5">
+                <td className="py-2.5" data-label="Nummer">
                   <Link className="font-medium underline underline-offset-4" href={`/dienst-na-verkoop/dossiers/${row.id}`}>{row.number}</Link>
                 </td>
-                <td className="py-2.5">{row.customer}</td>
-                <td className="py-2.5">{row.projectNumber || "—"}</td>
-                <td className="py-2.5">{row.title}</td>
-                <td className="py-2.5">{row.originLabel}</td>
-                <td className="py-2.5">{row.statusLabel}</td>
-                <td className="py-2.5">{row.assignee || "—"}</td>
-                <td className="py-2.5">{row.nextAction || "—"}</td>
-                <td className="py-2.5">{row.followUpDate || "—"}</td>
+                <td className="py-2.5" data-label="Klant">{row.customer}</td>
+                <td className="py-2.5" data-label="Projectnummer">{row.projectNumber || "—"}</td>
+                <td className="py-2.5" data-label="Melding">{row.title}</td>
+                <td className="py-2.5" data-label="Herkomst">{row.originLabel}</td>
+                <td className="py-2.5" data-label="Status">{row.statusLabel}</td>
+                <td className="py-2.5" data-label="Verantwoordelijke">{row.assignee || "—"}</td>
+                <td className="py-2.5" data-label="Volgende actie">{row.nextAction || "—"}</td>
+                <td className="py-2.5" data-label="Opvolgdatum">{row.followUpDate || "—"}</td>
               </tr>
             ))}
             {rows.length === 0 && (

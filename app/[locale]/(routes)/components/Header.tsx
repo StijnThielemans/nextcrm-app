@@ -39,7 +39,7 @@ const Header = ({ id, lang }: Props) => {
       <div className="order-3 min-w-0 w-full md:order-none md:w-auto md:flex-1">
         <FulltextSearch />
       </div>
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
         <CommandComponent />
         <SetLanguage userId={id} />
         <ThemeToggle />

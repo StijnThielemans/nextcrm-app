@@ -388,7 +388,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
               <span className="px-2 text-base font-semibold tracking-tight md:text-[18px]" data-testid="planning-week">
                 {range}
               </span>
-              <div className="flex w-full items-center overflow-hidden rounded border border-[hsl(214_16%_76%)] bg-white text-sm md:ml-auto md:w-auto md:text-[13px] dark:border-[hsl(210_8%_30%)] dark:bg-[hsl(210_8%_14%)]">
+              <div className="flex w-full flex-wrap items-center rounded border border-[hsl(214_16%_76%)] bg-white text-sm md:ml-auto md:w-auto md:flex-nowrap md:text-[13px] dark:border-[hsl(210_8%_30%)] dark:bg-[hsl(210_8%_14%)]">
                 <CalendarDays className="ml-2 size-4 text-muted-foreground" aria-hidden />
                 <ViewButton current={view} id="day" label="Dag" onShow={showView} />
                 <ViewButton current={view} id="workweek" label="Werkweek" onShow={showView} testId="planning-view-workweek" />
@@ -422,7 +422,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
               data-testid="planning-calendar"
             >
               {view === "month" ? (
-                <div className="min-w-[48rem] md:min-w-0">
+                <div className="min-w-0 max-w-full overflow-x-auto">
                 <MonthGrid
                   anchor={data.weekStart}
                   today={data.today}
@@ -542,7 +542,7 @@ function MonthGrid({
     <div className="flex h-full min-h-0 flex-1 flex-col" data-testid="planning-month">
       <div className="grid shrink-0 grid-cols-7 border-b border-[hsl(214_18%_84%)] dark:border-[hsl(210_8%_28%)]">
         {headers.map((label) => (
-          <div key={label} className="px-1 py-1 text-[12px] text-muted-foreground">
+          <div key={label} className="truncate px-0.5 py-1 text-center text-xs text-muted-foreground">
             {label}
           </div>
         ))}

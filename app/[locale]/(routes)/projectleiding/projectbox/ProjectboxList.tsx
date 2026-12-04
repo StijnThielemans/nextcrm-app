@@ -45,9 +45,9 @@ export function ProjectboxList({ rows }: { rows: ProjectboxRow[] }) {
   }
 
   return (
-    <div className="tilo-frame overflow-x-auto" data-testid="projectbox">
+    <div className="tilo-frame max-w-full overflow-x-auto" data-testid="projectbox">
       {error && <p className="px-4 pt-3 text-sm text-destructive" role="alert">{error}</p>}
-      <table className="tilo-grid w-full min-w-[52rem] text-base md:min-w-0 md:text-sm">
+      <table className="tilo-grid tilo-stack w-full text-base md:text-sm">
         <thead>
           <tr className="text-left text-xs font-medium text-muted-foreground">
             <th className="px-4 py-2 font-medium">{t("executionProjectNumber")}</th>
@@ -61,20 +61,20 @@ export function ProjectboxList({ rows }: { rows: ProjectboxRow[] }) {
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} data-testid="projectbox-row" data-project-number={row.projectNumber} data-dossier-number={row.dossierNumber ?? ""}>
-              <td className="px-4 py-2">
+              <td className="px-4 py-2" data-label={t("executionProjectNumber")}>
                 <Link className="tabular-nums font-medium underline-offset-4 hover:underline" href={`/projectleiding/projecten/${row.id}`}>
                   {row.projectNumber}
                 </Link>
               </td>
-              <td className="px-4 py-2">
+              <td className="px-4 py-2" data-label={t("projectNumber")}>
                 <Link className="underline-offset-4 hover:underline" href={`/crm/dossiers/${row.id}`}>
                   {show(row.dossierNumber)}
                 </Link>
               </td>
-              <td className="px-4 py-2">{show(row.name)}</td>
-              <td className="px-4 py-2">{show(row.customer)}</td>
-              <td className="px-4 py-2" data-testid="projectbox-seller">{show(row.seller)}</td>
-              <td className="px-4 py-2">
+              <td className="px-4 py-2" data-label={t("projectDescription")}>{show(row.name)}</td>
+              <td className="px-4 py-2" data-label={t("customer")}>{show(row.customer)}</td>
+              <td className="px-4 py-2" data-testid="projectbox-seller" data-label={t("seller")}>{show(row.seller)}</td>
+              <td className="px-4 py-2" data-label={t("projectScreen.projectLeader")}>
                 <div className="flex items-center gap-2">
                   <label className="sr-only" htmlFor={`leader-${row.id}`}>{t("projectScreen.projectLeader")}</label>
                   <select

@@ -882,7 +882,7 @@ export function WerffotoNumbering({
           <div>
             <h2 className="text-sm font-medium">1. Volgend nummer</h2>
             <p className="text-xs text-muted-foreground">Dit nummer komt op het volgende raam.</p>
-            <div className="mt-1 grid grid-cols-2 gap-2">
+            <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div>
                 <label className="block text-xs" htmlFor="werffoto-next">Nummer</label>
                 <input
@@ -996,7 +996,7 @@ export function WerffotoNumbering({
               onChange={(event) => setNumberDraft(event.target.value)}
               className="mt-0.5 h-8 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))]"
             />
-            <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+            <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               <button type="button" className="inline-flex min-h-8 items-center justify-center rounded-full border border-border px-2 py-1 text-center text-xs leading-tight" onClick={applySelected}>
                 Dit nummer bewaren
               </button>

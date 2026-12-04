@@ -263,7 +263,7 @@ export async function ProjectScreen({
               href={`/projectleiding/werffotos/${project.id}`}
               data-testid="project-werffotos"
               data-werffotos={project.werffotoProjectUsed ? "used" : "empty"}
-              className={`inline-flex h-8 items-center rounded-md px-3 text-sm font-medium text-white ${project.werffotoProjectUsed ? "bg-green-600" : "bg-red-600"}`}
+              className={`inline-flex h-11 items-center rounded-md px-3 text-base font-medium text-white md:h-8 md:text-sm ${project.werffotoProjectUsed ? "bg-green-600" : "bg-red-600"}`}
             >
               {"Werffoto's projectleiding"}
             </Link>

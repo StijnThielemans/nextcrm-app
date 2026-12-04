@@ -84,7 +84,7 @@ export function DataTableToolbar<TData>({
           </Button>
         )}
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      <div className="flex w-full flex-wrap items-center gap-1.5 md:ml-auto md:w-auto">
         {actions}
         {onResetColumns && (
           <Button variant="outline" size="sm" className="h-8 rounded-full px-3 text-xs font-normal" data-testid="reset-columns" onClick={onResetColumns}>

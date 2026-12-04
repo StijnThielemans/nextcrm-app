@@ -290,14 +290,14 @@ export function DossierPanel({
               {dossier.executionProjectNumber}
             </span>
           ) : null}
-          <span className="whitespace-nowrap">{dossier.name || t("fallbackDossier")}</span>
+          <span className="min-w-0 break-words">{dossier.name || t("fallbackDossier")}</span>
           {dossier.number && (
-            <span className="whitespace-nowrap font-normal text-muted-foreground">{dossier.number}</span>
+            <span className="font-normal text-muted-foreground">{dossier.number}</span>
           )}
           {surface !== "project" && dossier.executionProjectNumber && (
             <Link
               href={`/projectleiding/projecten/${dossier.id}`}
-              className="whitespace-nowrap font-medium underline-offset-4 hover:underline"
+              className="font-medium underline-offset-4 hover:underline"
               data-execution-project-number={dossier.executionProjectNumber}
             >
               {dossier.executionProjectNumber}
@@ -307,14 +307,14 @@ export function DossierPanel({
         {dossier.status === "GEWONNEN" && (dossier.wonQuotes.length > 0 || dossier.acceptedQuote) && (
           <AcceptedQuoteName dossier={dossier} />
         )}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto">
           <Button
             size="sm"
             asChild
             data-testid="dossier-raamstudio"
             data-raamstudio={dossier.raamstudioUsed ? "saved" : "missing"}
             className={cn(
-              "h-8 px-3 text-sm text-white",
+              "h-11 px-3 text-base text-white md:h-8 md:text-sm",
               dossier.raamstudioUsed
                 ? "bg-green-600 hover:bg-green-700"
                 : "bg-red-600 hover:bg-red-700",
@@ -328,7 +328,7 @@ export function DossierPanel({
             data-testid="dossier-werffotos"
             data-werffotos={dossier.werffotoOfferteUsed ? "used" : "empty"}
             className={cn(
-              "h-8 px-3 text-sm text-white",
+              "h-11 px-3 text-base text-white md:h-8 md:text-sm",
               dossier.werffotoOfferteUsed ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700",
             )}
           >
@@ -338,13 +338,13 @@ export function DossierPanel({
             <span className="whitespace-nowrap text-sm font-semibold tabular-nums" data-accepted-price="">{acceptedPrice}</span>
           )}
           {dossier.status === "VERLOREN" && (
-            <Button type="button" size="sm" className="h-8 px-3 text-sm" disabled={busy} data-testid="reopen-dossier" onClick={() => { void run(() => reopenDossierAction(dossier.id)); }}>{t("reopenDossier")}</Button>
+            <Button type="button" size="sm" className="h-11 px-3 text-base md:h-8 md:text-sm" disabled={busy} data-testid="reopen-dossier" onClick={() => { void run(() => reopenDossierAction(dossier.id)); }}>{t("reopenDossier")}</Button>
           )}
           {dossier.status === "GEWONNEN" && !dossier.executionProjectNumber && (
             <Button
               type="button"
               size="sm"
-              className="h-8 px-3 text-sm"
+              className="h-11 px-3 text-base md:h-8 md:text-sm"
               disabled={busy}
               data-testid="make-project"
               onClick={() => {
@@ -365,14 +365,14 @@ export function DossierPanel({
             </Button>
           )}
           {surface !== "project" && dossier.executionProjectNumber && (
-            <Button size="sm" variant="outline" className="h-8 px-3 text-sm" asChild>
+            <Button size="sm" variant="outline" className="h-11 px-3 text-base md:h-8 md:text-sm" asChild>
               <Link href={`/projectleiding/projecten/${dossier.id}`}>{t("openProject")}</Link>
             </Button>
           )}
           {!dossier.terminal && (
             <>
-              <Button type="button" size="sm" className="h-8 px-3 text-sm" disabled={busy} onClick={() => setCloseMode("won")}>{t("won")}</Button>
-              <Button type="button" size="sm" variant="outline" className="h-8 px-3 text-sm" disabled={busy} onClick={() => setCloseMode("lost")}>{t("lost")}</Button>
+              <Button type="button" size="sm" className="h-11 px-3 text-base md:h-8 md:text-sm" disabled={busy} onClick={() => setCloseMode("won")}>{t("won")}</Button>
+              <Button type="button" size="sm" variant="outline" className="h-11 px-3 text-base md:h-8 md:text-sm" disabled={busy} onClick={() => setCloseMode("lost")}>{t("lost")}</Button>
             </>
           )}
         </div>
@@ -386,7 +386,7 @@ export function DossierPanel({
                 data-state={step.state}
                 aria-current={step.state === "current" ? "step" : undefined}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm leading-none",
+                  "inline-flex max-w-full items-center gap-1.5 text-base leading-snug md:text-sm md:leading-none",
                   step.state === "current" && "font-semibold",
                   step.state === "upcoming" && "text-muted-foreground",
                 )}
@@ -589,7 +589,7 @@ export function DossierPanel({
           {quoteRows.length === 0 && <p className="text-muted-foreground">{t("noQuotes")}</p>}
           {quoteRows.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="tilo-grid w-full min-w-[36rem] text-base md:min-w-0 md:text-sm">
+              <table className="tilo-grid tilo-stack w-full text-base md:text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs font-medium text-muted-foreground">
                     <th className="pb-2 pr-3 font-medium">{t("quote")}</th>
@@ -601,14 +601,14 @@ export function DossierPanel({
                 <tbody>
                   {quoteRows.map((quote) => (
                     <tr key={quote.id} className="border-b last:border-0">
-                      <td className="py-2.5 pr-3">
+                      <td className="py-2.5 pr-3" data-label={t("quote")}>
                         <OpenStoredFile kind="document" id={quote.pdfId} name={quote.pdfName} mimeType="application/pdf" className="font-medium underline break-all">{quote.pdfName}</OpenStoredFile>
                         {quote.won && (
                           <span className="ml-2 text-xs font-medium" data-quote-won={quote.id}>{t("won")}</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap py-2.5 pr-3">{quote.date}</td>
-                      <td className="whitespace-nowrap py-2.5 pr-3">
+                      <td className="py-2.5 pr-3" data-label={t("date")}>{quote.date}</td>
+                      <td className="py-2.5 pr-3" data-label={t("grossTotal")}>
                         <span
                           className={cn("tabular-nums", quote.gross == null && "text-muted-foreground")}
                           data-quote-gross={quote.id}
@@ -617,7 +617,7 @@ export function DossierPanel({
                           {shownPrice(quote.gross, t("noPrice"))}
                         </span>
                       </td>
-                      <td className="py-2.5">
+                      <td className="py-2.5" data-label={t("sent")}>
                         <div className="flex flex-wrap items-center justify-end gap-2">
                           {quote.sentAt ? (
                             <p>{t("sentOn", { date: quote.sentAt })}</p>
