@@ -8,13 +8,15 @@ export async function PlanningBoardPage({
   board,
   week,
   view,
+  queue = false,
 }: {
   board: PlanningBoardId;
   week?: string;
   view?: string;
+  queue?: boolean;
 }) {
   const user = await requireAuthenticated();
-  const data = await loadPlanningBoard(user, board, week, new Date(), view);
+  const data = await loadPlanningBoard(user, board, week, new Date(), view, { queue });
   return (
     <Container bare>
       <PlanningCalendar data={data} />

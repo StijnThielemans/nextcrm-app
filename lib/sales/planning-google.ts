@@ -392,6 +392,7 @@ export async function syncBoardJobsToGoogle(
   assignments: PlanningAssignmentView[],
 ): Promise<void> {
   for (const job of jobs) {
+    if (job.kind === "service") continue;
     if (job.board !== board && job.kind !== "manual") continue;
     const targetBoard =
       job.kind === "chassis"

@@ -22,6 +22,8 @@ import {
   PLANNING_CREW,
   PLANNING_DAY_END,
   PLANNING_DAY_START,
+  PLANNING_GRID_END,
+  PLANNING_GRID_START,
   PLANNING_FREE_TEXT_CHOICE,
   PLANNING_APPOINTMENT_CHOICES,
   addDays,
@@ -71,6 +73,8 @@ import {
 } from "@/actions/crm/planning/actions";
 import { cn } from "@/lib/utils";
 import { PlanningGoogleStatus } from "./PlanningGoogleStatus";
+import { ServiceDragPreview, ServiceQueuePanel } from "./ServiceQueuePanel";
+import { returnServiceToQueueAction, scheduleServiceAction } from "@/actions/service/actions";
 import styles from "./planning-calendar.module.css";
 
 const PLUGINS = [TimeGrid, DayGrid, Interaction];
@@ -158,6 +162,24 @@ function syncCalendarChrome(root: HTMLElement | null, setGutterWidth: (value: nu
   setGutterWidth((current) => (current === next ? current : next));
 }
 
+function serviceSlotAtPoint(root: HTMLElement, x: number, y: number): { day: string; minutes: number } | null {
+  const columns = root.querySelectorAll<HTMLElement>(".ec-time-grid .ec-body .ec-day");
+  for (let index = 0; index < columns.length; index += 1) {
+    const column = columns[index];
+    if (!column) continue;
+    const rect = column.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) continue;
+    if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
+    const day = column.dataset.planningDay;
+    if (!day || !isIsoDay(day)) continue;
+    const span = PLANNING_GRID_END - PLANNING_GRID_START;
+    const ratio = Math.min(1, Math.max(0, (y - rect.top) / rect.height));
+    const snapped = Math.floor((PLANNING_GRID_START + ratio * span) / 30) * 30;
+    return { day, minutes: Math.min(snapped, PLANNING_GRID_END - 30) };
+  }
+  return null;
+}
+
 function jobAtPoint(x: number, y: number): { jobId: string; day: string } | null {
   for (const node of document.elementsFromPoint(x, y)) {
     if (!(node instanceof HTMLElement)) continue;
@@ -175,6 +197,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
   const calendarRoot = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragCrewId, setDragCrewId] = useState<string | null>(null);
+  const [dragServiceId, setDragServiceId] = useState<string | null>(null);
   const [gutter, setGutter] = useState(52);
   const [pending, startTransition] = useTransition();
   const view = data.view;
@@ -199,11 +222,13 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
         : formatWeekTitle(data.weekStart);
   const anchor = view === "day" ? shownDay : view === "month" ? firstOfMonth(data.weekStart) : data.weekStart;
 
+  const basePath = data.basePath ?? `/planning/${data.board}`;
+
   function href(week: string, nextView: PlanningView = view) {
     const params = new URLSearchParams();
     params.set("week", week);
     if (nextView !== "week") params.set("view", nextView);
-    return `/planning/${data.board}?${params.toString()}`;
+    return `${basePath}?${params.toString()}`;
   }
 
   function markDays() {
@@ -224,8 +249,8 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
     const next = new URLSearchParams();
     next.set("week", data.weekStart);
     next.set("view", "day");
-    router.replace(`/planning/${data.board}?${next.toString()}`);
-  }, [data.board, data.weekStart, router, view]);
+    router.replace(`${basePath}?${next.toString()}`);
+  }, [basePath, data.weekStart, router, view]);
 
   function showView(next: PlanningView) {
     if (next === view) return;
@@ -256,15 +281,39 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
     suppressClick.current = true;
     const current = event.active.data.current;
     setDragCrewId(current?.type === "crew" && typeof current.resource === "string" ? current.resource : null);
+    setDragServiceId(current?.type === "service" && typeof current.interventionId === "string" ? current.interventionId : null);
   }
 
   function onDragEnd(event: DragEndEvent) {
     const activeType = event.active.data.current?.type;
     const point = dragPoint(event);
     setDragCrewId(null);
+    setDragServiceId(null);
     window.setTimeout(() => {
       suppressClick.current = false;
     }, 0);
+    if (activeType === "service") {
+      const technicianId = event.active.data.current?.technicianId;
+      const interventionId = event.active.data.current?.interventionId;
+      if (typeof technicianId !== "string" || !technicianId) {
+        setError("Kies eerst een technieker. De kaart blijft op de wachtlijst.");
+        return;
+      }
+      if (!point || !calendarRoot.current || typeof interventionId !== "string") return;
+      const slot = serviceSlotAtPoint(calendarRoot.current, point.x, point.y);
+      if (!slot) {
+        setError("Sleep de kaart op een tijdslot. Ze blijft op de wachtlijst.");
+        return;
+      }
+      setError(null);
+      run(() => scheduleServiceAction({
+        interventionId,
+        technicianId,
+        day: slot.day,
+        startMinutes: slot.minutes,
+      }));
+      return;
+    }
     if (!point || !calendarRoot.current) return;
     const jobId = event.active.data.current?.jobId;
     const resource = event.active.data.current?.resource;
@@ -318,12 +367,34 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
       return;
     }
     const list = document.querySelector("[data-testid=planning-unscheduled]");
+    const queue = document.querySelector("[data-testid=service-queue]");
+    if (job.kind === "service" && (pointerIn(list, jsEvent) || pointerIn(queue, jsEvent))) {
+      revert();
+      run(() => returnServiceToQueueAction(jobId));
+      return;
+    }
     if (pointerIn(list, jsEvent)) {
       revert();
       run(() => placePlanningJobAction(jobId, null));
       return;
     }
     const nextDay = localIso(moved.start);
+    if (job.kind === "service" && !moved.allDay) {
+      const technicianId = job.assigneeId;
+      if (!technicianId || !isIsoDay(nextDay)) {
+        revert();
+        return;
+      }
+      const startMinutes = Math.floor(clockMinutes(moved.start) / 30) * 30;
+      revert();
+      run(() => scheduleServiceAction({
+        interventionId: jobId.startsWith("service:") ? jobId.slice("service:".length) : jobId,
+        technicianId,
+        day: nextDay,
+        startMinutes,
+      }));
+      return;
+    }
     const prevDay = localIso(previous.start);
     if (!isIsoDay(nextDay)) {
       revert();
@@ -377,6 +448,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
       onDragCancel={() => {
         suppressClick.current = false;
         setDragCrewId(null);
+        setDragServiceId(null);
       }}
       onDragEnd={onDragEnd}
     >
@@ -437,7 +509,15 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
           {data.google.ready ? <PlanningGoogleStatus google={data.google} /> : null}
           <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row">
             <div className="flex max-h-[46%] min-h-0 w-full shrink-0 flex-col gap-2 md:max-h-none md:w-64">
-              <UnscheduledList board={data.board} jobs={unscheduled} manual={manual} onDelete={(jobId) => run(() => deletePlanningItemAction(jobId))} />
+              {data.serviceQueue ? (
+                <ServiceQueuePanel
+                  cards={data.serviceQueue}
+                  technicians={data.colleagues}
+                  onSchedule={(input) => run(() => scheduleServiceAction(input))}
+                />
+              ) : (
+                <UnscheduledList board={data.board} jobs={unscheduled} manual={manual} onDelete={(jobId) => run(() => deletePlanningItemAction(jobId))} />
+              )}
               {data.board === "buitendienst" && <CrewStrip />}
             </div>
             <section
@@ -487,7 +567,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
                         assignments={data.assignments.filter((item) => item.jobId === job.id && item.day === day)}
                         manual={manual}
                         onRemoveCrew={(id) => run(() => removePlanningCrewAction(id))}
-                        onDelete={(jobIdToDelete) => run(() => deletePlanningItemAction(jobIdToDelete))}
+                        onDelete={(jobIdToDelete) => run(() => jobIdToDelete.startsWith("service:") ? returnServiceToQueueAction(jobIdToDelete) : deletePlanningItemAction(jobIdToDelete))}
                       />
                     );
                   }}
@@ -522,7 +602,9 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
           </div>
         </div>
         <DragOverlay dropAnimation={null}>
-          {dragCrewId && planningCrewById(dragCrewId) ? (
+          {dragServiceId && data.serviceQueue?.find((card) => card.id === dragServiceId) ? (
+            <ServiceDragPreview card={data.serviceQueue.find((card) => card.id === dragServiceId)!} />
+          ) : dragCrewId && planningCrewById(dragCrewId) ? (
             <CrewDragPreview person={planningCrewById(dragCrewId)!} />
           ) : null}
         </DragOverlay>
@@ -577,7 +659,7 @@ function EventBody({
 }) {
   return (
     <div className="min-w-0" data-planning-day={day}>
-      <BlockText job={job} manual={job.kind === "manual" ? manual : undefined} onDelete={job.kind === "manual" ? onDelete : undefined} />
+      <BlockText job={job} manual={job.kind === "manual" ? manual : undefined} onDelete={job.kind === "manual" || job.kind === "service" ? onDelete : undefined} />
       <CrewInBlock assignments={assignments} onRemoveCrew={onRemoveCrew} />
     </div>
   );
@@ -716,6 +798,21 @@ function BlockText({
         </MapsAnchor>
       )}
       <div className={clip} data-testid={full ? `planning-text-${job.id}` : undefined}>{title}</div>
+      {job.kind === "service" && job.assigneeName && <div className={clip}>{job.assigneeName}</div>}
+      {job.kind === "service" && job.dossierHref && (
+        <Link
+          href={job.dossierHref}
+          data-testid={`planning-dossier-${job.id}`}
+          draggable={false}
+          className={cn("block underline decoration-current underline-offset-2", clip)}
+          onPointerDown={holdClick}
+          onClick={(event) => {
+            if (suppressClick.current) event.preventDefault();
+          }}
+        >
+          Dossier
+        </Link>
+      )}
       {full && manual && (
         <ManualEditor
           key={`${job.id}:${job.startMinutes ?? ""}:${job.endMinutes ?? ""}`}
@@ -723,14 +820,14 @@ function BlockText({
           manual={manual}
         />
       )}
-      {job.kind === "manual" && onDelete && (
+      {(job.kind === "manual" || job.kind === "service") && onDelete && (
         <button
           type="button"
           className="mt-0.5 underline"
           onPointerDown={holdClick}
           onClick={() => onDelete(job.id)}
         >
-          Verwijder
+          {job.kind === "service" ? "Terug naar wachtlijst" : "Verwijder"}
         </button>
       )}
     </div>

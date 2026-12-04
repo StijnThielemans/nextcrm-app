@@ -4,6 +4,7 @@ import { requireAuthenticated } from "@/lib/authz";
 import { listFollowUpAssignees, listFollowUpTasks } from "@/lib/sales/follow-up-tasks";
 import { getRaamfiches } from "@/lib/projectleiding/raamfiche-data";
 import { getProjectScreen } from "@/lib/sales/projects";
+import { serviceBlockForProject } from "@/lib/service/data";
 import { ProjectScreen } from "./ProjectScreen";
 
 export default async function ProjectPage(props: { params: Promise<{ projectId: string }> }) {
@@ -11,14 +12,22 @@ export default async function ProjectPage(props: { params: Promise<{ projectId: 
   const user = await requireAuthenticated();
   const project = await getProjectScreen(user, projectId);
   if (!project) notFound();
-  const [tasks, assignees, raamfiches] = await Promise.all([
+  const [tasks, assignees, raamfiches, service] = await Promise.all([
     listFollowUpTasks(user, project.id),
     listFollowUpAssignees(user),
     getRaamfiches(user, project.id),
+    serviceBlockForProject(user, project.id),
   ]);
   return (
     <Container bare>
-      <ProjectScreen project={project} tasks={tasks} assignees={assignees} currentUserId={user.id} raamfiches={raamfiches} />
+      <ProjectScreen
+        project={project}
+        tasks={tasks}
+        assignees={assignees}
+        currentUserId={user.id}
+        raamfiches={raamfiches}
+        serviceDossiers={service}
+      />
     </Container>
   );
 }

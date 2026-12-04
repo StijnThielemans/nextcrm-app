@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
 import { SalesError } from "@/lib/sales/errors";
 import { SALES_ERROR_TEXT } from "@/lib/sales/labels";
+import { ServiceError } from "@/lib/service/errors";
+import { SERVICE_ERROR_TEXT } from "@/lib/service/labels";
 import {
   assignPlanningCrew,
   createManualPlanningItem,
@@ -20,6 +22,8 @@ function refresh() {
   revalidatePath("/[locale]/(routes)/planning/binnendienst", "page");
   revalidatePath("/[locale]/(routes)/planning/buitendienst", "page");
   revalidatePath("/[locale]/(routes)/planning/dienst-na-verkoop", "page");
+  revalidatePath("/[locale]/(routes)/dienst-na-verkoop/wachtlijst", "page");
+  revalidatePath("/[locale]/(routes)/dienst-na-verkoop", "page");
 }
 
 async function userOrError() {
@@ -32,6 +36,7 @@ async function userOrError() {
 }
 
 function fail(error: unknown): { error: string } {
+  if (error instanceof ServiceError) return { error: SERVICE_ERROR_TEXT[error.code] ?? "Opslaan is mislukt." };
   if (error instanceof SalesError) return { error: SALES_ERROR_TEXT[error.code] ?? "Opslaan is mislukt." };
   console.error("[planning]", error);
   return { error: "Opslaan is mislukt." };

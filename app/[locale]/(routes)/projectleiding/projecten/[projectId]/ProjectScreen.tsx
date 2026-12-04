@@ -14,6 +14,8 @@ import { DossierFiles } from "../../../crm/dossiers/[dossierId]/DossierFiles";
 import { ProjectDossierFields } from "./ProjectDossierFields";
 import { CheckInField, ProjectNotesField, ProjectSpecFields } from "./ProjectOverviewFields";
 import { PlanningWorkDays } from "./PlanningWorkDays";
+import { ServiceDossierBlock } from "@/components/service/ServiceDossierBlock";
+import type { ServiceBlock } from "@/lib/service/data";
 import { Positieoverzicht } from "./Positieoverzicht";
 import { Raamfiches } from "./Raamfiches";
 
@@ -197,12 +199,14 @@ export async function ProjectScreen({
   assignees,
   currentUserId,
   raamfiches = emptyRaamfiches,
+  serviceDossiers,
 }: {
   project: ProjectScreenData;
   tasks: FollowUpTaskRow[];
   assignees: FollowUpAssignee[];
   currentUserId: string;
   raamfiches?: RaamficheBoard;
+  serviceDossiers?: ServiceBlock;
 }) {
   const t = await getTranslations("Sales");
   const p = await getTranslations("Sales.projectScreen");
@@ -445,6 +449,17 @@ export async function ProjectScreen({
                   </div>
                 )}
               </section>
+            ),
+          },
+          {
+            id: "dienst-na-verkoop",
+            label: "Dienst na verkoop",
+            content: (
+              <ServiceDossierBlock
+                rows={serviceDossiers?.rows ?? []}
+                openCount={serviceDossiers?.openCount ?? 0}
+                newHref={`/dienst-na-verkoop/dossiers/nieuw?project=${project.id}${project.customerId ? `&account=${project.customerId}` : ""}&origin=site`}
+              />
             ),
           },
         ]}
