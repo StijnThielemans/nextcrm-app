@@ -10,7 +10,8 @@ export type DossierStepId =
   | "AFSLUITING"
   | "GEWONNEN"
   | "VERLOREN"
-  | "PROJECT_MAKEN";
+  | "PROJECT_MAKEN"
+  | "PROJECT";
 
 export type DossierStepState = "complete" | "current" | "upcoming";
 
@@ -36,6 +37,7 @@ const LABELS = {
   GEWONNEN: "Gewonnen",
   VERLOREN: "Verloren",
   PROJECT_MAKEN: "Project maken",
+  PROJECT: "Project",
   AFSLUITING: "Gewonnen / Verloren",
 } as const;
 
@@ -70,7 +72,7 @@ export function buildDossierStepper(input: DossierStepperInput): { steps: Dossie
   if (followUp) reached.add("OPVOLGING");
   if (won) reached.add("GEWONNEN");
   if (lost) reached.add("VERLOREN");
-  if (projectCreated) reached.add("PROJECT_MAKEN");
+  if (projectCreated) reached.add("PROJECT");
 
   const steps: { id: DossierStepId; label: string }[] = [
     { id: "NIEUW", label: LABELS.NIEUW },
@@ -83,7 +85,13 @@ export function buildDossierStepper(input: DossierStepperInput): { steps: Dossie
         ? { id: "VERLOREN", label: LABELS.VERLOREN }
         : { id: "AFSLUITING", label: LABELS.AFSLUITING },
   ];
-  if (won) steps.push({ id: "PROJECT_MAKEN", label: LABELS.PROJECT_MAKEN });
+  if (won) {
+    steps.push(
+      projectCreated
+        ? { id: "PROJECT", label: LABELS.PROJECT }
+        : { id: "PROJECT_MAKEN", label: LABELS.PROJECT_MAKEN },
+    );
+  }
 
   let currentIndex = 0;
   steps.forEach((step, index) => {
@@ -108,6 +116,7 @@ export const DASHBOARD_STEPS = [
   "GEWONNEN",
   "VERLOREN",
   "PROJECT_MAKEN",
+  "PROJECT",
 ] as const satisfies readonly DossierStepId[];
 
 export type DashboardStep = (typeof DASHBOARD_STEPS)[number];

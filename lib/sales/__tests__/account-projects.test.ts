@@ -49,7 +49,7 @@ describe("listProjectsForAccount", () => {
         id: "proj-1",
         projectNumber: "2026000001",
         name: "Ramen Londerzeel",
-        status: "PROJECT_MAKEN",
+        status: "PROJECT",
       },
     ]);
   });
