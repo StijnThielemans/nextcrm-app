@@ -1,0 +1,52 @@
+/** @jest-environment node */
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { UrenBoard as Board } from "@/lib/uren/types";
+
+jest.mock("@/actions/uren/actions", () => ({
+  clockPunch: jest.fn(),
+  saveBadge: jest.fn(),
+}));
+
+import { UrenBoard } from "@/app/[locale]/(routes)/uren/UrenBoard";
+
+const empty: Board = {
+  viewerName: "Ideler Yannick",
+  presence: "away",
+  allowed: ["in"],
+  punches: [],
+  isAdmin: false,
+  terminalReady: false,
+  people: [],
+  recent: [],
+};
+
+describe("urenscherm", () => {
+  it("toont inklokken en geen verzonnen stempel", () => {
+    const html = renderToStaticMarkup(createElement(UrenBoard, { initial: empty }));
+    expect(html).toContain("Ideler Yannick");
+    expect(html).toContain("Afwezig");
+    expect(html).toContain("Inklokken");
+    expect(html).toContain("Nog geen stempel.");
+    expect(html).not.toContain("Uitklokken");
+    expect(html).toContain("min-h-16");
+    expect(html).toContain("w-full");
+    expect(html).not.toContain("08:00");
+  });
+
+  it("toont de Datafox-koppeling alleen voor een beheerder, met bestaande gebruikers", () => {
+    const admin: Board = {
+      ...empty,
+      isAdmin: true,
+      terminalReady: true,
+      people: [{ id: "11111111-1111-4111-8111-111111111111", label: "Ideler Yannick", transponder: "" }],
+      recent: [],
+    };
+    const html = renderToStaticMarkup(createElement(UrenBoard, { initial: admin }));
+    expect(html).toContain("/api/terminals/datafox");
+    expect(html).toContain("Badge van Ideler Yannick");
+    expect(html).toContain("Nog geen stempel.");
+    expect(html).not.toContain("08:00");
+  });
+});

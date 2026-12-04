@@ -1,0 +1,102 @@
+import { bookingTime } from "@/lib/uren/protocol";
+import { allowedKinds, KIND_LABELS, PRESENCE_LABELS, statusFromPunches } from "@/lib/uren/state";
+import type { PunchKind, PunchSource, PunchUser, StoredPunch } from "@/lib/uren/types";
+
+export type BookingOutcome = "unknown" | "invalid" | "conflict" | "stored" | "duplicate";
+
+export type BookingResult = {
+  outcome: BookingOutcome;
+  detail: string;
+  user: PunchUser | null;
+  punchId: string | null;
+  kind: PunchKind | null;
+};
+
+export class DuplicateEventError extends Error {
+  constructor() {
+    super("duplicate");
+    this.name = "DuplicateEventError";
+  }
+}
+
+export interface PunchStore {
+  userByBadge(badge: string): Promise<PunchUser | null>;
+  userById(id: string): Promise<PunchUser | null>;
+  punchesAround(userId: string, at: Date): Promise<{ kind: PunchKind; serverTime: Date }[]>;
+  findEvent(userId: string, eventId: string): Promise<{ id: string; kind: PunchKind } | null>;
+  insert(row: Omit<StoredPunch, "id">): Promise<{ id: string }>;
+}
+
+export async function applyBooking(
+  store: PunchStore,
+  input: {
+    badge?: string;
+    userId?: string;
+    kind: PunchKind | null;
+    deviceTime: Date | null;
+    eventId: string;
+    source: PunchSource;
+    note?: string | null;
+    now: Date;
+  },
+): Promise<BookingResult> {
+  if (!input.kind || (!input.badge && !input.userId)) {
+    return { outcome: "invalid", detail: "Ongeldige boeking", user: null, punchId: null, kind: input.kind };
+  }
+
+  const user = input.userId ? await store.userById(input.userId) : await store.userByBadge(input.badge || "");
+  if (!user) {
+    return input.badge
+      ? { outcome: "unknown", detail: "Onbekende badge", user: null, punchId: null, kind: input.kind }
+      : { outcome: "invalid", detail: "Ongeldige boeking", user: null, punchId: null, kind: input.kind };
+  }
+
+  const label = KIND_LABELS[input.kind];
+  const eventId = input.eventId.slice(0, 64);
+  const existing = await store.findEvent(user.id, eventId);
+  if (existing) {
+    return {
+      outcome: "duplicate",
+      detail: `${label} stond er al`,
+      user,
+      punchId: existing.id,
+      kind: input.kind,
+    };
+  }
+
+  const booked = bookingTime(input.deviceTime, input.now);
+  const around = await store.punchesAround(user.id, booked);
+  const state = statusFromPunches(around.map((row) => row.kind));
+  if (!allowedKinds(state).includes(input.kind)) {
+    return {
+      outcome: "conflict",
+      detail: `${label} kan niet: je bent ${PRESENCE_LABELS[state].toLowerCase()}`,
+      user,
+      punchId: null,
+      kind: input.kind,
+    };
+  }
+
+  try {
+    const punch = await store.insert({
+      userId: user.id,
+      kind: input.kind,
+      serverTime: booked,
+      deviceTime: input.deviceTime,
+      source: input.source,
+      clientEventId: eventId,
+      note: input.note ?? null,
+    });
+    return { outcome: "stored", detail: label, user, punchId: punch.id, kind: input.kind };
+  } catch (error) {
+    if (!(error instanceof DuplicateEventError)) throw error;
+    const winner = await store.findEvent(user.id, eventId);
+    return {
+      outcome: "duplicate",
+      detail: `${label} stond er al`,
+      user,
+      punchId: winner?.id ?? null,
+      kind: input.kind,
+    };
+  }
+}
