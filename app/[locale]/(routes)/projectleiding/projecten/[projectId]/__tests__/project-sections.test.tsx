@@ -217,6 +217,7 @@ describe("project dossier blocks", () => {
     expect(find(find(tree, (props) => props["data-testid"] === "project-panel-plaatsing"), (props) => props["data-testid"] === "project-placement")).toBeDefined();
     expect(find(find(tree, (props) => props["data-testid"] === "project-panel-planning"), (props) => props["data-testid"] === "project-planning")).toBeDefined();
     expect(sectionIds).toEqual(expect.arrayContaining([
+      "project-section-facturatie",
       "project-section-raamfiches",
       "project-section-positieoverzicht",
     ]));

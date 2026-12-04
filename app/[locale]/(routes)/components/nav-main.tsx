@@ -100,7 +100,7 @@ export function NavMain({ items, dict }: NavMainProps) {
               <Collapsible
                 key={item.title}
                 asChild
-                defaultOpen={hasActive || item.items.some((subItem) => subItem.url.startsWith("/crm") || subItem.url.startsWith("/projectleiding") || subItem.url.startsWith("/planning"))}
+                defaultOpen={hasActive || item.items.some((subItem) => subItem.url.startsWith("/crm") || subItem.url.startsWith("/projectleiding") || subItem.url.startsWith("/planning") || subItem.url.startsWith("/facturatie"))}
                 className="group/collapsible"
               >
                 <SidebarMenuItem>
