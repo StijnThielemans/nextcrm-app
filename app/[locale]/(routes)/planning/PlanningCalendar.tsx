@@ -130,6 +130,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
   const suppressClick = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [dragCrewId, setDragCrewId] = useState<string | null>(null);
+  const [dragJobId, setDragJobId] = useState<string | null>(null);
   const [dragServiceId, setDragServiceId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const view = data.view;
@@ -211,6 +212,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
     suppressClick.current = true;
     const current = event.active.data.current;
     setDragCrewId(current?.type === "crew" && typeof current.resource === "string" ? current.resource : null);
+    setDragJobId(current?.type === "job" && typeof current.jobId === "string" ? current.jobId : null);
     setDragServiceId(current?.type === "service" && typeof current.interventionId === "string" ? current.interventionId : null);
   }
 
@@ -220,6 +222,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
     const point = dragPoint(event);
     const jobsById = new Map(data.jobs.map((job) => [job.id, job]));
     setDragCrewId(null);
+    setDragJobId(null);
     setDragServiceId(null);
     window.setTimeout(() => {
       suppressClick.current = false;
@@ -340,6 +343,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
       onDragCancel={() => {
         suppressClick.current = false;
         setDragCrewId(null);
+        setDragJobId(null);
         setDragServiceId(null);
       }}
       onDragEnd={onDragEnd}
@@ -475,6 +479,8 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
         <DragOverlay dropAnimation={null}>
           {dragServiceId && data.serviceQueue?.find((card) => card.id === dragServiceId) ? (
             <ServiceDragPreview card={data.serviceQueue.find((card) => card.id === dragServiceId)!} />
+          ) : dragJobId && data.jobs.find((job) => job.id === dragJobId) ? (
+            <JobDragPreview job={data.jobs.find((job) => job.id === dragJobId)!} />
           ) : dragCrewId && planningCrewById(dragCrewId) ? (
             <CrewDragPreview person={planningCrewById(dragCrewId)!} />
           ) : null}
@@ -676,7 +682,6 @@ function MonthChip({
           href={`/projectleiding/projecten/${job.projectId}`}
           draggable={false}
           className="font-semibold underline decoration-current underline-offset-2"
-          onPointerDown={holdClick}
           onClick={(event) => {
             if (suppressClick.current) event.preventDefault();
           }}
@@ -957,7 +962,7 @@ function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdi
   const chosen = manual.colleagues.find((person) => person.id === job.assigneeId);
 
   return (
-    <div className="mt-1 space-y-1" onPointerDown={holdClick}>
+    <div className="mt-1 space-y-1">
       <div className="flex flex-wrap items-center gap-1">
         <label className="flex items-center gap-1">
           <span>Begin</span>
@@ -969,6 +974,7 @@ function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdi
             max="18:59"
             onChange={(event) => setStart(event.target.value)}
             onBlur={commit}
+            onPointerDown={holdClick}
             className={clockField}
           />
         </label>
@@ -982,6 +988,7 @@ function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdi
             max="19:00"
             onChange={(event) => setEnd(event.target.value)}
             onBlur={commit}
+            onPointerDown={holdClick}
             className={clockField}
           />
         </label>
@@ -999,6 +1006,7 @@ function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdi
           onChange={(event) => {
             if (event.target.value) manual.onColleague(job.id, event.target.value);
           }}
+          onPointerDown={holdClick}
           className={cn(clockField, "max-w-full flex-1")}
         >
           {!job.assigneeId && <option value="">Kies een collega</option>}
@@ -1041,7 +1049,6 @@ function BlockText({
           data-testid={`planning-project-${job.id}`}
           draggable={false}
           className={cn("block font-semibold underline decoration-current underline-offset-2", clip)}
-          onPointerDown={holdClick}
           onClick={(event) => {
             if (suppressClick.current) event.preventDefault();
           }}
@@ -1064,7 +1071,6 @@ function BlockText({
           data-testid={`planning-dossier-${job.id}`}
           draggable={false}
           className={cn("block underline decoration-current underline-offset-2", clip)}
-          onPointerDown={holdClick}
           onClick={(event) => {
             if (suppressClick.current) event.preventDefault();
           }}
@@ -1113,7 +1119,6 @@ function MapsAnchor({
       draggable={false}
       data-testid={testId}
       className={cn("underline decoration-current underline-offset-2", className)}
-      onPointerDown={holdClick}
       onClick={(event) => {
         if (suppressClick.current) event.preventDefault();
       }}
@@ -1515,6 +1520,24 @@ function CrewToken({ person, day }: { person: (typeof PLANNING_CREW)[number]; da
     >
       <CrewPortrait person={person} size={26} />
       <div className="line-clamp-2 w-full text-[10px] leading-tight">{person.name}</div>
+    </div>
+  );
+}
+
+function JobDragPreview({ job }: { job: PlanningJobView }) {
+  const span = planningDisplaySpan(job);
+  const place = planningPlace(job.place, job.address);
+  return (
+    <div
+      className="w-44 rounded-[2px] border border-l-[3px] px-2 py-1 text-[12px] leading-snug shadow-md"
+      style={{ background: job.color.background, borderColor: job.color.border, color: job.color.color }}
+    >
+      <div className="font-semibold tabular-nums">
+        {formatPlanningClockInput(span.start)}–{formatPlanningClockInput(span.end)}
+      </div>
+      <div className="truncate font-semibold">{job.projectNumber ?? planningBlockTitle(job.kind, job.workDays, job.text)}</div>
+      {job.customer && <div className="truncate">{job.customer}</div>}
+      {place && <div className="truncate">{place}</div>}
     </div>
   );
 }
