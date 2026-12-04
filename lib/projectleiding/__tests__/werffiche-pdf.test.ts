@@ -1,50 +1,110 @@
 import { PDFDocument } from "pdf-lib";
 
 import { emptyMaterialList } from "../material-list";
-import { composeWerffichePdf, werffichePdfName } from "../werffiche-pdf";
+import { buildRaamfichePdf } from "../raamfiche-pdf";
+import {
+  bestellingPdfFiles,
+  composeWerffichePdf,
+  storedPositieKind,
+  werffichePdfName,
+  werfficheSectionPlan,
+} from "../werffiche-pdf";
 
-async function page(width: number, height: number): Promise<Uint8Array> {
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+function fiche(number: string) {
+  return { number, place: "voorgevel", note: "", pictures: [] as [], ok: false };
+}
+
+async function orderPdf() {
   const doc = await PDFDocument.create();
-  doc.addPage([width, height]);
+  doc.addPage([180, 240]);
+  doc.addPage([180, 240]);
   return doc.save();
 }
 
-describe("werffiche pdf", () => {
-  it("keeps every customer line on the first page", async () => {
-    const cover = Array.from({ length: 40 }, (_, index) => ({ label: `Veld ${index}`, value: `waarde ${index}` }));
-    const bytes = await composeWerffichePdf({
-      cover,
+describe("werffiche page order", () => {
+  it("lists cover, then only the sections that have something to print", () => {
+    const materials = emptyMaterialList();
+    expect(werfficheSectionPlan({
+      materials,
+      checklist: [],
+      includeFiches: false,
+      positieCount: 0,
+      orderCount: 0,
+    })).toEqual(["cover"]);
+    materials[0] = { ...materials[0], quantity: "1" };
+    expect(werfficheSectionPlan({
+      materials,
+      checklist: [{ number: "0.1" }],
+      includeFiches: true,
+      positieCount: 1,
+      orderCount: 2,
+    })).toEqual(["cover", "materials", "checklist", "fiches", "positie", "orders"]);
+    expect(werfficheSectionPlan({
+      materials: emptyMaterialList(),
+      checklist: [{ number: "  " }],
+      includeFiches: false,
+      positieCount: 0,
+      orderCount: 0,
+    })).toEqual(["cover"]);
+  });
+
+  it("names the file with a Brussels timestamp and a short id", () => {
+    expect(werffichePdfName("Klant - Villa", "1000000126", new Date("2026-12-04T23:30:00.000Z"), "abc-def-ghij")).toBe(
+      "Werffiche-Villa-20261205-003000-abcdefgh.pdf",
+    );
+    expect(werffichePdfName("Villa", "1000000126", new Date("2026-07-01T22:15:04.000Z"), "xyz")).toBe(
+      "Werffiche-Villa-20260702-001504-xyz.pdf",
+    );
+  });
+
+  it("keeps bestelling PDFs and skips other positie types", () => {
+    expect(bestellingPdfFiles([
+      { id: "1", name: "order.pdf", category: "BESTELLINGEN" },
+      { id: "2", name: "kosten.xlsx", category: "BESTELLINGEN" },
+      { id: "3", name: "plan.pdf", category: "PLANNEN" },
+      { id: "1", name: "order.pdf", category: "BESTELLINGEN" },
+    ]).map((file) => file.id)).toEqual(["1"]);
+    expect(storedPositieKind("gevel.png", PNG)).toBe("png");
+    expect(storedPositieKind("foto.jpg", new Uint8Array([0xff, 0xd8, 0xff, 0xd9]))).toBe("jpeg");
+    expect(storedPositieKind("blad.pdf", new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]))).toBe("pdf");
+    expect(storedPositieKind("foto.heic", new Uint8Array([1, 2, 3, 4]))).toBe("heic");
+    expect(storedPositieKind("plaat.gif", new Uint8Array([0x47, 0x49, 0x46, 0x38]))).toBe("skip");
+  });
+
+  it("builds one cover page, then materials, checklist, fiches, positie and orders", async () => {
+    const many = Array.from({ length: 40 }, (_, index) => ({ label: `Veld ${index}`, value: "waarde ".repeat(12) }));
+    const coverOnly = await composeWerffichePdf({
+      cover: many,
       materials: emptyMaterialList(),
       checklist: [],
       fiches: null,
-      positie: [],
-      orders: [],
+      positie: [{ name: "plaat.gif", bytes: new Uint8Array([0x47, 0x49, 0x46]) }],
+      orders: [{ name: "kapot.pdf", bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 1, 2, 3]) }],
     });
-    const doc = await PDFDocument.load(bytes);
-    expect(doc.getPageCount()).toBe(1);
-    expect(doc.getPage(0).getSize()).toEqual({ width: 595, height: 842 });
-  });
+    expect((await PDFDocument.load(coverOnly)).getPageCount()).toBe(1);
 
-  it("puts filled materials and the checklist before the fiches, then the project files", async () => {
-    const materials = emptyMaterialList().map((row) => row.label === "Raam" ? { ...row, quantity: "3" } : row);
-    const fiches = await page(842, 595);
-    const positie = await page(595, 842);
-    const order = await page(595, 842);
+    const fichePdf = await buildRaamfichePdf({
+      projectLabel: "P",
+      pages: [fiche("0.1"), fiche("0.2"), fiche("0.3"), fiche("0.4")],
+      checklist: [],
+    });
+    const materials = emptyMaterialList();
+    materials[3] = { ...materials[3], bring: "33.1", loose: true };
     const bytes = await composeWerffichePdf({
       cover: [{ label: "Klant", value: "Jan" }],
       materials,
-      checklist: [{ number: "0.1", ok: false, notes: "" }],
-      fiches,
-      positie: [{ name: "positie.pdf", bytes: positie }],
-      orders: [{ name: "bestelling.pdf", bytes: order }],
+      checklist: [{ number: "0.1", ok: true, notes: "klaar" }],
+      fiches: fichePdf,
+      positie: [{ name: "gevel.png", bytes: PNG }],
+      orders: [{ name: "order.pdf", bytes: await orderPdf() }],
     });
-    const doc = await PDFDocument.load(bytes);
-    const sizes = doc.getPages().map((item) => item.getSize());
-    expect(sizes.map((size) => size.width)).toEqual([595, 595, 595, 842, 595, 595]);
-  });
-
-  it("skips the material pages when nothing was filled in", async () => {
-    const bytes = await composeWerffichePdf({
+    const pdf = await PDFDocument.load(bytes);
+    const checklistOnly = await composeWerffichePdf({
       cover: [{ label: "Klant", value: "Jan" }],
       materials: emptyMaterialList(),
       checklist: [{ number: "0.1", ok: true, notes: "" }],
@@ -52,16 +112,16 @@ describe("werffiche pdf", () => {
       positie: [],
       orders: [],
     });
-    const doc = await PDFDocument.load(bytes);
-    expect(doc.getPageCount()).toBe(2);
-  });
-
-  it("gives each save its own file name", () => {
-    const at = new Date("2026-12-04T15:00:00.000Z");
-    const first = werffichePdfName("Werf - Peeters", "1000000126", at, "abc");
-    const second = werffichePdfName("Werf - Peeters", "1000000126", at, "def");
-    expect(first).not.toBe(second);
-    expect(first.startsWith("Werffiche-Peeters-")).toBe(true);
-    expect(first.endsWith("-abc.pdf")).toBe(true);
+    expect((await PDFDocument.load(checklistOnly)).getPageCount()).toBe(2);
+    expect(pdf.getPages().map((page) => [page.getWidth(), page.getHeight()])).toEqual([
+      [595, 842],
+      [595, 842],
+      [595, 842],
+      [842, 595],
+      [842, 595],
+      [595, 842],
+      [180, 240],
+      [180, 240],
+    ]);
   });
 });

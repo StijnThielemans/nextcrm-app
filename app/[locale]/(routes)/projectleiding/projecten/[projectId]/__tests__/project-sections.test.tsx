@@ -47,6 +47,7 @@ jest.mock("@/actions/crm/sales/actions", () => ({
 jest.mock("@/actions/crm/projectleiding/raamfiches", () => ({
   saveRaamficheNoteAction: jest.fn(),
   saveRaamfichePdfAction: jest.fn(),
+  savePostInstallChecklistAction: jest.fn(),
   saveMaterialListAction: jest.fn(),
   previewWerfficheAction: jest.fn(),
 }));
