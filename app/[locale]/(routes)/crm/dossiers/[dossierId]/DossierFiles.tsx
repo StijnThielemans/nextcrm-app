@@ -25,6 +25,7 @@ import {
 import { uploadDocumentFile } from "../../sales/upload-pdf";
 import { FileAttachmentsDialog } from "../../sales/FileAttachmentsDialog";
 import type { PendingOfferteboxAttachment } from "@/lib/sales/offertebox-filing";
+import { raamstudioDossierHref } from "@/lib/raamstudio/workspace-model";
 
 type DossierFile = {
   id: string;
@@ -67,7 +68,7 @@ function DocumentFileLine({
     <li data-file={doc.name} className="flex items-start gap-1">
       <FileText className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       {isRaamstudioProject(doc.name) ? (
-        <Link href={`/crm/raamstudio?dossier=${dossierId}`} className="min-w-0 flex-1 underline break-all" data-testid="open-raamstudio">
+        <Link href={raamstudioDossierHref(dossierId)} className="min-w-0 flex-1 underline break-all" data-testid="open-raamstudio">
           {doc.name}
         </Link>
       ) : (

@@ -25,6 +25,7 @@ import {
   renameOpeningNumber,
   openingStep,
   openingsFromSitePhotos,
+  savedRaamstudioPlan,
   stepForProject,
   pageRotationOf,
   stepFromActiveStep,
@@ -166,22 +167,24 @@ function OpeningNumberField({ number, onCommit }: { number: string; onCommit: (v
 export function RaamstudioWorkspace({
   dossier,
   onDirtyChange,
+  calculatie = false,
 }: {
   dossier: RaamstudioDossierOpen;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Tekeningen, Grondplan, Gevels, Maten, Raaminfo, loaded from this dossier's .tc-raam. */
+  calculatie?: boolean;
 }) {
   const router = useRouter();
   const pdfs = dossier.plans.filter((plan) => plan.kind === "plan");
-  const savedFile = dossier.plans.find((plan) => plan.kind === "tc-raam" && plan.name.startsWith("RaamStudio "))
-    ?? dossier.plans.find((plan) => plan.kind === "tc-raam")
-    ?? null;
-  const renovation = dossier.projectGroup === "RENOVATIE";
+  const savedFile = savedRaamstudioPlan(dossier.plans, dossier.number);
+  const stepGroup = calculatie ? null : dossier.projectGroup;
+  const renovation = stepGroup === "RENOVATIE";
   const visibleSteps = renovation
     ? WORKSPACE_STEPS.filter((item) => item.id === "grondplan" || item.id === "maten" || item.id === "raaminfo")
     : [...WORKSPACE_STEPS];
-  const [step, setStep] = useState<WorkspaceStepId>(() => openingStep(dossier.plans, dossier.projectGroup));
+  const [step, setStep] = useState<WorkspaceStepId>(() => openingStep(dossier.plans, stepGroup));
   const stepRef = useRef(step);
-  const [activeId, setActiveId] = useState<string | null>(() => planForStep(dossier.plans, openingStep(dossier.plans, dossier.projectGroup))?.id ?? null);
+  const [activeId, setActiveId] = useState<string | null>(() => planForStep(dossier.plans, openingStep(dossier.plans, stepGroup))?.id ?? null);
   const [page, setPage] = useState(0);
   const [pageCount, setPageCount] = useState(1);
   const [draft, setDraft] = useState<WorkspaceDraft>(() => (
@@ -268,7 +271,7 @@ export function RaamstudioWorkspace({
         draftRef.current = next;
         setDraft(next);
         if (pristine.current) {
-          const savedStep = stepForProject(stepFromActiveStep(payload.active_step) ?? openingStep([], dossier.projectGroup), dossier.projectGroup);
+          const savedStep = stepForProject(stepFromActiveStep(payload.active_step) ?? openingStep([], stepGroup), stepGroup);
           stepRef.current = savedStep;
           setStep(savedStep);
           const level = next.openings.at(-1)?.floor;
@@ -288,7 +291,7 @@ export function RaamstudioWorkspace({
       }
     })();
     return () => controller.abort();
-  }, [savedId, savedName, planKey, renovation, dossier.photoNumbers, dossier.projectGroup]);
+  }, [savedId, savedName, planKey, renovation, dossier.photoNumbers, stepGroup]);
 
   useEffect(() => {
     pdfsRef.current = pdfs;

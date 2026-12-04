@@ -306,6 +306,24 @@ export function raamstudioDocumentName(number: string | null): string {
   return `RaamStudio ${safe}.tc-raam`;
 }
 
+/** RaamStudio of one offertedossier. The id sits in the path, not in a query string. */
+export function raamstudioDossierHref(dossierId: string): string {
+  return `/crm/dossiers/${dossierId}/raamstudio`;
+}
+
+/** The .tc-raam of this dossier. Prefer the file named for the dossier number. */
+export function savedRaamstudioPlan<T extends { kind: string; name: string }>(
+  plans: readonly T[],
+  dossierNumber?: string | null,
+): T | null {
+  const files = plans.filter((plan) => plan.kind === "tc-raam");
+  if (dossierNumber) {
+    const named = files.find((plan) => plan.name.includes(dossierNumber));
+    if (named) return named;
+  }
+  return files.find((plan) => plan.name.startsWith("RaamStudio ")) ?? files[0] ?? null;
+}
+
 export const RAAMSTUDIO_EXPORT_DESCRIPTION = "RaamStudio-onderaansluitingen";
 
 /** Bestanden → Fotos. That folder is already on the dossier file list. */

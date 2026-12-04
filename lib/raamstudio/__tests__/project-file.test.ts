@@ -12,6 +12,8 @@ import {
   openingStep,
   openingsFromSitePhotos,
   raamstudioDocumentName,
+  raamstudioDossierHref,
+  savedRaamstudioPlan,
   stepFromActiveStep,
   rotatePlanPage,
   suggestedDrawingKind,
@@ -99,6 +101,18 @@ describe("RaamStudio workspace file", () => {
 
   it("names the dossier file as a RaamStudio project", () => {
     expect(raamstudioDocumentName("OFF-2026-0014")).toBe("RaamStudio OFF-2026-0014.tc-raam");
+  });
+
+  it("opens RaamStudio on the offertedossier path and picks that dossier's .tc-raam", () => {
+    expect(raamstudioDossierHref("dossier-off-2026-0006")).toBe("/crm/dossiers/dossier-off-2026-0006/raamstudio");
+    const plans = [
+      { kind: "tc-raam", name: "RaamStudio OFF-2025-0001.tc-raam" },
+      { kind: "tc-raam", name: "RaamStudio OFF-2026-0006.tc-raam" },
+      { kind: "plan", name: "grondplan.pdf" },
+    ];
+    expect(savedRaamstudioPlan(plans, "OFF-2026-0006")?.name).toBe("RaamStudio OFF-2026-0006.tc-raam");
+    expect(savedRaamstudioPlan(plans, null)?.name).toBe("RaamStudio OFF-2025-0001.tc-raam");
+    expect(savedRaamstudioPlan([{ kind: "plan", name: "grondplan.pdf" }], "OFF-2026-0006")).toBeNull();
   });
 
   it("writes dossier fields and raamwerk, and leaves prices out", () => {

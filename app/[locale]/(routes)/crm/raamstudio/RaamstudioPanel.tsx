@@ -60,7 +60,7 @@ export function RaamstudioPanel({
 
       {missing ? <p className="text-sm text-muted-foreground">Dit dossier is niet gevonden.</p> : null}
 
-      {selected ? <RaamstudioWorkspace key={selected.id} dossier={selected} /> : null}
+      {selected ? <RaamstudioWorkspace key={selected.id} dossier={selected} calculatie /> : null}
 
       {selected ? null : (
       <>

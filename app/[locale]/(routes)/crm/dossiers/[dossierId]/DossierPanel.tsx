@@ -25,6 +25,7 @@ import { OpenStoredFile } from "@/components/files/OpenStoredFile";
 import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
 import type { FollowUpAssignee, FollowUpTaskRow } from "@/lib/sales/follow-up-tasks";
 import { DOSSIER_FOLLOW_UP_AFTER_DAYS, stepperForDossier } from "@/lib/sales/dossier-step";
+import { raamstudioDossierHref } from "@/lib/raamstudio/workspace-model";
 import { MISSING_QUOTE_PRICE, quoteCanWin, quotePriceLabel, wonQuotesTotal } from "@/lib/sales/quote-choice";
 import type { DossierDetail } from "@/lib/sales/service";
 import {
@@ -350,7 +351,7 @@ export function DossierPanel({
                 : "bg-red-600 hover:bg-red-700",
             )}
           >
-            <Link href={`/crm/raamstudio?dossier=${dossier.id}`}>RaamStudio</Link>
+            <Link href={raamstudioDossierHref(dossier.id)}>RaamStudio</Link>
           </Button>
           <Button
             size="sm"
