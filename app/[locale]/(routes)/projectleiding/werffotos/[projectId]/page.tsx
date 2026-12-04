@@ -7,11 +7,15 @@ import { WerffotoNumbering } from "./WerffotoNumbering";
 export default async function WerffotoProjectPage(props: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await props.params;
   const user = await requireAuthenticated();
-  const workspace = await getWerffotoWorkspace(user, projectId);
+  const workspace = await getWerffotoWorkspace(user, projectId, "projectleiding");
   if (!workspace) notFound();
   return (
     <Container bare>
-      <WerffotoNumbering workspace={workspace} />
+      <WerffotoNumbering
+        workspace={workspace}
+        returnHref={`/projectleiding/projecten/${workspace.id}`}
+        returnLabel="Project"
+      />
     </Container>
   );
 }

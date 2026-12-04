@@ -17,9 +17,11 @@ import {
   moveOpeningCorner,
   nextNumber,
   photoPoint,
+  mergeWerffotoPhotos,
   numberingToSave,
   parseAnnotation,
   photosFromDocuments,
+  werffotoVisibleInScope,
   WERFFOTO_NUMBER_RE,
   ZOOM_MAX,
   ZOOM_MIN,
@@ -273,6 +275,31 @@ describe("calculatie checklist", () => {
       "☐ 0.1",
       "☑ 0.2",
     ]);
+  });
+});
+
+describe("photo folders", () => {
+  it("shows Fotos offerte on the dossier and Fotos projectleiding on the project", () => {
+    expect(werffotoVisibleInScope("FOTOS_OFFERTE", "offerte")).toBe(true);
+    expect(werffotoVisibleInScope("FOTOS_OFFERTE", "projectleiding")).toBe(false);
+    expect(werffotoVisibleInScope("FOTOS_PROJECTLEIDING", "projectleiding")).toBe(true);
+    expect(werffotoVisibleInScope("FOTOS_PROJECTLEIDING", "offerte")).toBe(false);
+  });
+
+  it("keeps a photo with no folder, or the old Fotos folder, on both screens", () => {
+    for (const category of [null, undefined, "", "FOTOS", "PHOTO"]) {
+      expect(werffotoVisibleInScope(category, "offerte")).toBe(true);
+      expect(werffotoVisibleInScope(category, "projectleiding")).toBe(true);
+    }
+  });
+
+  it("keeps numbers on the photos this screen does not show", () => {
+    const previous = [
+      { documentId: "offerte", annotations: [] },
+      { documentId: "project", annotations: [{ rect: [0, 0, 1, 1] as [number, number, number, number], number: "0.1", label_x: 0, label_y: 0, label_centered: true }] },
+    ];
+    const saved = [{ documentId: "offerte", annotations: [] }];
+    expect(mergeWerffotoPhotos(previous, saved).map((photo) => photo.documentId)).toEqual(["project", "offerte"]);
   });
 });
 

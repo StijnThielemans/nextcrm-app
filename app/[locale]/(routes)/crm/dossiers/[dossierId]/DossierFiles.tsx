@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { OpenStoredFile } from "@/components/files/OpenStoredFile";
-import { DOSSIER_DOCUMENT_CATEGORIES, type DossierDocumentCategory } from "@/lib/sales/labels";
+import { ASSIGNABLE_DOCUMENT_CATEGORIES, type DossierDocumentCategory } from "@/lib/sales/labels";
 import { groupDocumentsIntoFolders, type DocumentFolder } from "@/lib/sales/document-folders";
 import {
   attachDossierDocumentAction,
@@ -43,7 +43,7 @@ function isRaamstudioProject(name: string) {
 }
 
 function isFilingCategory(value: string | null | undefined): value is DossierDocumentCategory {
-  return !!value && (DOSSIER_DOCUMENT_CATEGORIES as readonly string[]).includes(value);
+  return !!value && (ASSIGNABLE_DOCUMENT_CATEGORIES as readonly string[]).includes(value);
 }
 
 function DocumentFileLine({
@@ -106,7 +106,7 @@ function DocumentFileLine({
                 }}
               >
                 {!isFilingCategory(doc.category) && <option value="">{t("chooseCategory")}</option>}
-                {DOSSIER_DOCUMENT_CATEGORIES.map((item) => (
+                {ASSIGNABLE_DOCUMENT_CATEGORIES.map((item) => (
                   <option key={item} value={item}>{t(`folders.${item}`)}</option>
                 ))}
               </select>
@@ -392,7 +392,7 @@ export function DossierFiles({
               onChange={(event) => setCategory(event.target.value as DossierDocumentCategory)}
             >
               <option value="">{t("chooseCategory")}</option>
-              {DOSSIER_DOCUMENT_CATEGORIES.map((item) => (
+              {ASSIGNABLE_DOCUMENT_CATEGORIES.map((item) => (
                 <option key={item} value={item}>{t(`folders.${item}`)}</option>
               ))}
             </select>

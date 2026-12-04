@@ -46,6 +46,39 @@ export function pythonRound(value: number): number {
   return sign * rounded;
 }
 
+export const WERFFOTO_OFFERTE_CATEGORY = "FOTOS_OFFERTE";
+export const WERFFOTO_PROJECT_CATEGORY = "FOTOS_PROJECTLEIDING";
+
+/** Photos still filed as Fotos, or with no folder, until someone picks one of the two. */
+const UNASSIGNED_PHOTO_CATEGORY = new Set(["", "FOTOS", "PHOTO"]);
+
+export type WerffotoPhotoScope = "offerte" | "projectleiding";
+
+/**
+ * Offerte numbering shows Fotos offerte. Projectleiding numbering shows Fotos projectleiding.
+ * A photo without one of those two folders stays on both screens.
+ */
+export function werffotoVisibleInScope(
+  category: string | null | undefined,
+  scope: WerffotoPhotoScope,
+): boolean {
+  const value = category?.trim() ?? "";
+  if (UNASSIGNED_PHOTO_CATEGORY.has(value)) return true;
+  return value === (scope === "offerte" ? WERFFOTO_OFFERTE_CATEGORY : WERFFOTO_PROJECT_CATEGORY);
+}
+
+/** Keep numbers on photos this screen does not show. */
+export function mergeWerffotoPhotos(
+  previous: readonly StoredPhoto[],
+  saved: readonly StoredPhoto[],
+): StoredPhoto[] {
+  const replaced = new Set(saved.map((photo) => photo.documentId));
+  return [
+    ...previous.filter((photo) => !replaced.has(photo.documentId)),
+    ...saved,
+  ];
+}
+
 export function isWerffotoFileName(name: string): boolean {
   const dot = name.lastIndexOf(".");
   if (dot < 0) return false;
