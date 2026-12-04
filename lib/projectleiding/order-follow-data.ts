@@ -2,11 +2,17 @@ import { writeAuditLog } from "@/lib/audit-log";
 import type { AuthzUser } from "@/lib/authz";
 import { AuthorizationError } from "@/lib/authz/errors";
 import { assertCanWriteOpportunity, opportunityReadScopeWhere } from "@/lib/authz/scopes/crm";
+import { readDocumentBytesById } from "@/lib/documents/read-bytes";
 import { prismadb } from "@/lib/prisma";
 import { dossierIsReadOnly } from "@/lib/sales/dossier-lock";
 import { SalesError } from "@/lib/sales/errors";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
-import { canSetOrderFollowStatus, isOrderFollowCategory, orderFollowStatus } from "./order-follow";
+import {
+  ORDER_DELIVERED_STATUS,
+  deliveryHintsFromText,
+  isDeliveryDate,
+  tagsWithDeliveryDate,
+} from "./order-follow";
 
 function denyPartner(user: AuthzUser) {
   if (user.role === "partner") throw new SalesError("forbidden");
@@ -27,8 +33,7 @@ async function guardProjectWrite(user: AuthzUser, projectId: string) {
   }
 }
 
-/** Moves a bestelling or orderbevestiging along the order flow. The file itself stays. */
-export async function setOrderFollowStatus(user: AuthzUser, projectId: string, documentId: string, status: string) {
+async function openProject(user: AuthzUser, projectId: string) {
   denyPartner(user);
   await guardProjectWrite(user, projectId);
   const project = await prismadb.crm_Opportunities.findFirst({
@@ -42,34 +47,103 @@ export async function setOrderFollowStatus(user: AuthzUser, projectId: string, d
   });
   if (!project) throw new SalesError("notFound");
   if (dossierIsReadOnly(project.dossier_status)) throw new SalesError("terminal");
+  return project;
+}
 
+async function confirmationOnProject(projectId: string, documentId: string) {
   const id = documentId.trim();
   if (!id) throw new SalesError("notFound");
   const document = await prismadb.documents.findFirst({
     where: {
       id,
       deletedAt: null,
+      filing_category: "ORDERBEVESTIGING",
       opportunities: { some: { opportunity_id: projectId } },
     },
-    select: { id: true, document_name: true, filing_category: true, status: true },
+    select: {
+      id: true,
+      document_name: true,
+      document_file_mimeType: true,
+      status: true,
+      tags: true,
+    },
   });
-  if (!document || !isOrderFollowCategory(document.filing_category)) throw new SalesError("notFound");
+  if (!document) throw new SalesError("notFound");
+  return document;
+}
 
-  const current = orderFollowStatus(document.status);
-  if (current === status) return;
-  if (!canSetOrderFollowStatus(current, status)) throw new SalesError("invalid");
+async function pdfText(buffer: Buffer): Promise<string> {
+  const { PDFParse } = await import("pdf-parse");
+  const parser = new PDFParse({ data: buffer });
+  try {
+    const result = await parser.getText();
+    return result.text ?? "";
+  } finally {
+    await parser.destroy();
+  }
+}
 
+/** Reads a delivery date from the order confirmation itself. */
+export async function analyzeOrderConfirmation(user: AuthzUser, projectId: string, documentId: string) {
+  await openProject(user, projectId);
+  const document = await confirmationOnProject(projectId, documentId);
+  const pdf = document.document_file_mimeType === "application/pdf" || document.document_name.toLowerCase().endsWith(".pdf");
+  if (!pdf) return { date: null, lines: [] as string[] };
+  let bytes: Buffer | null;
+  try {
+    bytes = await readDocumentBytesById(document.id);
+  } catch (error) {
+    console.error("[order-follow] read", error);
+    throw new SalesError("file");
+  }
+  if (!bytes) throw new SalesError("notFound");
+  let text = "";
+  try {
+    text = await pdfText(bytes);
+  } catch (error) {
+    console.error("[order-follow] pdf", error);
+    return { date: null, lines: [] as string[] };
+  }
+  return deliveryHintsFromText(text);
+}
+
+export async function saveOrderDeliveryDate(user: AuthzUser, projectId: string, documentId: string, date: string) {
+  await openProject(user, projectId);
+  if (!isDeliveryDate(date)) throw new SalesError("invalid");
+  const document = await confirmationOnProject(projectId, documentId);
+  if (document.status === ORDER_DELIVERED_STATUS) return;
+  const tags = tagsWithDeliveryDate(document.tags, date);
   const saved = await prismadb.documents.updateMany({
     where: { id: document.id, status: document.status },
-    data: { status },
+    data: { tags },
   });
   if (saved.count === 0) throw new SalesError("changed");
-
   await writeAuditLog({
     entityType: "opportunity",
     entityId: projectId,
     action: "updated",
-    changes: [{ field: `orderFollowStatus:${document.document_name}`, old: current, new: status }],
+    changes: [{ field: `orderDeliveryDate:${document.document_name}`, old: null, new: date }],
+    userId: user.id,
+  });
+}
+
+/** Last step: the order confirmation is Geleverd on the date that was filled in. */
+export async function markOrderDelivered(user: AuthzUser, projectId: string, documentId: string, date: string) {
+  await openProject(user, projectId);
+  if (!isDeliveryDate(date)) throw new SalesError("invalid");
+  const document = await confirmationOnProject(projectId, documentId);
+  if (document.status === ORDER_DELIVERED_STATUS) return;
+  const tags = tagsWithDeliveryDate(document.tags, date);
+  const saved = await prismadb.documents.updateMany({
+    where: { id: document.id, status: document.status },
+    data: { status: ORDER_DELIVERED_STATUS, tags },
+  });
+  if (saved.count === 0) throw new SalesError("changed");
+  await writeAuditLog({
+    entityType: "opportunity",
+    entityId: projectId,
+    action: "updated",
+    changes: [{ field: `orderFollowStatus:${document.document_name}`, old: document.status, new: ORDER_DELIVERED_STATUS }],
     userId: user.id,
   });
 }

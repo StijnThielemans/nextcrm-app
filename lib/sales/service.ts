@@ -32,6 +32,7 @@ import { dossierOpenLabel } from "./recent-opens";
 import { dossierTaskKind, type DossierTaskKind } from "./task-lists";
 import { distributedMailsToMake, mergeDistributedIntoToMake, type DistributedMail } from "./distributed-requests";
 import { readDocumentBytesById } from "@/lib/documents/read-bytes";
+import { BESTELLING_FILE_STATUS, statusWhenFilingBestelling } from "@/lib/projectleiding/order-follow";
 import { scopeNumbered } from "@/lib/projectleiding/werffoto-numbering";
 import { raamstudioWorkStarted, readZipProjectJson } from "@/lib/raamstudio/read-project";
 import { DOSSIER_STATUSES, DOSSIER_DOCUMENT_CATEGORIES, systemTypeForFiling, type DossierDocumentCategory, type DossierStatus, type RequestChannel, CHANNELS } from "./labels";
@@ -1436,14 +1437,15 @@ export async function changeDossierDocumentCategory(
       deletedAt: null,
       opportunities: { some: { opportunity_id: dossierId } },
     },
-    select: { id: true, filing_category: true },
+    select: { id: true, filing_category: true, status: true },
   });
   if (!document) throw new SalesError("notFound");
   if (document.filing_category === category) return;
+  const filed = category === "BESTELLINGEN" ? statusWhenFilingBestelling(document.status) : null;
 
   await prismadb.documents.update({
     where: { id: document.id },
-    data: { filing_category: category },
+    data: { filing_category: category, ...(filed ? { status: filed } : {}) },
   });
   await writeAuditLog({
     entityType: "opportunity",
@@ -1476,6 +1478,7 @@ export async function attachDossierDocument(
       document_file_mimeType: file.mimeType,
       document_system_type: systemTypeForFiling(file.category),
       filing_category: file.category,
+      ...(file.category === "BESTELLINGEN" ? { status: BESTELLING_FILE_STATUS } : {}),
       processing_status: "PENDING",
       createdBy: user.id,
       assigned_user: user.id,

@@ -1,59 +1,47 @@
-import { ORDER_FLOW } from "@/lib/orders/types";
-import { nextStatuses } from "@/lib/orders/transitions";
 import {
-  canSetOrderFollowStatus,
+  deliveryDateFromTags,
+  deliveryHintsFromText,
   orderFollowRows,
-  orderFollowStatus,
-  orderFollowStepState,
+  statusWhenFilingBestelling,
+  tagsWithDeliveryDate,
 } from "../order-follow";
 
-describe("order follow on a project", () => {
-  it("keeps bestellingen and orderbevestigingen and leaves other files out", () => {
+describe("bestelling and order confirmation on a project", () => {
+  it("shows a filed bestelling as Verstuurd and keeps other files out", () => {
     expect(orderFollowRows([
-      { id: "b", name: "bestelling.pdf", category: "BESTELLINGEN", followStatus: "SENT" },
-      { id: "p", name: "gevel.pdf", category: "PLANNEN" },
-      { id: "o", name: "bevestiging.pdf", category: "ORDERBEVESTIGING" },
-      { id: "k", name: "kost.xlsx", category: "CALCULATIE", followStatus: "PAID" },
+      { id: "b", name: "bestelling.pdf", category: "BESTELLINGEN" },
+      { id: "p", name: "gevel.pdf", category: "PLANNEN", followStatus: "PAID" },
+      { id: "o", name: "bevestiging.pdf", category: "ORDERBEVESTIGING", deliveryDate: "2026-05-04" },
     ])).toEqual([
-      {
-        id: "b",
-        name: "bestelling.pdf",
-        category: "BESTELLINGEN",
-        kind: "Bestelling",
-        status: "SENT",
-        canCancel: true,
-      },
-      {
-        id: "o",
-        name: "bevestiging.pdf",
-        category: "ORDERBEVESTIGING",
-        kind: "Orderbevestiging",
-        status: null,
-        canCancel: false,
-      },
+      { id: "b", name: "bestelling.pdf", kind: "Bestelling", status: "SENT", deliveryDate: null },
+      { id: "o", name: "bevestiging.pdf", kind: "Orderbevestiging", status: null, deliveryDate: "2026-05-04" },
     ]);
+    expect(statusWhenFilingBestelling(null)).toBe("SENT");
+    expect(statusWhenFilingBestelling("SENT")).toBeNull();
+    expect(statusWhenFilingBestelling("DELIVERED")).toBeNull();
   });
 
-  it("follows the NextCRM order flow and allows a later step to be skipped to", () => {
-    expect(orderFollowStatus("SENT")).toBe("SENT");
-    expect(orderFollowStatus("Active")).toBeNull();
-    expect(orderFollowStatus(null)).toBeNull();
-    expect(canSetOrderFollowStatus(null, "CONFIRMED")).toBe(true);
-    expect(canSetOrderFollowStatus("SENT", "PAID")).toBe(true);
-    expect(canSetOrderFollowStatus("SENT", "PAID")).toBe(nextStatuses("SENT").includes("PAID"));
-    expect(canSetOrderFollowStatus("SENT", "READY")).toBe(false);
-    expect(canSetOrderFollowStatus("SENT", "DRAFT")).toBe(false);
-    expect(canSetOrderFollowStatus("PAID", "CANCELLED")).toBe(false);
-    expect(canSetOrderFollowStatus("DELIVERED", "CANCELLED")).toBe(true);
-    expect(canSetOrderFollowStatus("CANCELLED", "SENT")).toBe(false);
-    expect(ORDER_FLOW).toEqual(["READY", "SENT", "CONFIRMED", "DELIVERED", "INVOICED", "PAID"]);
+  it("reads a delivery date from the confirmation text and ignores a price", () => {
+    expect(deliveryHintsFromText("Order\nLeverdatum: 15-03-2026\nTotaal € 1.250,00")).toEqual({
+      date: "2026-03-15",
+      lines: ["Leverdatum: 15-03-2026"],
+    });
+    expect(deliveryHintsFromText("Gewenste levering\n4 mei 2026")).toEqual({
+      date: "2026-05-04",
+      lines: ["Gewenste levering"],
+    });
+    expect(deliveryHintsFromText("Totaal € 1.250,00\nReferentie 12.50")).toEqual({ date: null, lines: [] });
   });
 
-  it("marks earlier steps done and later steps open", () => {
-    expect(orderFollowStepState("CONFIRMED", "SENT")).toBe("done");
-    expect(orderFollowStepState("CONFIRMED", "CONFIRMED")).toBe("current");
-    expect(orderFollowStepState("CONFIRMED", "DELIVERED")).toBe("open");
-    expect(orderFollowStepState(null, "READY")).toBe("open");
-    expect(orderFollowStepState("CANCELLED", "SENT")).toBe("closed");
+  it("keeps an existing tag when the delivery date is stored", () => {
+    expect(tagsWithDeliveryDate({ offerteboxAttachmentId: "a1" }, "2026-06-01")).toEqual({
+      offerteboxAttachmentId: "a1",
+      orderDeliveryDate: "2026-06-01",
+    });
+    expect(deliveryDateFromTags({ orderDeliveryDate: "2026-06-01" })).toBe("2026-06-01");
+    expect(deliveryDateFromTags({ orderDeliveryDate: "morgen" })).toBeNull();
+    expect(orderFollowRows([
+      { id: "o", name: "bevestiging.pdf", category: "ORDERBEVESTIGING", followStatus: "DELIVERED", deliveryDate: "2026-06-01" },
+    ])[0]?.status).toBe("DELIVERED");
   });
 });
