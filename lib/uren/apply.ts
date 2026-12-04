@@ -20,7 +20,6 @@ export class DuplicateEventError extends Error {
 }
 
 export interface PunchStore {
-  userByBadge(badge: string): Promise<PunchUser | null>;
   userById(id: string): Promise<PunchUser | null>;
   punchesAround(userId: string, at: Date): Promise<{ kind: PunchKind; serverTime: Date }[]>;
   findEvent(userId: string, eventId: string): Promise<{ id: string; kind: PunchKind } | null>;
@@ -30,8 +29,7 @@ export interface PunchStore {
 export async function applyBooking(
   store: PunchStore,
   input: {
-    badge?: string;
-    userId?: string;
+    userId: string;
     kind: PunchKind | null;
     deviceTime: Date | null;
     eventId: string;
@@ -40,15 +38,13 @@ export async function applyBooking(
     now: Date;
   },
 ): Promise<BookingResult> {
-  if (!input.kind || (!input.badge && !input.userId)) {
+  if (!input.kind || !input.userId) {
     return { outcome: "invalid", detail: "Ongeldige boeking", user: null, punchId: null, kind: input.kind };
   }
 
-  const user = input.userId ? await store.userById(input.userId) : await store.userByBadge(input.badge || "");
+  const user = await store.userById(input.userId);
   if (!user) {
-    return input.badge
-      ? { outcome: "unknown", detail: "Onbekende badge", user: null, punchId: null, kind: input.kind }
-      : { outcome: "invalid", detail: "Ongeldige boeking", user: null, punchId: null, kind: input.kind };
+    return { outcome: "invalid", detail: "Ongeldige boeking", user: null, punchId: null, kind: input.kind };
   }
 
   const label = KIND_LABELS[input.kind];

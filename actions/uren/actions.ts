@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
 import { prismadb } from "@/lib/prisma";
-import { loadBoard, punchForUser, addVakantie as writeVakantie, removeVakantie as dropVakantie, saveRegeling as writeRegeling, saveTransponder as writeTransponder } from "@/lib/uren/data";
+import { loadBoard, punchForUser, addVakantie as writeVakantie, removeVakantie as dropVakantie, saveRegeling as writeRegeling } from "@/lib/uren/data";
 import { parseUrenInput } from "@/lib/uren/prestaties";
 import { sourceFromUserAgent } from "@/lib/uren/protocol";
 import type { PunchKind, PunchUser, UrenBoard } from "@/lib/uren/types";
@@ -60,28 +60,6 @@ export async function clockPunch(kind: string, eventId: string, periode?: string
   const board = await currentBoard(user, query);
   refresh();
   if (!result.ok) return { ok: false, message: result.message, board };
-  return { ok: true, board };
-}
-
-export async function saveBadge(userId: string, transponder: string, periode?: string, dag?: string): Promise<UrenActionResult> {
-  let user: PunchUser & { role: string };
-  try {
-    user = await viewer();
-  } catch (error) {
-    if (error instanceof AuthenticationError) return { ok: false, message: "Meld je eerst aan.", board: null };
-    throw error;
-  }
-  const query = { periode, dag };
-  if (user.role !== "admin") {
-    return { ok: false, message: "Dat kan alleen een beheerder.", board: await currentBoard(user, query) };
-  }
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
-    return { ok: false, message: "Die gebruiker staat niet in TILO.", board: await currentBoard(user, query) };
-  }
-  const saved = await writeTransponder(userId, transponder);
-  const board = await currentBoard(user, query);
-  refresh();
-  if (!saved.ok) return { ok: false, message: saved.message, board };
   return { ok: true, board };
 }
 

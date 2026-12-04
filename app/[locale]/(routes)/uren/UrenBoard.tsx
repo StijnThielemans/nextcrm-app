@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { addVakantie, clockPunch, removeVakantie, saveBadge, saveRegeling } from "@/actions/uren/actions";
+import { addVakantie, clockPunch, removeVakantie, saveRegeling } from "@/actions/uren/actions";
 import { formatClock, formatDayLabel } from "@/lib/uren/protocol";
 import { formatUrenInput } from "@/lib/uren/prestaties";
 import { KIND_LABELS, PRESENCE_LABELS, SOURCE_LABELS } from "@/lib/uren/state";
@@ -48,7 +48,6 @@ export function UrenBoard({ initial }: { initial: Board }) {
   const [board, setBoard] = React.useState(initial);
   const [message, setMessage] = React.useState("");
   const [clock, setClock] = React.useState("");
-  const [drafts, setDrafts] = React.useState<Record<string, string>>({});
   const [regelingDraft, setRegelingDraft] = React.useState<Record<string, string>>({});
   const [vacationDay, setVacationDay] = React.useState("");
   const [vacationUser, setVacationUser] = React.useState("");
@@ -67,23 +66,6 @@ export function UrenBoard({ initial }: { initial: Board }) {
       const result = await clockPunch(kind, crypto.randomUUID(), board.periode, board.anchor);
       if (result.board) setBoard(result.board);
       if (!result.ok) setMessage(result.message);
-    });
-  }
-
-  function save(userId: string) {
-    setMessage("");
-    startTransition(async () => {
-      const typed = drafts[userId] ?? board.people.find((person) => person.id === userId)?.transponder ?? "";
-      const result = await saveBadge(userId, typed, board.periode, board.anchor);
-      if (result.board) setBoard(result.board);
-      if (result.ok) {
-        setDrafts((current) => {
-          const next = { ...current };
-          delete next[userId];
-          return next;
-        });
-      }
-      setMessage(result.ok ? "Badge opgeslagen." : result.message);
     });
   }
 
@@ -361,56 +343,6 @@ export function UrenBoard({ initial }: { initial: Board }) {
 
       {board.isAdmin ? (
         <section className="tilo-frame flex flex-col gap-4 px-4 py-4 sm:px-5" data-testid="uren-admin">
-          <div>
-            <h2 className="text-base font-semibold text-[hsl(var(--tilo-ink))]">Datafox op de werf</h2>
-            {board.terminalReady ? (
-              <p className="mt-2 text-sm leading-6 text-[hsl(var(--tilo-ink))]">
-                De klok stuurt naar <span className="font-medium">/api/terminals/datafox</span>. In Datafox Studio:
-                HTTP API level 1, tabel Booking, velden badge, fn en timestamp. fn is 1 inklokken, 2 uitklokken, 3
-                pauze en 4 pauze einde. Het geheim staat in DATAFOX_SECRET, achter <span className="font-medium">?k=</span>{" "}
-                in de Send-URL.
-              </p>
-            ) : (
-              <p className="mt-2 text-sm leading-6 text-[hsl(var(--tilo-ink))]">
-                De klok is nog niet gekoppeld. Zet DATAFOX_SECRET op de server en datzelfde geheim in de Send-URL:{" "}
-                <span className="font-medium">/api/terminals/datafox?k=</span>
-              </p>
-            )}
-          </div>
-
-          <div>
-            <h2 className="text-base font-semibold text-[hsl(var(--tilo-ink))]">Badges</h2>
-            <p className="mt-1 text-sm text-[hsl(var(--tilo-ink))]">
-              Het nummer zoals de klok het stuurt, bij een bestaande gebruiker. Leeg laten wist de koppeling.
-            </p>
-            {board.people.length === 0 ? (
-              <p className="mt-3 text-sm">Geen gebruikers.</p>
-            ) : (
-              <ul className="mt-3 flex flex-col gap-3">
-                {board.people.map((person) => (
-                  <li key={person.id} className="flex flex-col gap-2 border-t border-[hsl(12_14%_88%)] pt-3">
-                    <span className="break-words text-sm font-semibold">{person.label}</span>
-                    <input
-                      value={drafts[person.id] ?? person.transponder}
-                      onChange={(event) => setDrafts((current) => ({ ...current, [person.id]: event.target.value }))}
-                      aria-label={`Badge van ${person.label}`}
-                      autoComplete="off"
-                      className="w-full min-w-0 rounded-xl border border-[hsl(12_14%_82%)] bg-white px-3 text-base"
-                    />
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => save(person.id)}
-                      className="min-h-12 w-full rounded-xl border-2 border-[hsl(var(--tilo))] bg-white text-base font-semibold text-[hsl(var(--tilo-ink))] disabled:opacity-60 sm:w-auto sm:px-4"
-                    >
-                      Opslaan
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
           <div>
             <h2 className="text-base font-semibold text-[hsl(var(--tilo-ink))]">Alle stempels</h2>
             {board.recent.length === 0 ? (

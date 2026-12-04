@@ -3,7 +3,6 @@ import { prismadb } from "@/lib/prisma";
 import { applyBooking, DuplicateEventError, type PunchStore } from "@/lib/uren/apply";
 import {
   addCalendarDays,
-  badgesMatch,
   brusselsDayKey,
   brusselsDayStart,
   formatClock,
@@ -51,14 +50,6 @@ export function dayHeading(day: string): string {
 }
 
 const store: PunchStore = {
-  async userByBadge(badge) {
-    const users = await prismadb.users.findMany({
-      where: { transponderId: { not: null }, banned: false, role: { not: "partner" } },
-      select: { id: true, name: true, email: true, transponderId: true },
-    });
-    const hit = users.find((user) => user.transponderId && badgesMatch(user.transponderId, badge));
-    return hit ? { id: hit.id, name: hit.name, email: hit.email } : null;
-  },
   async userById(id) {
     const user = await prismadb.users.findUnique({
       where: { id },
@@ -107,10 +98,6 @@ const store: PunchStore = {
   },
 };
 
-export function terminalStore(): PunchStore {
-  return store;
-}
-
 const REGELING_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 function regelingOf(row: Regeling | null): Regeling {
@@ -156,12 +143,11 @@ export async function loadBoard(
     const users = await prismadb.users.findMany({
       where: { banned: false, role: { not: "partner" }, userStatus: "ACTIVE" },
       orderBy: [{ name: "asc" }, { email: "asc" }],
-      select: { id: true, name: true, email: true, transponderId: true },
+      select: { id: true, name: true, email: true },
     });
     people = users.map((user) => ({
       id: user.id,
       label: personLabel(user.name, user.email),
-      transponder: user.transponderId ?? "",
     }));
     const rows = await prismadb.timePunch.findMany({
       where: { serverTime: { gte: historyStart } },
@@ -179,7 +165,7 @@ export async function loadBoard(
   }
 
   const viewerName = personLabel(viewer.name, viewer.email);
-  const roster = isAdmin ? people : [{ id: viewer.id, label: viewerName, transponder: "" }];
+  const roster = isAdmin ? people : [{ id: viewer.id, label: viewerName }];
   const [regelingRow, periodPunches, vacationRows] = await Promise.all([
     prismadb.urenRegeling.findFirst({
       select: { mon: true, tue: true, wed: true, thu: true, fri: true, sat: true, sun: true },
@@ -214,7 +200,6 @@ export async function loadBoard(
     allowed: allowedKinds(presence),
     punches: mine.map((row) => viewOf(row)),
     isAdmin,
-    terminalReady: Boolean(process.env.DATAFOX_SECRET?.trim()),
     people,
     recent,
     periode,
@@ -314,31 +299,5 @@ export async function punchForUser(input: {
   });
   if (result.outcome === "stored" || result.outcome === "duplicate") return { ok: true };
   return { ok: false, message: result.detail };
-}
-
-export async function saveTransponder(userId: string, raw: string): Promise<{ ok: true } | { ok: false; message: string }> {
-  const value = raw.trim();
-  if (value.length > 64) return { ok: false, message: "Dat nummer is te lang." };
-  const target = await prismadb.users.findUnique({
-    where: { id: userId },
-    select: { id: true, role: true, banned: true },
-  });
-  if (!target || target.banned || target.role === "partner") {
-    return { ok: false, message: "Die gebruiker staat niet in TILO." };
-  }
-  if (value) {
-    const others = await prismadb.users.findMany({
-      where: { transponderId: { not: null }, NOT: { id: userId } },
-      select: { transponderId: true },
-    });
-    if (others.some((user) => user.transponderId && badgesMatch(user.transponderId, value))) {
-      return { ok: false, message: "Die badge hoort al bij iemand." };
-    }
-  }
-  await prismadb.users.update({
-    where: { id: userId },
-    data: { transponderId: value || null },
-  });
-  return { ok: true };
 }
 

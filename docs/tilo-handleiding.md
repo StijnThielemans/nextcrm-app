@@ -142,9 +142,7 @@ Onderaan buitendienst staan de plaatsers MICHA, YVES DN, GLASPLOEG, YVES VB, RAF
 
 In het menu **Uren** klok je in en uit, op de gsm of op de computer. Elke in- en uitklok maakt een urenprestatie. Die staat per dag, per week en per maand. Een open inklok blijft «Bezig sinds» dat uur; er komt geen eindtijd bij.
 
-In **Instellingen** vult een beheerder de urenregeling in, per weekdag. Leeg betekent dat er geen verwachte uren zijn. Iedereen vult eigen vakantiedagen in. Een beheerder kan dat ook voor een bestaande gebruiker. Een Belgische feestdag en een vakantiedag tellen niet als verwachte uren.
-
-Op de werf bij Thielemans kan de Datafox-klok nog stempels sturen naar `/api/terminals/datafox`. Een beheerder koppelt de badge aan een bestaande gebruiker. Zonder nummer komt er geen stempel in TILO. De tijd van een stempel op de gsm of de computer is het tijdstip waarop je de knop indrukt.
+In **Instellingen** vult een beheerder de urenregeling in, per weekdag. Leeg betekent dat er geen verwachte uren zijn. Iedereen vult eigen vakantiedagen in. Een beheerder kan dat ook voor een bestaande gebruiker. Een Belgische feestdag en een vakantiedag tellen niet als verwachte uren. De tijd van een inklok of uitklok is het tijdstip waarop je de knop indrukt.
 
 ## 6. Stroomschema
 
