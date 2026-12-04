@@ -6,7 +6,7 @@ export const PLANNING_BOARDS = ["binnendienst", "buitendienst", "dienst-na-verko
 
 export type PlanningBoardId = (typeof PLANNING_BOARDS)[number];
 
-export type PlanningKind = "chassis" | "glass" | "office" | "manual";
+export type PlanningKind = "chassis" | "glass" | "office" | "manual" | "service";
 
 export const BOARD_TITLE: Record<PlanningBoardId, string> = {
   binnendienst: "Planning binnendienst",
@@ -15,7 +15,7 @@ export const BOARD_TITLE: Record<PlanningBoardId, string> = {
 };
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const JOB_ID = /^(chassis|glass|office|manual):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const JOB_ID = /^(chassis|glass|office|manual|service):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 const WEEKDAYS = ["zo", "ma", "di", "wo", "do", "vr", "za"] as const;
 const WEEKDAYS_LONG = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"] as const;
@@ -341,6 +341,7 @@ export function planningBlockTitle(kind: PlanningKind, workDays: number, text: s
   const title = text?.trim();
   if (title) return title;
   if (kind === "office") return "Project";
+  if (kind === "service") return text?.trim() || "Interventie";
   return "Afspraak";
 }
 
@@ -490,6 +491,8 @@ export type PlanningJobDraft = {
   /** Set only when the appointment is linked to a real user. */
   assigneeId?: string | null;
   assigneeName?: string | null;
+  /** Servicedossier behind a dienst-na-verkoop appointment. */
+  dossierHref?: string | null;
   start: string | null;
   end: string | null;
   days: string[];
@@ -799,6 +802,21 @@ export type PlanningBoardView = {
   assignments: PlanningAssignmentView[];
   colleagues: PlanningColleague[];
   google: PlanningGoogleBoardStatus;
+  /** Set on the waitlist page. Null on the existing planning calendars. */
+  serviceQueue?: ServiceQueueCard[] | null;
+  basePath?: string;
+};
+
+export type ServiceQueueCard = {
+  id: string;
+  dossierId: string;
+  customer: string;
+  projectNumber: string | null;
+  city: string | null;
+  assignment: string;
+  durationMinutes: number;
+  priority: string;
+  waitingSince: string;
 };
 
 export type PlanningLinkHit = {

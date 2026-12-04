@@ -19,7 +19,8 @@ export type AuditEntityType =
   | "user"
   | "external_quote"
   | "quote_send"
-  | "dossier_channel";
+  | "dossier_channel"
+  | "service_dossier";
 
 export type AuditAction =
   | "created"

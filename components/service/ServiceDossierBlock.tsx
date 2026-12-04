@@ -1,0 +1,56 @@
+import { Link } from "@/i18n/navigation";
+import type { ServiceRow } from "@/lib/service/data";
+
+export function ServiceDossierBlock({
+  rows,
+  openCount,
+  newHref,
+}: {
+  rows: ServiceRow[];
+  openCount: number;
+  newHref: string;
+}) {
+  return (
+    <section className="tilo-frame p-3 text-sm" data-testid="service-dossier-block">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-medium">
+          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+          Dienst na verkoop
+          <span className="text-muted-foreground">· {openCount} open</span>
+        </h2>
+        <Link href={newHref} className="text-sm underline underline-offset-4">
+          + Nieuw dossier dienst na verkoop
+        </Link>
+      </div>
+      <table className="tilo-grid w-full text-sm">
+        <thead>
+          <tr className="border-b text-left text-xs font-medium text-muted-foreground">
+            <th className="py-2 font-medium">Nummer</th>
+            <th className="py-2 font-medium">Melding</th>
+            <th className="py-2 font-medium">Status</th>
+            <th className="py-2 font-medium">Volgende actie</th>
+            <th className="py-2 font-medium">Geplande afspraak</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className="border-b last:border-0">
+              <td className="py-2.5">
+                <Link className="font-medium underline underline-offset-4" href={`/dienst-na-verkoop/dossiers/${row.id}`}>{row.number}</Link>
+              </td>
+              <td className="py-2.5">{row.title}</td>
+              <td className="py-2.5">{row.statusLabel}</td>
+              <td className="py-2.5">{row.nextAction || "—"}</td>
+              <td className="py-2.5">{row.appointment || "—"}</td>
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={5} className="py-2.5 text-muted-foreground">Nog geen servicedossier.</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </section>
+  );
+}
