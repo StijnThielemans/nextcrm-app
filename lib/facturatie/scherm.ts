@@ -1,13 +1,13 @@
 /**
  * Exact Online facturatie, as the screens stand in 2026.
  * Verkoop > Facturen > Verkoopfacturen, then the receivable views.
- * Labels and chrome only. No invoices, customers, or amounts.
+ * The figures on screen are examples, not bookings.
  */
 
 export const LEGE_BEDRAG = "—";
 
 export const EXACT_KOPPELING =
-  "De koppeling met Exact Online volgt later. Er staan hier nog geen facturen, klanten of bedragen.";
+  "Voorbeeld. Geen echte boeking en geen koppeling met Exact Online.";
 
 export type FacturatieStap =
   | "overzicht"
@@ -196,7 +196,7 @@ export const FACTUUR_FLOW: FacturatieStap[] = ["overzicht", "aanmaken", "afdrukk
 
 export const POST_FLOW: FacturatieStap[] = ["openstaand", "vervallen", "betaald", "ouderdom", "herinneringen", "terugkerend", "creditnota"];
 
-export const STATUS_TEGELS: { id: FacturatieStap; label: string }[] = [
+export const STATUS_TEGELS: { id: "openstaand" | "betaald" | "vervallen"; label: string }[] = [
   { id: "openstaand", label: "Openstaand" },
   { id: "betaald", label: "Betaald" },
   { id: "vervallen", label: "Vervallen" },
@@ -214,8 +214,8 @@ export const OUDERDOM_EMMERS = [
 export const FACTUUR_STATUSSEN = ["Concept", "Open", "Verwerkt", "Verzonden"];
 
 export const ACTIES = {
-  opslaan: "Nog niet opgeslagen. Een concept komt in het overzicht zodra Exact gekoppeld is.",
-  proefafdruk: "Proefafdruk volgt later. Er is nog geen factuur om te tonen.",
+  opslaan: "Nog niet opgeslagen. Dit voorbeeld wordt niet geboekt.",
+  proefafdruk: "Proefafdruk volgt later. Het voorbeeld wordt niet afgedrukt.",
   afdrukken: "Afdrukken maakt een factuur in Exact definitief. Die stap volgt later. Er wordt niets geboekt.",
   email: "E-mailen volgt later. Er wordt niets verstuurd.",
   volgen: "Verzend en volgen volgt later. Er wordt niets verstuurd.",

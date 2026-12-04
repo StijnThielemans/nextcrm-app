@@ -5,7 +5,6 @@ import {
   EXACT_KOPPELING,
   FACTUUR_FLOW,
   FACTUUR_STATUSSEN,
-  LEGE_BEDRAG,
   OUDERDOM_EMMERS,
   POST_FLOW,
   STATUS_TEGELS,
@@ -15,6 +14,24 @@ import {
   type FacturatieKolom,
   type FacturatieStap,
 } from "@/lib/facturatie/scherm";
+import {
+  VOORBEELD_CREDIT,
+  VOORBEELD_FACTUREN,
+  VOORBEELD_LABEL,
+  VOORBEELD_PEILDATUM,
+  bedrag,
+  btwCent,
+  euro,
+  exclCent,
+  facturenVoor,
+  inclCent,
+  ouderdomCent,
+  regelCellen,
+  rijenVoor,
+  tegelCent,
+  toonDatum,
+  type VoorbeeldFactuur,
+} from "@/lib/facturatie/voorbeelden";
 
 const veld =
   "h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-white px-2 text-base outline-none focus:border-[hsl(var(--tilo))] md:h-8 md:text-sm";
@@ -115,6 +132,7 @@ export function FacturatieScherm({
 
       {toonLijst && (
         <Lijst
+          stap={stap}
           kolommen={scherm.kolommen}
           leeg={scherm.leeg}
           keuze={stap === "afdrukken" || stap === "overzicht"}
@@ -174,6 +192,7 @@ function Flow({ stap }: { stap: FacturatieStap }) {
 }
 
 function StatusTegels({ actief }: { actief: FacturatieStap }) {
+  const totalen = tegelCent();
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="facturatie-tegels">
       {STATUS_TEGELS.map((tegel) => {
@@ -187,10 +206,10 @@ function StatusTegels({ actief }: { actief: FacturatieStap }) {
             className={`tilo-frame block px-4 py-3 ${aan ? "outline outline-2 outline-[hsl(var(--tilo))]" : ""}`}
           >
             <div className="text-sm text-muted-foreground">{tegel.label}</div>
-            <div className="text-2xl font-semibold tabular-nums text-[hsl(var(--tilo-ink))]" data-bedrag="leeg">
-              {LEGE_BEDRAG}
+            <div className="text-2xl font-semibold tabular-nums text-[hsl(var(--tilo-ink))]" data-bedrag="voorbeeld">
+              {euro(totalen[tegel.id])}
             </div>
-            <div className="text-xs text-muted-foreground">Bedrag volgt uit Exact</div>
+            <div className="text-xs text-muted-foreground">{VOORBEELD_LABEL}, geen boeking</div>
           </Link>
         );
       })}
@@ -257,16 +276,20 @@ function Knop({ href, kinderen, primair: primary = false }: { href: string; kind
 }
 
 function Lijst({
+  stap,
   kolommen,
   leeg,
   keuze,
   statussen,
 }: {
+  stap: FacturatieStap;
   kolommen: FacturatieKolom[];
   leeg: string;
   keuze: boolean;
   statussen: boolean;
 }) {
+  const rijen = rijenVoor(stap);
+  const metRegels = facturenVoor(stap);
   return (
     <section className="tilo-frame max-w-full overflow-x-auto" data-testid="facturatie-lijst">
       <Opdrachtbalk
@@ -304,14 +327,94 @@ function Lijst({
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td colSpan={kolommen.length + (keuze ? 1 : 0)} className="px-3 py-6 text-sm text-muted-foreground">
-              {leeg}
-            </td>
-          </tr>
+          {rijen.length === 0 && (
+            <tr>
+              <td colSpan={kolommen.length + (keuze ? 1 : 0)} className="px-3 py-6 text-sm text-muted-foreground">
+                {leeg}
+              </td>
+            </tr>
+          )}
+          {rijen.map((rij) => (
+            <tr key={rij.id} data-testid="facturatie-rij" data-voorbeeld="true">
+              {keuze && (
+                <td className="px-3 py-2" data-label="Selectie">
+                  <input type="checkbox" defaultChecked disabled aria-label={`${VOORBEELD_LABEL} ${rij.cellen.nummer ?? rij.cellen.omschrijving ?? ""}`} />
+                </td>
+              )}
+              {kolommen.map((kolom, index) => (
+                <td key={kolom.key} className="px-3 py-2" data-label={kolom.label}>
+                  {index === 0 && (
+                    <span className="mr-2 inline-flex rounded-full bg-[hsl(var(--tilo-wash))] px-2 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]">
+                      {VOORBEELD_LABEL}
+                    </span>
+                  )}
+                  <span className={kolom.key === "bedrag" || kolom.key === "openstaand" || kolom.key === "betaald" || kolom.key === "nettoprijs" ? "tabular-nums" : undefined}>
+                    {rij.cellen[kolom.key]}
+                  </span>
+                </td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
+      {metRegels.length > 0 && <FactuurRegels facturen={metRegels} />}
     </section>
+  );
+}
+
+function FactuurRegels({ facturen }: { facturen: VoorbeeldFactuur[] }) {
+  const kolommen = schermVan("aanmaken").kolommen;
+  return (
+    <div className="space-y-4 border-t border-[hsl(215_14%_88%)] px-3 py-3" data-testid="facturatie-regels">
+      {facturen.map((factuur) => (
+        <div key={factuur.id} id={`regels-${factuur.id}`}>
+          <h2 className="mb-2 text-sm font-medium">
+            <span className="mr-2 inline-flex rounded-full bg-[hsl(var(--tilo-wash))] px-2 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]">{VOORBEELD_LABEL}</span>
+            Regels · {factuur.nummer} · {factuur.klant} · {toonDatum(factuur.datum)}
+          </h2>
+          <table className="tilo-grid tilo-stack w-full text-base md:text-sm">
+            <thead>
+              <tr className="text-left text-xs font-medium text-muted-foreground">
+                {kolommen.map((kolom) => (
+                  <th key={kolom.key} className="px-2 py-2 font-medium">{kolom.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {factuur.regels.map((item) => {
+                const cellen = regelCellen(item);
+                return (
+                  <tr key={`${factuur.id}-${item.artikel}`} data-testid="facturatie-regel">
+                    {kolommen.map((kolom) => (
+                      <td key={kolom.key} className="px-2 py-2 tabular-nums" data-label={kolom.label}>{cellen[kolom.key]}</td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <Totalen factuur={factuur} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Totalen({ factuur }: { factuur: VoorbeeldFactuur }) {
+  const rijen = [
+    ["Totaal excl. btw", exclCent(factuur)],
+    ["Btw", btwCent(factuur)],
+    ["Totaal incl. btw", inclCent(factuur)],
+  ] as const;
+  return (
+    <dl className="ml-auto mt-2 grid w-full max-w-xs gap-1 text-sm">
+      {rijen.map(([label, cent]) => (
+        <div key={label} className="flex items-baseline justify-between gap-4 border-t border-[hsl(215_14%_88%)] py-1">
+          <dt>{label}</dt>
+          <dd className="tabular-nums" data-bedrag="voorbeeld">{bedrag(cent)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -348,7 +451,7 @@ function Ouderdom() {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <label className="grid gap-1 text-sm">
           Peildatum
-          <input className={veld} type="date" name="peildatum" />
+          <input className={veld} type="date" name="peildatum" defaultValue={VOORBEELD_PEILDATUM} readOnly />
         </label>
         <fieldset className="grid gap-1 text-sm">
           <legend>Rekenen vanaf</legend>
@@ -370,7 +473,7 @@ function Ouderdom() {
         {OUDERDOM_EMMERS.map((emmer) => (
           <div key={emmer} className="rounded-md border border-[hsl(215_14%_84%)] px-3 py-2">
             <div className="text-xs text-muted-foreground">{emmer}</div>
-            <div className="text-lg font-semibold tabular-nums" data-bedrag="leeg">{LEGE_BEDRAG}</div>
+            <div className="text-lg font-semibold tabular-nums" data-bedrag="voorbeeld">{euro(ouderdomCent()[emmer] ?? 0)}</div>
           </div>
         ))}
       </div>
@@ -388,11 +491,11 @@ function AfdrukVenster({ stap }: { stap: FacturatieStap }) {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <label className="grid gap-1 text-sm">
           Factuurdatum
-          <input className={veld} type="date" name="factuurdatum" />
+          <input className={veld} type="date" name="factuurdatum" defaultValue={VOORBEELD_FACTUREN[0].datum} readOnly />
         </label>
         <label className="grid gap-1 text-sm">
           Lay-out
-          <input className={veld} name="layout" placeholder="Lay-out van de relatie" autoComplete="off" />
+          <input className={veld} name="layout" defaultValue="Voorbeeldlay-out" readOnly autoComplete="off" />
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -408,6 +511,8 @@ function AfdrukVenster({ stap }: { stap: FacturatieStap }) {
 
 function FactuurInvoer({ stap }: { stap: "aanmaken" | "creditnota" }) {
   const credit = stap === "creditnota";
+  const factuur = credit ? VOORBEELD_CREDIT : VOORBEELD_FACTUREN[0];
+  const kolommen = schermVan("aanmaken").kolommen;
   return (
     <div className="tilo-frame space-y-4 p-4" data-testid="facturatie-invoer">
       <div className="flex flex-wrap items-center gap-2">
@@ -421,80 +526,71 @@ function FactuurInvoer({ stap }: { stap: "aanmaken" | "creditnota" }) {
       </div>
       <p className="text-sm text-muted-foreground">
         {credit
-          ? "Een definitieve factuur wijzig je niet. Je maakt een creditnota. Er is nog geen factuur om te corrigeren."
-          : "Kies de relatie, vul de regels, en sla op. Opslaan boekt nog niets. Definitief wordt de factuur pas bij afdrukken of versturen."}
+          ? `Voorbeeld van een creditnota op ${factuur.referentie}. Er wordt niets gecrediteerd.`
+          : "Voorbeeld van een concept. Opslaan boekt nog niets. Definitief wordt een factuur in Exact pas bij afdrukken of versturen."}
       </p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <fieldset className="grid gap-2 rounded-md border border-[hsl(215_14%_84%)] p-3">
           <legend className="px-1 text-sm font-medium">Relatie</legend>
-          <Veld label="Besteld door" name="besteld-door" />
-          <Veld label="Factuur voor" name="factuur-voor" />
-          <Veld label="Contactpersoon" name="contact" />
-          {credit && <Veld label="Bij factuur" name="bij-factuur" />}
+          <Veld label="Besteld door" name="besteld-door" value={factuur.klant} />
+          <Veld label="Factuur voor" name="factuur-voor" value={factuur.klant} />
+          <Veld label="Contactpersoon" name="contact" value={factuur.contact} />
+          {credit && <Veld label="Bij factuur" name="bij-factuur" value={factuur.referentie} />}
         </fieldset>
         <fieldset className="grid gap-2 rounded-md border border-[hsl(215_14%_84%)] p-3">
           <legend className="px-1 text-sm font-medium">Factuur</legend>
-          <Veld label="Factuurdatum" name="factuurdatum" type="date" />
-          <Veld label="Vervaldatum" name="vervaldatum" type="date" />
+          <Veld label="Factuurdatum" name="factuurdatum" type="date" value={factuur.datum} />
+          <Veld label="Vervaldatum" name="vervaldatum" type="date" value={factuur.vervaldatum} />
           <label className="grid gap-1 text-sm">
             Betalingsconditie
-            <select className={veld} name="betalingsconditie" defaultValue="">
-              <option value="">Kies een betalingsconditie</option>
+            <select className={veld} name="betalingsconditie" defaultValue={factuur.conditie} disabled>
               <option>Contant</option>
               <option>14 dagen</option>
               <option>30 dagen</option>
               <option>60 dagen</option>
             </select>
           </label>
-          <Veld label="Uw referentie" name="referentie" />
-          <Veld label="Omschrijving" name="omschrijving" />
-          <Veld label="Valuta" name="valuta" placeholder="Valuta" />
-          <Veld label="Document" name="document" placeholder="Bijlage" />
+          <Veld label="Uw referentie" name="referentie" value={factuur.referentie} />
+          <Veld label="Omschrijving" name="omschrijving" value={factuur.omschrijving} />
+          <Veld label="Valuta" name="valuta" value={factuur.valuta} />
+          <Veld label="Document" name="document" value="Geen bijlage" />
         </fieldset>
       </div>
       <div className="max-w-full overflow-x-auto">
         <table className="tilo-grid tilo-stack w-full text-base md:text-sm">
           <thead>
             <tr className="text-left text-xs font-medium text-muted-foreground">
-              {schermVan("aanmaken").kolommen.map((kolom) => (
+              {kolommen.map((kolom) => (
                 <th key={kolom.key} className="px-2 py-2 font-medium">{kolom.label}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            <tr>
-              {schermVan("aanmaken").kolommen.map((kolom) => (
-                <td key={kolom.key} className="px-2 py-2" data-label={kolom.label}>
-                  <input
-                    className={veld}
-                    name={`regel-${kolom.key}`}
-                    aria-label={kolom.label}
-                    autoComplete="off"
-                    inputMode={kolom.key === "aantal" || kolom.key === "nettoprijs" || kolom.key === "korting" || kolom.key === "bedrag" ? "decimal" : "text"}
-                  />
-                </td>
-              ))}
-            </tr>
+            {factuur.regels.map((item) => {
+              const cellen = regelCellen(item);
+              return (
+                <tr key={item.artikel} data-testid="facturatie-regel">
+                  {kolommen.map((kolom) => (
+                    <td key={kolom.key} className="px-2 py-2" data-label={kolom.label}>
+                      <input className={veld} name={`regel-${item.artikel}-${kolom.key}`} aria-label={kolom.label} defaultValue={cellen[kolom.key]} readOnly />
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-      <dl className="ml-auto grid w-full max-w-xs gap-1 text-sm">
-        {["Totaal excl. btw", "Btw", "Totaal incl. btw"].map((label) => (
-          <div key={label} className="flex items-baseline justify-between gap-4 border-t border-[hsl(215_14%_88%)] py-1">
-            <dt>{label}</dt>
-            <dd className="tabular-nums" data-bedrag="leeg">{LEGE_BEDRAG}</dd>
-          </div>
-        ))}
-      </dl>
+      <Totalen factuur={factuur} />
     </div>
   );
 }
 
-function Veld({ label, name, type = "text", placeholder }: { label: string; name: string; type?: string; placeholder?: string }) {
+function Veld({ label, name, type = "text", value }: { label: string; name: string; type?: string; value: string }) {
   return (
     <label className="grid gap-1 text-sm">
       {label}
-      <input className={veld} name={name} type={type} placeholder={placeholder ?? label} autoComplete="off" />
+      <input className={veld} name={name} type={type} defaultValue={value} readOnly autoComplete="off" />
     </label>
   );
 }
