@@ -1319,6 +1319,7 @@ model Users {
   /// Transponder van de Datafox-klok. Leeg tot een beheerder het nummer invult.
   transponderId           String?                   @unique(map: "Users_transponder_id_key") @map("transponder_id")
   timePunches             TimePunch[]
+  vakantiedagen           Vakantiedag[]
 
   @@index([email])
   @@index([userStatus])
@@ -3109,4 +3110,30 @@ model TimePunch {
   @@unique([userId, clientEventId], map: "TimePunch_user_event_key")
   @@index([userId, serverTime], map: "TimePunch_user_time_idx")
   @@index([serverTime], map: "TimePunch_server_time_idx")
+}
+
+/// Uren per weekdag. Leeg tot iemand het in instellingen invult. Eén regeling voor het bedrijf.
+model UrenRegeling {
+  id        String   @id @default(uuid()) @db.Uuid
+  mon       Int?
+  tue       Int?
+  wed       Int?
+  thu       Int?
+  fri       Int?
+  sat       Int?
+  sun       Int?
+  updatedAt DateTime @updatedAt
+}
+
+/// Een ingevulde vakantiedag van een bestaande gebruiker. Geen voorbeelddata.
+model Vakantiedag {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      Users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// YYYY-MM-DD in Europe/Brussels.
+  day       String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, day], map: "Vakantiedag_user_day_key")
+  @@index([day], map: "Vakantiedag_day_idx")
 }
