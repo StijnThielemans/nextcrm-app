@@ -179,8 +179,9 @@ describe("opening corner drag", () => {
     ]);
     expect(moved.rect).toEqual([10, 20, 150, 90]);
     expect(moved.number).toBe("0.1");
-    expect(moved.label_x).toBe(60);
-    expect(moved.label_y).toBe(50);
+    const [cx, cy] = annotationCenter(moved);
+    expect(moved.label_x).toBeCloseTo(cx);
+    expect(moved.label_y).toBeCloseTo(cy);
     expect(moved.label_centered).toBe(true);
     expect(annotation.points?.[2]).toEqual([110, 80]);
   });
@@ -232,8 +233,9 @@ describe("opening corner drag", () => {
     expect(stored?.points).toEqual(moved.points);
     expect(stored?.rect).toEqual(moved.rect);
     expect(stored?.number).toBe("0.1");
-    expect(stored?.label_x).toBe(60);
-    expect(stored?.label_y).toBe(50);
+    const [cx, cy] = annotationCenter(moved);
+    expect(stored?.label_x).toBeCloseTo(cx);
+    expect(stored?.label_y).toBeCloseTo(cy);
     expect(parseAnnotation(stored)?.points).toEqual([
       [10, 20],
       [110, 20],

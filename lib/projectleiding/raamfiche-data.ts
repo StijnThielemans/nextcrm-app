@@ -19,6 +19,7 @@ import { SalesError } from "@/lib/sales/errors";
 import { systemTypeForFiling } from "@/lib/sales/labels";
 import { inngest } from "@/inngest/client";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
+import { checklistForWindows, postInstallRows, withPostInstallChecklist, type PostInstallRow } from "./post-install-checklist";
 import {
   planPagesToMeasure,
   raamficheLayout,
@@ -35,7 +36,7 @@ const PDF_BYTE_LIMIT = 12_000_000;
 export const RAAMFICHE_PDF_DESCRIPTION = "Raamfiches";
 const RAAMFICHE_PDF_CATEGORY = "PLAATSINGSFICHE" as const;
 
-const EMPTY_BOARD: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [] };
+const EMPTY_BOARD: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [], checklist: [] };
 
 function denyPartner(user: AuthzUser) {
   if (user.role === "partner") throw new SalesError("forbidden");
@@ -145,12 +146,12 @@ export async function getRaamfiches(user: AuthzUser, projectId: string): Promise
   const file = tcRaamFile(documents);
   if (!file) return EMPTY_BOARD;
   const bytes = await readDocumentBytesById(file.id).catch(() => null);
-  if (!bytes) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [] };
+  if (!bytes) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [] };
   let payload: Record<string, unknown>;
   try {
     payload = await readRaamstudioPayload(bytes);
   } catch (error) {
-    if (error instanceof RaamstudioFileError) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [] };
+    if (error instanceof RaamstudioFileError) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [] };
     throw error;
   }
   const plans = plansOnDossier(documents).filter((plan) => plan.kind === "plan").map((plan) => ({ id: plan.id, name: plan.name }));
@@ -183,6 +184,7 @@ export async function getRaamfiches(user: AuthzUser, projectId: string): Promise
     documentId: file.id,
     layout: raamficheLayout(payload),
     fiches,
+    checklist: checklistForWindows(fiches.map((fiche) => fiche.number), postInstallRows(payload)),
   };
 }
 
@@ -239,6 +241,67 @@ export async function saveRaamficheNote(user: AuthzUser, projectId: string, numb
     entityId: projectId,
     action: "updated",
     changes: [{ field: "raamfiche_note", old: null, new: number.trim() }],
+    userId: user.id,
+  });
+}
+
+/** Store the checklist na plaatsing in the .tc-raam. Unknown window numbers are refused. */
+export async function savePostInstallChecklist(
+  user: AuthzUser,
+  projectId: string,
+  rows: PostInstallRow[],
+): Promise<void> {
+  denyPartner(user);
+  await guardProjectWrite(user, projectId);
+  if (!Array.isArray(rows)) throw new SalesError("invalidNumber");
+  const row = await projectDocuments(user, projectId);
+  if (!row) throw new SalesError("notFound");
+  if (row.dossier_status === "VERLOREN") throw new SalesError("terminal");
+  const documents = storedDocuments(row);
+  const file = tcRaamFile(documents);
+  if (!file) throw new SalesError("missingFile");
+  const bytes = await readDocumentBytesById(file.id);
+  if (!bytes) throw new SalesError("missingFile");
+  let payload: Record<string, unknown>;
+  try {
+    payload = await readRaamstudioPayload(bytes);
+  } catch {
+    throw new SalesError("unreadable");
+  }
+  const next = withPostInstallChecklist(payload, rows);
+  if (!next) throw new SalesError("invalidNumber");
+  let archive: Buffer;
+  try {
+    archive = replaceProjectJson(bytes, next);
+  } catch (error) {
+    if (error instanceof ProjectJsonError) throw new SalesError("file");
+    throw error;
+  }
+  if (!MINIO_BUCKET) throw new SalesError("file");
+  const key = `documents/${randomUUID()}.tc-raam`;
+  const stored = await newDocumentFile(key);
+  await minioClient.send(new PutObjectCommand({
+    Bucket: MINIO_BUCKET,
+    Key: key,
+    Body: archive,
+    ContentType: RAAMSTUDIO_MIME,
+  }));
+  await prismadb.documents.update({
+    where: { id: file.id },
+    data: {
+      ...stored,
+      size: archive.length,
+      document_file_mimeType: RAAMSTUDIO_MIME,
+    },
+  });
+  if (file.key && file.key !== key) {
+    await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: file.key })).catch(() => undefined);
+  }
+  await writeAuditLog({
+    entityType: "opportunity",
+    entityId: projectId,
+    action: "updated",
+    changes: [{ field: "post_install_checklist", old: null, new: String(rows.length) }],
     userId: user.id,
   });
 }

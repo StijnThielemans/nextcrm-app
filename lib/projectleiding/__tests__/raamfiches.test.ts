@@ -79,6 +79,7 @@ describe("raamfiches from a calculatie project", () => {
     const fiches = raamfichesFromPayload(payload, plans, photos);
 
     expect(fiches.map((fiche) => fiche.number)).toEqual(["0.1", "0.2"]);
+    expect(fiches.map((fiche) => fiche.ok)).toEqual([false, false]);
     expect(fiches[0]?.place).toBe("Gelijkvloers · p.1");
     expect(fiches[0]?.note).toBe("dorpel nazien");
     expect(fiches[0]?.situering).toMatchObject({ documentId: "plan-1", page: 1 });
@@ -96,6 +97,14 @@ describe("raamfiches from a calculatie project", () => {
     expect(fiches[0]?.projectPhoto).toBeNull();
     expect(fiches[1]?.facade).toBeNull();
     expect(fiches[1]?.note).toBe("");
+  });
+
+  it("marks a window OK when the checklist says so", () => {
+    const fiches = raamfichesFromPayload({
+      ...payload,
+      placement_bundle: { post_install_checklist: [{ number: "0.1", ok: true, notes: "klaar" }] },
+    }, plans, photos);
+    expect(fiches.map((fiche) => fiche.ok)).toEqual([true, false]);
   });
 
   it("does not invent a window, a facade or a site photo", () => {
