@@ -118,7 +118,7 @@ Op Planning vul je Aantal werkdagen chassis en Aantal werkdagen glas in als een 
 
 Een veld zonder gegevens blijft leeg, met een streepje, tot iemand het invult. **Projectinhoud** toont de offertes die al op het dossier staan. **Bestanden** toont de documenten die er al zijn.
 
-**Bestellingen** toont de bestanden uit de mappen Bestellingen en Orderbevestiging. Elk bestand volgt de status Gereed, Verstuurd, Bevestigd, Geleverd, Gefactureerd of Betaald. Een latere stap mag meteen gekozen worden. Geannuleerd sluit de lijn. Zonder zo’n bestand blijft het vak leeg.
+**Bestellingen** toont de bestellingen en de orderbevestigingen. Een bestelling die in Bestanden staat, staat op Verstuurd. De volgende stap is een orderbevestiging in Bestanden. Die kan geanalyseerd worden. Vul de leveringsdatum in. Daarna zet **Geleverd** de laatste stap.
 
 ### Projectbox
 
