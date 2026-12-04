@@ -303,7 +303,7 @@ export function ChecklistNaPlaatsing({
       ) : (
         <ul className="mt-2 space-y-2">
           {draft.map((row, index) => (
-            <li key={row.number} className="grid items-center gap-2 sm:grid-cols-[7rem_4.5rem_1fr]" data-testid="checklist-row" data-number={row.number}>
+            <li key={row.number} className="grid items-center gap-2 md:grid-cols-[7rem_4.5rem_1fr]" data-testid="checklist-row" data-number={row.number}>
               <span className="text-sm font-medium">{row.number}</span>
               <label className="flex items-center gap-1.5 text-sm">
                 <input

@@ -56,7 +56,7 @@ const ApprovalsTable = ({ rows }: { rows: PendingApproval[] }) => {
   return (
     <Card>
       <CardContent className="p-0">
-        <table className="w-full text-sm">
+        <table className="tilo-stack w-full text-base md:text-sm">
           <thead>
             <tr className="border-b text-left text-muted-foreground">
               <th className="px-4 py-3">Deal</th>
@@ -70,7 +70,7 @@ const ApprovalsTable = ({ rows }: { rows: PendingApproval[] }) => {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-b last:border-0">
-                <td className="px-4 py-3">
+                <td className="px-4 py-3" data-label="Deal">
                   <Link
                     className="font-medium hover:underline"
                     href={`/crm/opportunities/${r.id}`}
@@ -78,16 +78,16 @@ const ApprovalsTable = ({ rows }: { rows: PendingApproval[] }) => {
                     {r.name ?? r.id}
                   </Link>
                 </td>
-                <td className="px-4 py-3">{r.accountName ?? "—"}</td>
-                <td className="px-4 py-3">{r.repName ?? "—"}</td>
-                <td className="px-4 py-3">{r.budget.toLocaleString()}</td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3" data-label="Account">{r.accountName ?? "—"}</td>
+                <td className="px-4 py-3" data-label="Rep">{r.repName ?? "—"}</td>
+                <td className="px-4 py-3" data-label="Budget">{r.budget.toLocaleString()}</td>
+                <td className="px-4 py-3" data-label="Requested">
                   {r.approval_requested_at
                     ? new Date(r.approval_requested_at).toLocaleDateString()
                     : "—"}
                 </td>
-                <td className="px-4 py-3 text-right">
-                  <div className="flex justify-end gap-2">
+                <td className="px-4 py-3 text-right" data-label="">
+                  <div className="flex flex-wrap justify-end gap-2">
                     <Button
                       size="sm"
                       disabled={busy}

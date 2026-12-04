@@ -196,7 +196,7 @@ export function OfferteboxBoard({ view }: { view: OfferteboxView }) {
         </Button>
       </div>
       {adding && (
-        <form onSubmit={onAdd} className={`${frame} grid shrink-0 gap-2 p-3 sm:grid-cols-[1fr_1fr_1.4fr_auto]`} data-testid="offertebox-add-form">
+        <form onSubmit={onAdd} className={`${frame} grid shrink-0 gap-2 p-3 md:grid-cols-[1fr_1fr_1.4fr_auto]`} data-testid="offertebox-add-form">
           <label className="space-y-1 text-xs">
             <span>{t("offertebox.addName")}</span>
             <Input className="h-8" value={fromName} onChange={(event) => setFromName(event.target.value)} data-testid="offertebox-add-name" />

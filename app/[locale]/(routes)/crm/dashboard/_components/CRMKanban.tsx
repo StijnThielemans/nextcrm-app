@@ -389,11 +389,11 @@ const CRMKanban = ({
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
       >
-        <div className="flex w-full h-full overflow-x-auto">
+        <div className="flex h-full w-full flex-col gap-3 md:flex-row md:overflow-x-auto">
           {columns.map((col) => (
             <Card
               key={col.id}
-              className="mx-1 w-full min-w-[300px] overflow-hidden pb-10"
+              className="w-full min-w-0 overflow-hidden pb-10 md:mx-1 md:min-w-[300px]"
             >
               <CardTitle className="flex gap-2 p-3 justify-between">
                 <span className="text-sm font-bold">{col.name}</span>
@@ -431,7 +431,7 @@ const CRMKanban = ({
           ))}
 
           {/* Lost Opportunities Column */}
-          <Card className="mx-1 w-full min-w-[300px] overflow-hidden pb-10">
+          <Card className="w-full min-w-0 overflow-hidden pb-10 md:mx-1 md:min-w-[300px]">
             <CardTitle className="flex gap-2 p-3 justify-between">
               <span className="text-sm font-bold">Lost</span>
             </CardTitle>

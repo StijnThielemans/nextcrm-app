@@ -30,7 +30,7 @@ const CRMTaskPage = async (props: TaskPageProps) => {
   const comments = task?.comments ?? [];
 
   return (
-    <div className="flex flex-col md:flex-row w-full px-2 space-x-2 ">
+    <div className="flex w-full flex-col gap-2 px-2 md:flex-row">
       <div className="flex flex-col w-full md:w-2/3">
         <h4 className="scroll-m-20 text-xl font-semibold tracking-tight py-5">
           Task details

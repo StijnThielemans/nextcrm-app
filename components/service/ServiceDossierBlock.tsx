@@ -12,7 +12,7 @@ export function ServiceDossierBlock({
 }) {
   return (
     <section className="tilo-frame p-3 text-sm" data-testid="service-dossier-block">
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-medium">
           <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
           Dienst na verkoop
@@ -22,7 +22,7 @@ export function ServiceDossierBlock({
           + Nieuw dossier dienst na verkoop
         </Link>
       </div>
-      <table className="tilo-grid w-full text-sm">
+      <table className="tilo-grid tilo-stack w-full text-base md:text-sm">
         <thead>
           <tr className="border-b text-left text-xs font-medium text-muted-foreground">
             <th className="py-2 font-medium">Nummer</th>
@@ -35,13 +35,13 @@ export function ServiceDossierBlock({
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-b last:border-0">
-              <td className="py-2.5">
+              <td className="py-2.5" data-label="Nummer">
                 <Link className="font-medium underline underline-offset-4" href={`/dienst-na-verkoop/dossiers/${row.id}`}>{row.number}</Link>
               </td>
-              <td className="py-2.5">{row.title}</td>
-              <td className="py-2.5">{row.statusLabel}</td>
-              <td className="py-2.5">{row.nextAction || "—"}</td>
-              <td className="py-2.5">{row.appointment || "—"}</td>
+              <td className="py-2.5" data-label="Melding">{row.title}</td>
+              <td className="py-2.5" data-label="Status">{row.statusLabel}</td>
+              <td className="py-2.5" data-label="Volgende actie">{row.nextAction || "—"}</td>
+              <td className="py-2.5" data-label="Geplande afspraak">{row.appointment || "—"}</td>
             </tr>
           ))}
           {rows.length === 0 && (

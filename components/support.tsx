@@ -12,7 +12,7 @@ const SupportComponent = () => {
         <HelpCircle className="cursor-pointer w-4 h-4" />
       </PopoverTrigger>
       <PopoverContent
-        className="flex flex-col space-y-2 mt-3 min-w-[400px]"
+        className="mt-3 flex w-[min(24rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] flex-col space-y-2"
         align={"end"}
       >
         <div className="flex w-full justify-between items-center gap-2">

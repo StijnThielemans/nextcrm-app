@@ -76,7 +76,7 @@ export function Materiaallijst({
         </p>
       ) : (
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full min-w-[64rem] text-left text-sm">
+          <table className="tilo-stack w-full text-left text-base md:text-sm">
             <thead>
               <tr className="text-[12px] text-muted-foreground">
                 <th className="px-1 py-1 font-medium">Rij</th>
@@ -91,23 +91,23 @@ export function Materiaallijst({
             <tbody>
               {draft.map((row, index) => (
                 <tr key={row.label} data-testid="material-row" data-label={row.label}>
-                  <td className="px-1 py-1 font-medium">{row.label}</td>
-                  <td className="px-1 py-1">
+                  <td className="px-1 py-1 font-medium" data-label="Rij">{row.label}</td>
+                  <td className="px-1 py-1" data-label="Wat mee te nemen">
                     <input value={row.bring} maxLength={500} disabled={busy} data-testid="material-bring" className={field} onChange={(event) => update(index, { bring: event.target.value })} />
                   </td>
-                  <td className="px-1 py-1">
+                  <td className="px-1 py-1" data-label="Hoeveel">
                     <input value={row.quantity} maxLength={40} disabled={busy} data-testid="material-quantity" className={field} onChange={(event) => update(index, { quantity: event.target.value })} />
                   </td>
-                  <td className="px-1 py-1">
+                  <td className="px-1 py-1" data-label="Los meenemen">
                     <input type="checkbox" checked={row.loose} disabled={busy} data-testid="material-loose" onChange={(event) => update(index, { loose: event.target.checked })} />
                   </td>
-                  <td className="px-1 py-1">
+                  <td className="px-1 py-1" data-label="Waar gestockeerd">
                     <input value={row.stock} maxLength={200} disabled={busy} data-testid="material-stock" className={field} onChange={(event) => update(index, { stock: event.target.value })} />
                   </td>
-                  <td className="px-1 py-1">
+                  <td className="px-1 py-1" data-label="Klaargezet">
                     <input type="checkbox" checked={row.ready} disabled={busy} data-testid="material-ready" onChange={(event) => update(index, { ready: event.target.checked })} />
                   </td>
-                  <td className="px-1 py-1">
+                  <td className="px-1 py-1" data-label="Waar staan ze klaar">
                     <input value={row.place} maxLength={200} disabled={busy} data-testid="material-place" className={field} onChange={(event) => update(index, { place: event.target.value })} />
                   </td>
                 </tr>

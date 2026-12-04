@@ -58,7 +58,7 @@ const AccountDetailPage = async (props: AccountDetailPageProps) => {
             </h2>
             <Link href="/crm/aanvraag" className="text-sm underline underline-offset-4">{sales("newRequestPlus")}</Link>
           </div>
-          <table className="tilo-grid w-full text-sm">
+          <table className="tilo-grid tilo-stack w-full text-base md:text-sm">
             <thead>
               <tr className="border-b text-left text-xs font-medium text-muted-foreground">
                 <th className="py-2 font-medium">{sales("number")}</th>
@@ -71,11 +71,11 @@ const AccountDetailPage = async (props: AccountDetailPageProps) => {
                 const stepKey = stepMessageKey(row.stepLabel);
                 return (
                   <tr key={row.id} className="border-b last:border-0">
-                    <td className="py-2.5">
+                    <td className="py-2.5" data-label={sales("number")}>
                       <Link className="font-medium underline underline-offset-4" href={`/crm/dossiers/${row.id}`}>{row.number}</Link>
                     </td>
-                    <td className="py-2.5">{row.name}</td>
-                    <td className="py-2.5">{stepKey ? sales(stepKey) : row.stepLabel}</td>
+                    <td className="py-2.5" data-label={sales("name")}>{row.name}</td>
+                    <td className="py-2.5" data-label={sales("status")}>{stepKey ? sales(stepKey) : row.stepLabel}</td>
                   </tr>
                 );
               })}
@@ -94,7 +94,7 @@ const AccountDetailPage = async (props: AccountDetailPageProps) => {
               {sales("projects")}
             </h2>
           </div>
-          <table className="tilo-grid w-full text-sm">
+          <table className="tilo-grid tilo-stack w-full text-base md:text-sm">
             <thead>
               <tr className="border-b text-left text-xs font-medium text-muted-foreground">
                 <th className="py-2 font-medium">{sales("executionProjectNumber")}</th>
@@ -107,11 +107,11 @@ const AccountDetailPage = async (props: AccountDetailPageProps) => {
                 const statusKey = `steps.${row.status}`;
                 return (
                   <tr key={row.id} className="border-b last:border-0">
-                    <td className="py-2.5">
+                    <td className="py-2.5" data-label={sales("executionProjectNumber")}>
                       <Link className="font-medium underline underline-offset-4" href={`/projectleiding/projecten/${row.id}`}>{row.projectNumber}</Link>
                     </td>
-                    <td className="py-2.5">{row.name?.trim() ? row.name : "—"}</td>
-                    <td className="py-2.5">{sales.has(statusKey) ? sales(statusKey) : row.status}</td>
+                    <td className="py-2.5" data-label={sales("name")}>{row.name?.trim() ? row.name : "—"}</td>
+                    <td className="py-2.5" data-label={sales("status")}>{sales.has(statusKey) ? sales(statusKey) : row.status}</td>
                   </tr>
                 );
               })}

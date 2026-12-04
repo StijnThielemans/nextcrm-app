@@ -124,7 +124,7 @@ function ProjectCard({ project, t }: { project: ProjectBoardRow; t: SalesText })
           <p className="py-2 text-sm text-muted-foreground">{t("noQuotes")}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="tilo-grid w-full text-sm">
+            <table className="tilo-grid tilo-stack w-full text-base md:text-sm">
               <thead>
                 <tr className="text-left text-xs font-medium text-muted-foreground">
                   <th className="py-2 font-medium">{t("quote")}</th>
@@ -135,12 +135,12 @@ function ProjectCard({ project, t }: { project: ProjectBoardRow; t: SalesText })
               <tbody>
                 {project.quotes.map((quote) => (
                   <tr key={quote.id}>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pr-3" data-label={t("quote")}>
                       {quote.name}
                       {quote.won && <span className="ml-2 text-xs font-medium">{t("won")}</span>}
                     </td>
-                    <td className="whitespace-nowrap py-2 pr-3">{show(quote.date)}</td>
-                    <td className="whitespace-nowrap py-2 tabular-nums" data-quote-gross={quote.id} data-total-bruto="">
+                    <td className="py-2 pr-3" data-label={t("date")}>{show(quote.date)}</td>
+                    <td className="py-2 tabular-nums" data-label={t("grossTotal")} data-quote-gross={quote.id} data-total-bruto="">
                       {quote.gross == null ? t("noPrice") : euro(quote.gross)}
                     </td>
                   </tr>
