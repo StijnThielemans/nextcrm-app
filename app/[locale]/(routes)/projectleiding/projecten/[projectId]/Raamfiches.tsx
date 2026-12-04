@@ -383,7 +383,13 @@ export function Raamfiches({
   const message = statusText(board.status);
   const renovation = board.layout === "renovatie";
 
-  async function openPreview() {
+  useEffect(() => {
+    if (!previewUrl || !preparing) return;
+    const timer = window.setTimeout(() => setPreparing(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [previewUrl, preparing]);
+
+  function openPreview() {
     const run = previewRun.current + 1;
     previewRun.current = run;
     setPdfError(null);
@@ -394,6 +400,10 @@ export function Raamfiches({
     });
     setPreparing(true);
     setPreviewOpen(true);
+    void loadPreview(run);
+  }
+
+  async function loadPreview(run: number) {
     await new Promise((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)));
     });
@@ -442,20 +452,22 @@ export function Raamfiches({
       if (previewRun.current !== run) return;
       if ("error" in result && result.error) {
         setPdfError(result.error);
+        setPreparing(false);
         return;
       }
       if (!("pdf" in result) || !result.pdf) {
         setPdfError("De werffiche kon niet worden gemaakt.");
+        setPreparing(false);
         return;
       }
       const raw = Uint8Array.from(atob(result.pdf), (char) => char.charCodeAt(0));
+      if (previewRun.current !== run) return;
       setPreviewBytes(raw);
       setPreviewUrl(URL.createObjectURL(new Blob([raw], { type: "application/pdf" })));
     } catch {
       if (previewRun.current !== run) return;
       setPdfError("De PDF-preview kon niet worden gemaakt.");
-    } finally {
-      if (previewRun.current === run) setPreparing(false);
+      setPreparing(false);
     }
   }
 
@@ -492,10 +504,12 @@ export function Raamfiches({
           type="button"
           data-testid="raamfiche-pdf"
           disabled={preparing}
-          className="inline-flex h-8 items-center rounded-full border border-border px-3 text-sm disabled:opacity-60"
-          onClick={() => void openPreview()}
+          aria-busy={preparing}
+          className="inline-flex h-8 items-center gap-2 rounded-full border border-border px-3 text-sm disabled:opacity-60"
+          onClick={openPreview}
         >
-          Eerst de PDF bekijken
+          {preparing ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          {preparing ? "Werffiche wordt gemaakt…" : "Eerst de PDF bekijken"}
         </button>
       </div>
       {message || !fiche ? (
@@ -545,19 +559,30 @@ export function Raamfiches({
       <Dialog open={previewOpen} onOpenChange={(open) => { if (!open) closePreview(); }}>
         <DialogContent className="flex h-[min(92vh,860px)] w-[min(64rem,calc(100vw-1.5rem))] max-w-none flex-col gap-3 overflow-hidden" data-testid="raamfiche-preview" data-preparing={preparing ? "true" : "false"}>
           <DialogHeader>
-            <DialogTitle className="pr-8 text-base">Voorbeeld van de werffiche</DialogTitle>
+            <DialogTitle className="pr-8 text-base">{preparing ? "Werffiche wordt gemaakt" : "Voorbeeld van de werffiche"}</DialogTitle>
             <DialogDescription>
-              {preparing ? "De PDF wordt gemaakt. Dit venster blijft open tot het voorbeeld er is." : "Bekijk de werffiche. Opslaan maakt een nieuw bestand en laat de vorige staan."}
+              {preparing
+                ? "Even geduld. De foto's en bijlagen worden samengevoegd."
+                : "Bekijk de werffiche. Opslaan maakt een nieuw bestand en laat de vorige staan."}
             </DialogDescription>
           </DialogHeader>
-          {preparing ? (
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3" data-testid="raamfiche-pdf-loading" role="status">
-              <Loader2 className="size-8 animate-spin text-[hsl(var(--tilo))]" aria-hidden />
-              <p className="text-sm">PDF wordt gemaakt…</p>
-            </div>
-          ) : previewUrl ? (
-            <iframe title="Voorbeeld van de raamfiches" src={previewUrl} className="min-h-0 w-full flex-1 bg-white" />
-          ) : null}
+          <div className="relative min-h-0 w-full flex-1">
+            {previewUrl ? (
+              <iframe
+                title="Voorbeeld van de werffiche"
+                src={previewUrl}
+                className="absolute inset-0 h-full w-full bg-white"
+                onLoad={() => setPreparing(false)}
+              />
+            ) : null}
+            {preparing ? (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-background" data-testid="raamfiche-pdf-loading" role="status">
+                <Loader2 className="size-8 animate-spin text-[hsl(var(--tilo))]" aria-hidden />
+                <p className="text-sm font-medium">De werffiche wordt gemaakt…</p>
+                <p className="max-w-sm text-center text-[13px] text-muted-foreground">Even geduld. De foto&apos;s en bijlagen worden samengevoegd.</p>
+              </div>
+            ) : null}
+          </div>
           {pdfError ? <p className="text-sm text-destructive" role="alert">{pdfError}</p> : null}
           {!preparing ? <div className="flex flex-wrap gap-2">
             <button

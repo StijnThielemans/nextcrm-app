@@ -1,23 +1,25 @@
-import { priceMaskRects, type PriceWord } from "../order-prices";
+import { priceMaskRects } from "../order-prices";
 
-function word(text: string, x: number, y = 100): PriceWord {
-  return { text, x, y, w: text.length * 5, h: 10 };
-}
-
-describe("order price mask", () => {
-  it("covers a decimal amount on a price line and leaves a dimension alone", () => {
-    const priced = priceMaskRects([word("Totaal", 10), word("1.250,00", 80)], 500, 800);
-    expect(priced).toHaveLength(1);
-    expect(priced[0]?.x).toBeGreaterThan(70);
-    const size = priceMaskRects([word("Raam", 10), word("1200", 50), word("x", 80), word("1400", 100)], 500, 800);
-    expect(size).toEqual([]);
-    const count = priceMaskRects([word("Aantal", 10), word("12", 70)], 500, 800);
-    expect(count).toEqual([]);
-  });
-
-  it("covers the amount next to a currency sign", () => {
-    const rects = priceMaskRects([word("€", 10), word("12,50", 30)], 500, 800);
-    expect(rects).toHaveLength(1);
-    expect(rects[0]?.x).toBeGreaterThan(20);
+describe("price mask rects", () => {
+  it("covers an amount on a priced line and leaves a dimension alone", () => {
+    const rects = priceMaskRects([
+      { text: "Breedte", x: 40, y: 700, w: 50, h: 10 },
+      { text: "1200", x: 100, y: 700, w: 30, h: 10 },
+      { text: "Totaal", x: 40, y: 680, w: 40, h: 10 },
+      { text: "1.250,00", x: 120, y: 680, w: 50, h: 10 },
+      { text: "EUR", x: 180, y: 680, w: 24, h: 10 },
+      { text: "2,40", x: 40, y: 640, w: 24, h: 10 },
+      { text: "m", x: 70, y: 640, w: 10, h: 10 },
+      { text: "Prijs", x: 40, y: 600, w: 30, h: 10 },
+      { text: "€1.250,00", x: 90, y: 600, w: 60, h: 10 },
+      { text: "€", x: 40, y: 560, w: 10, h: 10 },
+      { text: "12,50", x: 60, y: 560, w: 30, h: 10 },
+      { text: "Aantal", x: 40, y: 520, w: 40, h: 10 },
+      { text: "12", x: 90, y: 520, w: 16, h: 10 },
+    ], 595, 842);
+    expect(rects).toHaveLength(3);
+    expect(rects[0]?.x).toBeLessThanOrEqual(120);
+    expect((rects[0]?.x ?? 0) + (rects[0]?.w ?? 0)).toBeGreaterThan(120);
+    expect(rects.some((rect) => rect.x <= 100 && rect.x + rect.w >= 110 && rect.y > 690)).toBe(false);
   });
 });

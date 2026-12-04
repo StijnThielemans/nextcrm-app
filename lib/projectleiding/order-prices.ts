@@ -78,7 +78,6 @@ type PdfTextItem = {
 type PdfPage = {
   getViewport: (params: { scale: number }) => { width: number; height: number };
   getTextContent: () => Promise<{ items: PdfTextItem[] }>;
-  getRotation?: () => { angle: number };
 };
 
 type PdfDocument = {
@@ -98,8 +97,8 @@ async function loadPdfjs() {
   return load(pathToFileURL(fromPdfParse.resolve("pdfjs-dist/legacy/build/pdf.mjs")).href);
 }
 
-async function readPriceWords(bytes: Uint8Array): Promise<Map<number, { words: PriceWord[]; rotated: boolean }>> {
-  const found = new Map<number, { words: PriceWord[]; rotated: boolean }>();
+async function readPriceWords(bytes: Uint8Array): Promise<Map<number, PriceWord[]>> {
+  const found = new Map<number, PriceWord[]>();
   const pdfjs = await loadPdfjs();
   const fontRoot = path.dirname(createRequire(createRequire(path.join(process.cwd(), "package.json")).resolve("pdf-parse")).resolve("pdfjs-dist/package.json"));
   const doc = await pdfjs.getDocument({
@@ -111,7 +110,6 @@ async function readPriceWords(bytes: Uint8Array): Promise<Map<number, { words: P
   try {
     for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
       const page = await doc.getPage(pageNumber);
-      const rotation = page.getRotation?.().angle ?? 0;
       const content = await page.getTextContent();
       const words: PriceWord[] = [];
       for (const item of content.items) {
@@ -132,7 +130,7 @@ async function readPriceWords(bytes: Uint8Array): Promise<Map<number, { words: P
           h: height,
         });
       }
-      found.set(pageNumber, { words, rotated: rotation !== 0 });
+      found.set(pageNumber, words);
     }
   } finally {
     await doc.destroy().catch(() => undefined);
@@ -146,17 +144,20 @@ async function readPriceWords(bytes: Uint8Array): Promise<Map<number, { words: P
  * is refused, because the overlay would not sit on the amount.
  */
 export async function maskOrderPrices(bytes: Uint8Array): Promise<Uint8Array | null> {
+  const drawing = Uint8Array.from(bytes);
+  const reading = Uint8Array.from(bytes);
   try {
-    const source = await PDFDocument.load(bytes);
-    const pages = await readPriceWords(bytes);
+    const source = await PDFDocument.load(drawing);
+    const pages = await readPriceWords(reading);
     for (let index = 0; index < source.getPageCount(); index += 1) {
-      const info = pages.get(index + 1);
-      if (!info) continue;
+      const words = pages.get(index + 1);
+      if (!words) continue;
       const page = source.getPage(index);
       const { width, height } = page.getSize();
-      const rects = priceMaskRects(info.words, width, height);
-      if (info.rotated && rects.length > 0) return null;
-      if (info.rotated) continue;
+      const rects = priceMaskRects(words, width, height);
+      const angle = ((page.getRotation().angle % 360) + 360) % 360;
+      if (angle !== 0 && rects.length > 0) return null;
+      if (angle !== 0) continue;
       for (const rect of rects) {
         page.drawRectangle({
           x: rect.x,
