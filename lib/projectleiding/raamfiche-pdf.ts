@@ -128,11 +128,11 @@ export async function buildRaamfichePdf(input: {
       }
     }
   }
-  drawChecklist(doc, font, bold, ink, checklist);
+  addChecklistPages(doc, font, bold, ink, checklist);
   return doc.save();
 }
 
-function drawChecklist(
+export function addChecklistPages(
   doc: PDFDocument,
   font: Awaited<ReturnType<PDFDocument["embedFont"]>>,
   bold: Awaited<ReturnType<PDFDocument["embedFont"]>>,

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
-import { savePostInstallChecklistAction, saveRaamficheNoteAction, saveRaamfichePdfAction } from "@/actions/crm/projectleiding/raamfiches";
+import { previewWerfficheAction, savePostInstallChecklistAction, saveRaamficheNoteAction, saveRaamfichePdfAction } from "@/actions/crm/projectleiding/raamfiches";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildRaamfichePdf } from "@/lib/projectleiding/raamfiche-pdf";
 import { PhotoWithNumbers } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
@@ -377,6 +377,7 @@ export function Raamfiches({
   const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const router = useRouter();
   const previewRun = useRef(0);
   const fiche = board.fiches.find((item) => item.id === selected) ?? board.fiches[0] ?? null;
   const message = statusText(board.status);
@@ -398,11 +399,6 @@ export function Raamfiches({
     });
     if (previewRun.current !== run) return;
     const included = board.fiches.filter((item) => !item.ok);
-    if (included.length === 0 && board.checklist.length === 0) {
-      setPdfError("Er zijn geen raamfiches om te tonen.");
-      setPreparing(false);
-      return;
-    }
     try {
       const pages = [];
       for (const item of included) {
@@ -430,18 +426,31 @@ export function Raamfiches({
         }
         pages.push({ number: item.number, place: item.place, note: item.note, pictures, ok: false });
       }
-      const bytes = await buildRaamfichePdf({
-        projectLabel: [projectNumber, projectName].filter(Boolean).join(" · "),
-        pages,
-        checklist: board.checklist,
-      });
+      const fichePdf = pages.length
+        ? await buildRaamfichePdf({
+          projectLabel: [projectNumber, projectName].filter(Boolean).join(" · "),
+          pages,
+          checklist: [],
+        })
+        : null;
       if (previewRun.current !== run) return;
-      if (!bytes) {
-        setPdfError("Er zijn geen raamfiches om te tonen.");
+      let binary = "";
+      if (fichePdf) {
+        for (let index = 0; index < fichePdf.length; index += 1) binary += String.fromCharCode(fichePdf[index] ?? 0);
+      }
+      const result = await previewWerfficheAction(projectId, { payload: binary ? btoa(binary) : "" });
+      if (previewRun.current !== run) return;
+      if ("error" in result && result.error) {
+        setPdfError(result.error);
         return;
       }
-      setPreviewBytes(bytes);
-      setPreviewUrl(URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" })));
+      if (!("pdf" in result) || !result.pdf) {
+        setPdfError("De werffiche kon niet worden gemaakt.");
+        return;
+      }
+      const raw = Uint8Array.from(atob(result.pdf), (char) => char.charCodeAt(0));
+      setPreviewBytes(raw);
+      setPreviewUrl(URL.createObjectURL(new Blob([raw], { type: "application/pdf" })));
     } catch {
       if (previewRun.current !== run) return;
       setPdfError("De PDF-preview kon niet worden gemaakt.");
@@ -458,7 +467,11 @@ export function Raamfiches({
     for (let index = 0; index < previewBytes.length; index += 1) binary += String.fromCharCode(previewBytes[index] ?? 0);
     const result = await saveRaamfichePdfAction(projectId, { payload: btoa(binary) });
     setPdfBusy(false);
-    if ("error" in result && result.error) setPdfError(result.error);
+    if ("error" in result && result.error) {
+      setPdfError(result.error);
+      return;
+    }
+    router.refresh();
   }
 
   function closePreview() {
@@ -474,19 +487,17 @@ export function Raamfiches({
 
   return (
     <section className="tilo-frame p-3" data-testid="raamfiches" data-status={board.status} data-layout={board.layout}>
-      {(board.fiches.length > 0 || board.checklist.length > 0) && (
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-testid="raamfiche-pdf"
-            disabled={preparing}
-            className="inline-flex h-8 items-center rounded-full border border-border px-3 text-sm disabled:opacity-60"
-            onClick={() => void openPreview()}
-          >
-            Eerst de PDF bekijken
-          </button>
-        </div>
-      )}
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-testid="raamfiche-pdf"
+          disabled={preparing}
+          className="inline-flex h-8 items-center rounded-full border border-border px-3 text-sm disabled:opacity-60"
+          onClick={() => void openPreview()}
+        >
+          Eerst de PDF bekijken
+        </button>
+      </div>
       {message || !fiche ? (
         <p className="text-[13px] text-muted-foreground" data-testid="raamfiches-empty">{message}</p>
       ) : (
@@ -534,9 +545,9 @@ export function Raamfiches({
       <Dialog open={previewOpen} onOpenChange={(open) => { if (!open) closePreview(); }}>
         <DialogContent className="flex h-[min(92vh,860px)] w-[min(64rem,calc(100vw-1.5rem))] max-w-none flex-col gap-3 overflow-hidden" data-testid="raamfiche-preview" data-preparing={preparing ? "true" : "false"}>
           <DialogHeader>
-            <DialogTitle className="pr-8 text-base">Voorbeeld van de raamfiches</DialogTitle>
+            <DialogTitle className="pr-8 text-base">Voorbeeld van de werffiche</DialogTitle>
             <DialogDescription>
-              {preparing ? "De PDF wordt gemaakt. Dit venster blijft open tot het voorbeeld er is." : "Bekijk de PDF voor je ze bij het project zet."}
+              {preparing ? "De PDF wordt gemaakt. Dit venster blijft open tot het voorbeeld er is." : "Bekijk de werffiche. Opslaan maakt een nieuw bestand en laat de vorige staan."}
             </DialogDescription>
           </DialogHeader>
           {preparing ? (
@@ -556,7 +567,7 @@ export function Raamfiches({
               className="inline-flex h-9 items-center rounded-full bg-[hsl(var(--tilo))] px-4 text-sm disabled:opacity-60"
               onClick={() => void savePdf()}
             >
-              Zet de PDF bij het project
+              Zet de werffiche bij het project
             </button>
             <button type="button" className="inline-flex h-9 items-center rounded-full border border-border px-4 text-sm" onClick={closePreview}>
               Sluiten

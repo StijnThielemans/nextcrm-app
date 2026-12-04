@@ -19,6 +19,7 @@ import { PlanningWorkDays } from "./PlanningWorkDays";
 import { ServiceDossierBlock } from "@/components/service/ServiceDossierBlock";
 import type { ServiceBlock } from "@/lib/service/data";
 import { Positieoverzicht } from "./Positieoverzicht";
+import { Materiaallijst } from "./Materiaallijst";
 import { ChecklistNaPlaatsing, Raamfiches } from "./Raamfiches";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
@@ -193,7 +194,7 @@ function ProjectSections({
   );
 }
 
-const emptyRaamfiches: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [], checklist: [] };
+const emptyRaamfiches: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [], checklist: [], materials: [] };
 
 export async function ProjectScreen({
   project,
@@ -368,6 +369,18 @@ export async function ProjectScreen({
                   <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
                 </div>
               </section>
+            ),
+          },
+          {
+            id: "materiaallijst",
+            label: "Materiaallijst",
+            content: (
+              <Materiaallijst
+                projectId={project.id}
+                rows={raamfiches.materials}
+                locked={project.status === "VERLOREN" || raamfiches.status === "missing-file" || raamfiches.status === "unreadable"}
+                status={raamfiches.status}
+              />
             ),
           },
           {

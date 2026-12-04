@@ -47,6 +47,8 @@ jest.mock("@/actions/crm/sales/actions", () => ({
 jest.mock("@/actions/crm/projectleiding/raamfiches", () => ({
   saveRaamficheNoteAction: jest.fn(),
   saveRaamfichePdfAction: jest.fn(),
+  saveMaterialListAction: jest.fn(),
+  previewWerfficheAction: jest.fn(),
 }));
 
 import React, { type ReactElement } from "react";
@@ -217,6 +219,7 @@ describe("project dossier blocks", () => {
       "project-section-raamfiches",
       "project-section-positieoverzicht",
     ]));
+    expect(textOf(find(tree, (props) => props.id === "project-heading-materiaallijst"))).toBe("Materiaallijst");
     expect(textOf(find(tree, (props) => props.id === "project-heading-raamfiches"))).toBe("Raamfiches");
     expect(textOf(find(tree, (props) => props.id === "project-heading-positieoverzicht"))).toBe("Positieoverzicht");
   });
