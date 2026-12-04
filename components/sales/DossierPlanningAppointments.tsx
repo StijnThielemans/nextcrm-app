@@ -1,0 +1,35 @@
+import { formatDayLong, type DossierPlanningAppointment } from "@/lib/sales/planning";
+
+function dayLabel(iso: string): string {
+  const day = formatDayLong(iso);
+  return `${day.weekday} ${day.day} ${day.month} ${day.year}`;
+}
+
+export function DossierPlanningAppointments({
+  appointments,
+  testId,
+}: {
+  appointments: DossierPlanningAppointment[];
+  testId: string;
+}) {
+  return (
+    <section className="tilo-frame space-y-2 p-3" data-testid={testId} aria-label="Afspraken">
+      <h3 className="text-sm font-medium md:text-[13px]">Afspraken</h3>
+      {appointments.length === 0 ? (
+        <p className="text-sm text-muted-foreground md:text-[13px]">Geen afspraken.</p>
+      ) : (
+        <ul className="space-y-3">
+          {appointments.map((item) => (
+            <li key={item.id} className="space-y-0.5 text-sm md:text-[13px]" data-testid={`dossier-appointment-${item.id}`}>
+              <div data-testid={`dossier-appointment-date-${item.id}`}>{dayLabel(item.date)}</div>
+              <div data-testid={`dossier-appointment-time-${item.id}`}>{item.start}–{item.end}</div>
+              <div data-testid={`dossier-appointment-type-${item.id}`}>Type: {item.type}</div>
+              <div data-testid={`dossier-appointment-colleague-${item.id}`}>Collega: {item.colleague ?? "—"}</div>
+              <div className="whitespace-pre-wrap" data-testid={`dossier-appointment-text-${item.id}`}>{item.text}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

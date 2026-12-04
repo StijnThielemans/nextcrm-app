@@ -27,6 +27,9 @@ import {
   planningColleagueName,
   planningDisplaySpan,
   planningDropMinutes,
+  planningItemOnDossier,
+  dossierPlanningAppointment,
+  planningAppointmentKind,
   planningPlace,
   resolvePlanningAppointment,
   userPlanningColor,
@@ -362,6 +365,50 @@ describe("binnendienst appointment", () => {
     expect(planningColleagueName({ name: " ", accountName: "Atelier", email: "a@tilo.be" })).toBe("Atelier");
     expect(planningColleagueName({ email: "a@tilo.be" })).toBe("a@tilo.be");
     expect(planningColleagueName({})).toBeNull();
+  });
+});
+
+describe("binnendienst appointment on the dossier", () => {
+  const dossier = "11111111-1111-1111-1111-111111111111";
+  const other = "22222222-2222-2222-2222-222222222222";
+
+  it("shows a project link and a quote link on the same dossier", () => {
+    expect(planningItemOnDossier({ opportunityId: dossier, dossierId: null }, dossier)).toBe(true);
+    expect(planningItemOnDossier({ opportunityId: null, dossierId: dossier }, dossier)).toBe(true);
+    expect(planningItemOnDossier({ opportunityId: other, dossierId: other }, dossier)).toBe(false);
+  });
+
+  it("keeps the type, the clock, the colleague and the text", () => {
+    expect(planningAppointmentKind("Plaatsbezoek")).toEqual({ type: "Plaatsbezoek", text: "Plaatsbezoek" });
+    expect(planningAppointmentKind("Kleurstalen meenemen")).toEqual({ type: "vrije tekst", text: "Kleurstalen meenemen" });
+    expect(dossierPlanningAppointment({
+      id: "manual:1",
+      text: "Plaatsbezoek",
+      planStart: "2026-11-26",
+      startMinutes: 9 * 60,
+      endMinutes: 11 * 60,
+      colleague: "Ada",
+    })).toEqual({
+      id: "manual:1",
+      date: "2026-11-26",
+      start: "09:00",
+      end: "11:00",
+      type: "Plaatsbezoek",
+      colleague: "Ada",
+      text: "Plaatsbezoek",
+    });
+    expect(dossierPlanningAppointment({
+      id: "manual:2",
+      text: "Kleurstalen meenemen",
+      planStart: "2026-11-27",
+      colleague: null,
+    })).toMatchObject({ type: "vrije tekst", text: "Kleurstalen meenemen", start: "08:00", end: "16:00", colleague: null });
+    expect(dossierPlanningAppointment({
+      id: "manual:3",
+      text: "Plaatsbezoek",
+      planStart: null,
+      colleague: "Ada",
+    })).toBeNull();
   });
 });
 
