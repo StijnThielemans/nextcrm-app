@@ -21,6 +21,7 @@ export function FollowUpTasks({
   presetQuoteId = null,
   mine = false,
   bare = false,
+  embed = false,
 }: {
   dossierId?: string;
   tasks: FollowUpTaskRow[];
@@ -30,9 +31,11 @@ export function FollowUpTasks({
   canWrite: boolean;
   presetQuoteId?: string | null;
   /** Assigned to this login. No create form, and no link when the dossier is not theirs. */
+  mine?: boolean;
   /** Sit inside the project card instead of drawing a second frame. */
   bare?: boolean;
-  mine?: boolean;
+  /** Body only. The offertedossier card draws the title and the frame. */
+  embed?: boolean;
 }) {
   const t = useTranslations("Sales");
   const router = useRouter();
@@ -154,6 +157,13 @@ export function FollowUpTasks({
       {error && <p className="text-sm text-destructive">{error}</p>}
     </>
   );
+  if (embed) {
+    return (
+      <div className="@container min-w-0 space-y-3 text-sm" data-testid="follow-up-tasks">
+        {body}
+      </div>
+    );
+  }
   if (bare || mine) {
     return (
       <section className={`@container min-w-0 ${bare ? "space-y-3 text-sm" : "tilo-frame space-y-3 p-3 text-sm"}`} data-testid={mine ? "my-follow-up-tasks" : "follow-up-tasks"}>
