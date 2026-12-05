@@ -229,6 +229,7 @@ export type MapDossierInput = AddressParts & {
   id: string;
   number: string;
   title: string;
+  description?: string | null;
   status: ServiceStatus;
   statusLabel: string;
   customer: string;
@@ -252,6 +253,7 @@ export type DossierMapPoint = {
   kind: "dossier" | "intervention";
   number: string;
   title: string;
+  description: string | null;
   status: ServiceStatus;
   statusLabel: string;
   color: string;
@@ -537,6 +539,7 @@ export function buildServiceMap(rows: MapDossierInput[], seed: number): ServiceM
     kind: "dossier",
     number: row.number,
     title: row.title,
+    description: row.description?.trim() || null,
     status: row.status,
     statusLabel: row.statusLabel,
     color: STATUS_COLOR[row.status],
@@ -554,6 +557,7 @@ export function buildServiceMap(rows: MapDossierInput[], seed: number): ServiceM
       kind: "intervention",
       number: row.number,
       title: visit.title,
+      description: row.description?.trim() || null,
       status: row.status,
       statusLabel: row.statusLabel,
       color: STATUS_COLOR[row.status],

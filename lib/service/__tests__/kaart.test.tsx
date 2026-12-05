@@ -179,6 +179,7 @@ describe("service map", () => {
       status: "TE_BEOORDELEN",
       statusLabel: "Te beoordelen",
       customer: "Nieuwe Klant",
+      description: "Het raam klemt aan de scharnierzijde.",
       visits: [freshVisit, {
         id: "v-done",
         title: "Klaar",
@@ -206,6 +207,9 @@ describe("service map", () => {
     expect(model.interventions[0]?.id).toBe("v-new");
     expect(model.interventions[0]?.municipality).toBe("Brugge");
     expect(model.interventions[0]?.color).toBe(STATUS_COLOR.TE_BEOORDELEN);
+    expect(model.dossiers.find((row) => row.id === "new-1")?.description).toBe("Het raam klemt aan de scharnierzijde.");
+    expect(model.interventions[0]?.description).toBe("Het raam klemt aan de scharnierzijde.");
+    expect(buildServiceMap([dossier({ description: "   " })], 1).dossiers[0]?.description).toBeNull();
     expect(model.dossiers.find((row) => row.id === "new-1")?.color).toBe(STATUS_COLOR.TE_BEOORDELEN);
     expect(model.dossiers.find((row) => row.id === "run-1")?.color).toBe(STATUS_COLOR.IN_UITVOERING);
     expect(model.dossiers.find((row) => row.id === "new-1")?.color).not.toBe(model.dossiers.find((row) => row.id === "run-1")?.color);
@@ -261,6 +265,7 @@ describe("service map", () => {
     expect(page.match(/data-testid="service-map-summary-link"/g)).toHaveLength(3);
     expect(page).toContain('href="/dienst-na-verkoop/dossiers/new-1"');
     expect(page).toContain("Klant: Nieuwe Klant");
+    expect(page).toContain("Omschrijving: Het raam klemt aan de scharnierzijde.");
     expect(page).toContain("Status: Te beoordelen");
     expect(page).toContain("Plaats: Gent");
     expect(page).toContain("Interventie · Wachtlijst");
@@ -311,7 +316,7 @@ describe("service map", () => {
   });
 
   it("uses the same service hover keys in Dutch, French and English", () => {
-    const keys = ["hoverCustomer", "hoverStatus", "hoverPlace", "hoverNoTrace", "zoomIn", "zoomOut", "showAll", "mapLabel"];
+    const keys = ["hoverCustomer", "hoverDescription", "hoverStatus", "hoverPlace", "hoverNoTrace", "zoomIn", "zoomOut", "showAll", "mapLabel"];
     for (const key of keys) {
       expect(typeof nl.Service[key as keyof typeof nl.Service]).toBe("string");
       expect(fr.Service[key as keyof typeof fr.Service]).toEqual(expect.any(String));
