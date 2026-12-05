@@ -2,9 +2,12 @@
 export const GOOGLE_TILE = 256;
 export const GOOGLE_VIEW_W = 960;
 export const GOOGLE_VIEW_H = 640;
-export const GOOGLE_ZOOM_MIN = 6;
-export const GOOGLE_ZOOM_MAX = 14;
-const WHEEL_STEP = 80;
+/** Road tiles stay sharp from a country view down to a street, the same range Google Maps uses. */
+export const GOOGLE_ZOOM_MIN = 3;
+export const GOOGLE_ZOOM_MAX = 20;
+/** One click of plus or minus, and about one mouse-wheel notch. */
+export const GOOGLE_ZOOM_STEP = 0.25;
+const WHEEL_NOTCH = 100;
 
 export type GeoPoint = { id: string; lat: number; lng: number };
 
@@ -16,7 +19,7 @@ export type GoogleMapScene = {
   height: number;
   centerLat: number;
   centerLng: number;
-  tiles: { key: string; url: string; left: number; top: number }[];
+  tiles: { key: string; url: string; left: number; top: number; size: number }[];
   markers: { id: string; left: number; top: number }[];
 };
 
@@ -48,20 +51,23 @@ function sceneAt(
   width: number,
   height: number,
 ): GoogleMapScene {
+  const tileZoom = Math.min(21, Math.max(0, Math.round(zoom)));
+  const tileSize = GOOGLE_TILE * 2 ** (zoom - tileZoom);
   const originX = center.x - width / 2;
   const originY = center.y - height / 2;
-  const x0 = Math.floor(originX / GOOGLE_TILE);
-  const y0 = Math.floor(originY / GOOGLE_TILE);
-  const x1 = Math.floor((originX + width) / GOOGLE_TILE);
-  const y1 = Math.floor((originY + height) / GOOGLE_TILE);
+  const x0 = Math.floor(originX / tileSize);
+  const y0 = Math.floor(originY / tileSize);
+  const x1 = Math.floor((originX + width) / tileSize);
+  const y1 = Math.floor((originY + height) / tileSize);
   const tiles: GoogleMapScene["tiles"] = [];
   for (let x = x0; x <= x1; x += 1) {
     for (let y = y0; y <= y1; y += 1) {
       tiles.push({
-        key: `${zoom}-${x}-${y}`,
-        url: tileUrl(x, y, zoom),
-        left: x * GOOGLE_TILE - originX,
-        top: y * GOOGLE_TILE - originY,
+        key: `${tileZoom}-${x}-${y}`,
+        url: tileUrl(x, y, tileZoom),
+        left: x * tileSize - originX,
+        top: y * tileSize - originY,
+        size: tileSize,
       });
     }
   }
@@ -122,18 +128,27 @@ export function clampGoogleZoom(zoom: number): number {
   return Math.min(GOOGLE_ZOOM_MAX, Math.max(GOOGLE_ZOOM_MIN, zoom));
 }
 
-/** Pixel distance of one wheel event. One mouse notch is about one zoom level. */
+/** Pixel distance of one wheel event. */
 export function wheelPixels(deltaY: number, deltaMode: number): number {
   if (deltaMode === 1) return deltaY * 16;
   if (deltaMode === 2) return deltaY * GOOGLE_VIEW_H;
   return deltaY;
 }
 
-/** Scroll down zooms out. Small trackpad deltas accumulate until they make one level. */
-export function nextWheelZoom(zoom: number, accumulatedPixels: number): { zoom: number; rest: number } {
-  if (Math.abs(accumulatedPixels) < WHEEL_STEP) return { zoom, rest: accumulatedPixels };
-  const levels = Math.trunc(accumulatedPixels / WHEEL_STEP);
-  return { zoom: clampGoogleZoom(zoom - levels), rest: accumulatedPixels - levels * WHEEL_STEP };
+/** Scroll down zooms out by a fraction. A mouse notch of about 100px is one small step. */
+export function nextWheelZoom(zoom: number, pixels: number): number {
+  return clampGoogleZoom(zoom - pixels * (GOOGLE_ZOOM_STEP / WHEEL_NOTCH));
+}
+
+/** Dragging the pointer by dx, dy moves the map with the pointer. The zoom stays. */
+export function panCamera(
+  camera: GoogleMapCamera,
+  dx: number,
+  dy: number,
+): GoogleMapCamera {
+  const origin = worldPixel(camera.lat, camera.lng, camera.zoom);
+  const next = pixelToGeo(origin.x - dx, origin.y - dy, camera.zoom);
+  return { zoom: camera.zoom, lat: next.lat, lng: next.lng };
 }
 
 /** The place under the cursor stays under the cursor when the zoom changes. */

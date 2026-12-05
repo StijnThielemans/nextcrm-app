@@ -3,16 +3,15 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Link } from "@/i18n/navigation";
 import {
-  GOOGLE_TILE,
   GOOGLE_VIEW_H,
   GOOGLE_VIEW_W,
+  GOOGLE_ZOOM_STEP,
   cameraToward,
   clampGoogleZoom,
   googleMapView,
   nextWheelZoom,
-  pixelToGeo,
+  panCamera,
   wheelPixels,
-  worldPixel,
   type GoogleMapCamera,
 } from "@/lib/service/google-map";
 
@@ -78,7 +77,9 @@ export function GoogleServiceMap({ markers, copy = MAP_HOVER_COPY }: { markers: 
   const [camera, setCamera] = useState<GoogleMapCamera | null>(null);
   const view = camera ? googleMapView(points, camera) : fitted;
   const frame = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; y: number; lat: number; lng: number } | null>(null);
+  const drag = useRef<{ pointerId: number; x: number; y: number; lat: number; lng: number; zoom: number } | null>(null);
+  const pendingPan = useRef<GoogleMapCamera | null>(null);
+  const panFrame = useRef<number | null>(null);
   const placed = new Map(view.markers.map((marker) => [marker.id, marker]));
 
   const viewRef = useRef(view);
@@ -92,60 +93,100 @@ export function GoogleServiceMap({ markers, copy = MAP_HOVER_COPY }: { markers: 
   useEffect(() => {
     const node = frame.current;
     if (!node) return;
-    let pending = 0;
+    let pendingZoom: number | null = null;
+    let frameId = 0;
+    let cursorX = GOOGLE_VIEW_W / 2;
+    let cursorY = GOOGLE_VIEW_H / 2;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       const box = node.getBoundingClientRect();
       if (box.width < 1 || box.height < 1) return;
-      pending += wheelPixels(event.deltaY, event.deltaMode);
-      const current = viewRef.current;
-      const stepped = nextWheelZoom(current.zoom, pending);
-      pending = stepped.rest;
-      if (stepped.zoom === current.zoom) return;
-      const cursorX = ((event.clientX - box.left) / box.width) * GOOGLE_VIEW_W;
-      const cursorY = ((event.clientY - box.top) / box.height) * GOOGLE_VIEW_H;
-      setCamera(cameraToward(
-        { zoom: current.zoom, lat: current.centerLat, lng: current.centerLng },
-        GOOGLE_VIEW_W,
-        GOOGLE_VIEW_H,
-        cursorX,
-        cursorY,
-        stepped.zoom,
-      ));
+      const base = pendingZoom ?? viewRef.current.zoom;
+      pendingZoom = nextWheelZoom(base, wheelPixels(event.deltaY, event.deltaMode));
+      cursorX = ((event.clientX - box.left) / box.width) * GOOGLE_VIEW_W;
+      cursorY = ((event.clientY - box.top) / box.height) * GOOGLE_VIEW_H;
+      if (frameId) return;
+      frameId = requestAnimationFrame(() => {
+        frameId = 0;
+        const zoom = pendingZoom;
+        pendingZoom = null;
+        const current = viewRef.current;
+        if (zoom == null || zoom === current.zoom) return;
+        setCamera(cameraToward(
+          { zoom: current.zoom, lat: current.centerLat, lng: current.centerLng },
+          GOOGLE_VIEW_W,
+          GOOGLE_VIEW_H,
+          cursorX,
+          cursorY,
+          zoom,
+        ));
+      });
     };
     node.addEventListener("wheel", onWheel, { passive: false });
-    return () => node.removeEventListener("wheel", onWheel);
+    return () => {
+      node.removeEventListener("wheel", onWheel);
+      if (frameId) cancelAnimationFrame(frameId);
+    };
   }, []);
+
+  function flushPan() {
+    if (panFrame.current != null) {
+      cancelAnimationFrame(panFrame.current);
+      panFrame.current = null;
+    }
+    const pan = pendingPan.current;
+    pendingPan.current = null;
+    if (pan) setCamera(pan);
+  }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest("a, button")) return;
-    drag.current = { x: event.clientX, y: event.clientY, lat: view.centerLat, lng: view.centerLng };
+    const current = viewRef.current;
+    drag.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      lat: current.centerLat,
+      lng: current.centerLng,
+      zoom: current.zoom,
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const start = drag.current;
     const box = frame.current?.getBoundingClientRect();
-    if (!start || !box) return;
+    if (!start || start.pointerId !== event.pointerId || !box || box.width < 1 || box.height < 1) return;
     const dx = ((event.clientX - start.x) / box.width) * GOOGLE_VIEW_W;
     const dy = ((event.clientY - start.y) / box.height) * GOOGLE_VIEW_H;
-    if (Math.hypot(dx, dy) < 3) return;
-    const origin = worldPixel(start.lat, start.lng, view.zoom);
-    const next = pixelToGeo(origin.x - dx, origin.y - dy, view.zoom);
-    setCamera({ zoom: view.zoom, lat: next.lat, lng: next.lng });
+    pendingPan.current = panCamera({ zoom: start.zoom, lat: start.lat, lng: start.lng }, dx, dy);
+    if (panFrame.current != null) return;
+    panFrame.current = requestAnimationFrame(() => {
+      panFrame.current = null;
+      const pan = pendingPan.current;
+      pendingPan.current = null;
+      if (pan) setCamera(pan);
+    });
   }
 
   return (
     <div
       ref={frame}
-      className="relative w-full max-w-full touch-none overflow-hidden bg-[#e5e3df]"
+      className="relative w-full max-w-full cursor-grab touch-none overflow-hidden bg-[#e5e3df] active:cursor-grabbing"
       style={{ aspectRatio: `${GOOGLE_VIEW_W} / ${GOOGLE_VIEW_H}` }}
       data-testid="google-map"
       role="group"
       aria-label={copy.mapLabel}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={() => { drag.current = null; }}
+      onPointerUp={(event) => {
+        if (drag.current?.pointerId === event.pointerId) drag.current = null;
+        flushPan();
+      }}
+      onPointerCancel={(event) => {
+        if (drag.current?.pointerId === event.pointerId) drag.current = null;
+        flushPan();
+      }}
     >
       {view.tiles.map((tile) => (
         <img
@@ -158,8 +199,8 @@ export function GoogleServiceMap({ markers, copy = MAP_HOVER_COPY }: { markers: 
           style={{
             left: `${(tile.left / view.width) * 100}%`,
             top: `${(tile.top / view.height) * 100}%`,
-            width: `${(GOOGLE_TILE / view.width) * 100}%`,
-            height: `${(GOOGLE_TILE / view.height) * 100}%`,
+            width: `${(tile.size / view.width) * 100}%`,
+            height: `${(tile.size / view.height) * 100}%`,
           }}
         />
       ))}
@@ -210,16 +251,16 @@ export function GoogleServiceMap({ markers, copy = MAP_HOVER_COPY }: { markers: 
           </div>
         );
       })}
-      <div className="absolute right-2 top-2 z-20 flex flex-col overflow-hidden rounded bg-white shadow">
-        <button type="button" className="h-11 w-11 border-b text-xl" aria-label={copy.zoomIn} onClick={() => zoomBy(1)}>+</button>
-        <button type="button" className="h-11 w-11 border-b text-xl" aria-label={copy.zoomOut} onClick={() => zoomBy(-1)}>−</button>
+      <div className="absolute right-2 top-2 z-20 flex cursor-pointer flex-col overflow-hidden rounded bg-white shadow">
+        <button type="button" className="h-11 w-11 border-b text-xl" aria-label={copy.zoomIn} onClick={() => zoomBy(GOOGLE_ZOOM_STEP)}>+</button>
+        <button type="button" className="h-11 w-11 border-b text-xl" aria-label={copy.zoomOut} onClick={() => zoomBy(-GOOGLE_ZOOM_STEP)}>−</button>
         <button type="button" className="h-11 px-2 text-xs" aria-label={copy.showAll} onClick={() => setCamera(null)}>Alles</button>
       </div>
       <a
         href="https://www.google.com/maps/@51.05,4.4,8z?hl=nl"
         target="_blank"
         rel="noopener noreferrer"
-        className="absolute bottom-2 left-2 z-20 rounded bg-white/95 px-2 py-1 text-xs font-medium text-[#1a73e8]"
+        className="absolute bottom-2 left-2 z-20 cursor-pointer rounded bg-white/95 px-2 py-1 text-xs font-medium text-[#1a73e8]"
       >
         Google Maps
       </a>

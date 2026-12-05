@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { ServiceKaart } from "@/components/service/ServiceKaart";
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
-import { cameraToward, googleMapView, GOOGLE_VIEW_H, GOOGLE_VIEW_W, nextWheelZoom, wheelPixels } from "@/lib/service/google-map";
+import { cameraToward, googleMapView, GOOGLE_VIEW_H, GOOGLE_VIEW_W, GOOGLE_ZOOM_MAX, GOOGLE_ZOOM_MIN, GOOGLE_ZOOM_STEP, nextWheelZoom, panCamera, wheelPixels } from "@/lib/service/google-map";
 import {
   buildServiceMap,
   EXAMPLE_VAN_COUNT,
@@ -74,25 +74,42 @@ describe("service map", () => {
     }
   });
 
-  it("zooms with the mouse wheel and keeps the place under the cursor", () => {
+  it("zooms with the mouse wheel in small steps and keeps the place under the cursor", () => {
     expect(wheelPixels(3, 1)).toBe(48);
     expect(wheelPixels(1, 2)).toBe(GOOGLE_VIEW_H);
-    expect(nextWheelZoom(8, 40)).toEqual({ zoom: 8, rest: 40 });
-    expect(nextWheelZoom(8, 100)).toEqual({ zoom: 7, rest: 20 });
-    expect(nextWheelZoom(8, -160)).toEqual({ zoom: 10, rest: 0 });
-    expect(nextWheelZoom(14, -200).zoom).toBe(14);
-    expect(nextWheelZoom(6, 200).zoom).toBe(6);
+    expect(GOOGLE_ZOOM_STEP).toBeLessThan(1);
+    expect(nextWheelZoom(8, 100)).toBeCloseTo(8 - GOOGLE_ZOOM_STEP, 6);
+    expect(nextWheelZoom(8, 40)).toBeCloseTo(8 - GOOGLE_ZOOM_STEP * 0.4, 6);
+    expect(nextWheelZoom(8, 40)).toBeGreaterThan(7.5);
+    expect(nextWheelZoom(8, -160)).toBeCloseTo(8 + GOOGLE_ZOOM_STEP * 1.6, 6);
+    expect(nextWheelZoom(GOOGLE_ZOOM_MAX, -200)).toBe(GOOGLE_ZOOM_MAX);
+    expect(nextWheelZoom(GOOGLE_ZOOM_MIN, 200)).toBe(GOOGLE_ZOOM_MIN);
 
     const camera = { zoom: 8, lat: 51.05, lng: 4.4 };
     const spot = googleMapView([{ id: "p", lat: 50.9, lng: 4.1 }], camera);
     const pinned = spot.markers[0];
     expect(pinned).toBeDefined();
-    const zoomed = cameraToward(camera, GOOGLE_VIEW_W, GOOGLE_VIEW_H, pinned?.left ?? 0, pinned?.top ?? 0, 11);
-    expect(zoomed.zoom).toBe(11);
+    const zoomed = cameraToward(camera, GOOGLE_VIEW_W, GOOGLE_VIEW_H, pinned?.left ?? 0, pinned?.top ?? 0, 8 + GOOGLE_ZOOM_STEP);
+    expect(zoomed.zoom).toBeCloseTo(8 + GOOGLE_ZOOM_STEP, 6);
     const after = googleMapView([{ id: "p", lat: 50.9, lng: 4.1 }], zoomed);
-    expect(after.markers[0]?.left).toBeCloseTo(pinned?.left ?? 0, 4);
-    expect(after.markers[0]?.top).toBeCloseTo(pinned?.top ?? 0, 4);
+    expect(after.markers[0]?.left).toBeCloseTo(pinned?.left ?? 0, 3);
+    expect(after.markers[0]?.top).toBeCloseTo(pinned?.top ?? 0, 3);
     expect(cameraToward(camera, GOOGLE_VIEW_W, GOOGLE_VIEW_H, 200, 120, 8)).toEqual(camera);
+
+    const fine = googleMapView([{ id: "p", lat: 51, lng: 4 }], { zoom: 8.25, lat: 51, lng: 4 });
+    expect(fine.tiles.length).toBeGreaterThan(0);
+    for (const tile of fine.tiles) {
+      expect(tile.url).toMatch(/lyrs=m/);
+      expect(tile.url).toMatch(/&z=8$/);
+      expect(tile.size).toBeGreaterThan(GOOGLE_VIEW_W * 0);
+      expect(tile.size).toBeCloseTo(256 * 2 ** 0.25, 4);
+    }
+
+    const dragged = panCamera(camera, 24, -10);
+    expect(dragged.zoom).toBe(camera.zoom);
+    const moved = googleMapView([{ id: "p", lat: 50.9, lng: 4.1 }], dragged);
+    expect(moved.markers[0]?.left).toBeCloseTo((pinned?.left ?? 0) + 24, 3);
+    expect(moved.markers[0]?.top).toBeCloseTo((pinned?.top ?? 0) - 10, 3);
   });
 
   it("keeps municipality centers inside Flanders and draws north above south", () => {
