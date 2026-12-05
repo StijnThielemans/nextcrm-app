@@ -735,11 +735,11 @@ export function DossierPanel({
           </PartyCard>
         </div>
       </section>
-      <section className="grid items-start gap-3 xl:grid-cols-2 [&>*]:min-w-0">
+      <section className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 [&>*]:min-w-0" data-testid="dossier-lower">
         <CollapsibleBlock
           title={t("quotes")}
           titleClassName="text-sm font-medium"
-          className={`tilo-frame min-w-0 space-y-3 p-3 text-sm xl:col-span-2 ${quoteDragging ? "bg-[hsl(var(--tilo-wash))]" : ""}`}
+          className={`tilo-frame min-w-0 space-y-3 p-3 text-sm md:col-span-2 ${quoteDragging ? "bg-[hsl(var(--tilo-wash))]" : ""}`}
           bodyClassName="space-y-4"
           onDragOver={(event) => {
             if (dossier.terminal) return;
@@ -961,7 +961,6 @@ export function DossierPanel({
           </Dialog>
         </CollapsibleBlock>
 
-        <div className="min-w-0 xl:col-span-2">
         <DossierFiles
           dossierId={dossier.id}
           documents={dossier.documents}
@@ -969,14 +968,11 @@ export function DossierPanel({
           pendingAttachments={pendingAttachments}
           promptAttachments={promptAttachments}
         />
-        </div>
 
-        <div className="min-w-0 xl:col-span-2">
         <QuotePositionsSection
           dossierId={dossier.id}
           quotes={quoteRows.map((quote) => ({ pdfId: quote.pdfId, pdfName: quote.pdfName, date: quote.date, addedAt: quote.addedAt }))}
         />
-        </div>
       </section>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
