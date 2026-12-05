@@ -515,7 +515,7 @@ export function Raamfiches({
       {message || !fiche ? (
         <p className="text-[13px] text-muted-foreground" data-testid="raamfiches-empty">{message}</p>
       ) : (
-        <div className={`grid grid-cols-1 gap-3 ${renovation ? "xl:grid-cols-4" : "xl:grid-cols-6"}`}>
+        <div className="grid grid-cols-1 gap-3">
           <div className={column} data-testid="raamfiche-overview">
             <h3 className={heading}>Raamoverzicht</h3>
             <ul className="max-h-80 space-y-0.5 overflow-auto text-[13px]">
