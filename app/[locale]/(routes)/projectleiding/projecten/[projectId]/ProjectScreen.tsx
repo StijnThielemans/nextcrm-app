@@ -25,6 +25,8 @@ import { Materiaallijst } from "./Materiaallijst";
 import { ChecklistNaPlaatsing, Raamfiches } from "./Raamfiches";
 import { FacturatieBlok } from "@/components/facturatie/FacturatieScherm";
 import { billingLabels } from "@/lib/facturatie/copy";
+import { VorderingWerkblad } from "./Vordering";
+import { legeVordering, type VorderingView } from "@/lib/projectleiding/vordering";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -208,6 +210,7 @@ export async function ProjectScreen({
   raamfiches = emptyRaamfiches,
   serviceDossiers,
   appointments = [],
+  vordering,
 }: {
   project: ProjectScreenData;
   tasks: FollowUpTaskRow[];
@@ -216,6 +219,7 @@ export async function ProjectScreen({
   raamfiches?: RaamficheBoard;
   serviceDossiers?: ServiceBlock;
   appointments?: DossierPlanningAppointment[];
+  vordering?: VorderingView;
 }) {
   const t = await getTranslations("Sales");
   const p = await getTranslations("Sales.projectScreen");
@@ -242,6 +246,12 @@ export async function ProjectScreen({
   };
   const dossierNumber = text(project.dossierNumber);
   const dossierHref = linkedDossierHref(project.id, dossierNumber);
+  const sheet = vordering ?? legeVordering({
+    id: project.id,
+    projectNumber: project.projectNumber,
+    customerName: project.customerName,
+    status: project.status,
+  });
 
   return (
     <div className="space-y-3" data-testid="project-screen" data-project-number={project.projectNumber}>
@@ -378,10 +388,22 @@ export async function ProjectScreen({
             ),
           },
           {
+            id: "vordering",
+            label: p.has("vordering.title") ? p("vordering.title") : "Vordering",
+            wide: true,
+            content: <VorderingWerkblad view={sheet} />,
+          },
+          {
             id: "facturatie",
             label: p("tabs.facturatie"),
             wide: true,
-            content: <FacturatieBlok scope={{ soort: "project", naam: project.projectNumber }} labels={invoiceLabels} />,
+            content: (
+              <FacturatieBlok
+                scope={{ soort: "project", naam: project.projectNumber }}
+                labels={invoiceLabels}
+                concepten={sheet.factuur ? [sheet.factuur] : []}
+              />
+            ),
           },
           {
             id: "materiaallijst",

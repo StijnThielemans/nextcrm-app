@@ -1591,7 +1591,29 @@
       "checklist": "Liste après pose",
       "windowSheets": "Fiches de fenêtre",
       "positionOverview": "Aperçu des positions",
-      "orders": "Commandes"
+      "orders": "Commandes",
+      "vordering": {
+        "title": "Décompte",
+        "lead": "Les offres gagnées sont le contrat de base. Les PDF deviennent des lignes. Ouvrez une ligne pour la figure et le texte, et indiquez le pourcentage qui peut être décompté.",
+        "basis": "Contrat de base",
+        "meerwerk": "Travaux supplémentaires",
+        "meerwerkLead": "Un travail supplémentaire n'est pas sur l'offre. Vous ajoutez une ligne et vous encodez le prix.",
+        "empty": "Pas encore d'offre gagnée. Seule une offre gagnée figure sur cet état.",
+        "locked": "Ce projet est perdu. Il n'y a pas de décompte.",
+        "percent": "Pourcentage",
+        "claimed": "Décompté",
+        "figure": "Figure",
+        "text": "Texte",
+        "noPrice": "Pas de montant sur cette offre",
+        "add": "Ligne de plus-value",
+        "remove": "Retirer",
+        "description": "Description",
+        "price": "Prix",
+        "invoice": "Facturation",
+        "invoiceReady": "La facture brouillon est dans Facturation, prête à contrôler.",
+        "noAmount": "Il n'y a pas de montant issu de l'offre ou d'une ligne de plus-value.",
+        "percentInvalid": "Encodez un pourcentage entier de 0 à 100."
+      }
     },
     "dashAmount": "Total brut (TVA comprise)",
     "dashNoSeller": "Sans vendeur",
@@ -1823,6 +1845,8 @@
   },
   "Billing": {
     "exact": "Exemple. Pas d'écriture réelle et pas de lien avec Exact Online.",
+    "vorderingConcept": "Brouillon issu du décompte. Prêt à contrôler. Aucun lien avec Exact.",
+    "vorderingTotal": "À facturer",
     "screen": {
       "overzicht": "Aperçu",
       "aanmaken": "Créer",

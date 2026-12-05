@@ -49,5 +49,5 @@ export function billingLabels(t: Text): BillingLabels {
   for (const key of TILES) tile[key] = t(`tile.${key}`);
   const action: BillingLabels["action"] = {};
   for (const key of ACTIONS) action[key] = t(`action.${key}`);
-  return { exact: t("exact"), title, column, tile, action };
+  return { exact: t("exact"), vorderingConcept: t("vorderingConcept"), vorderingTotal: t("vorderingTotal"), title, column, tile, action };
 }

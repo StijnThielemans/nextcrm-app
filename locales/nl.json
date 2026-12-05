@@ -1591,7 +1591,29 @@
       "checklist": "Checklist na plaatsing",
       "windowSheets": "Raamfiches",
       "positionOverview": "Positieoverzicht",
-      "orders": "Bestellingen"
+      "orders": "Bestellingen",
+      "vordering": {
+        "title": "Vordering",
+        "lead": "De gewonnen offertes zijn het basiscontract. De pdf's worden lijnen. Open een lijn voor de figuur en de tekst, en vul in hoeveel procent gevorderd mag worden.",
+        "basis": "Basiscontract",
+        "meerwerk": "Meerwerken",
+        "meerwerkLead": "Meerwerk staat niet op de offerte. Een lijn met een prijs vult u zelf in.",
+        "empty": "Nog geen gewonnen offerte. Alleen een offerte die gewonnen is, komt op deze staat.",
+        "locked": "Dit project is verloren. Er komt geen vordering op.",
+        "percent": "Procent",
+        "claimed": "Gevorderd",
+        "figure": "Figuur",
+        "text": "Tekst",
+        "noPrice": "Geen bedrag op deze offerte",
+        "add": "Meerwerklijn",
+        "remove": "Verwijder",
+        "description": "Omschrijving",
+        "price": "Prijs",
+        "invoice": "Facturatie",
+        "invoiceReady": "De conceptfactuur staat in Facturatie, klaar ter controle.",
+        "noAmount": "Er is geen bedrag uit de offerte of uit een meerwerklijn.",
+        "percentInvalid": "Vul een geheel procent van 0 tot 100 in."
+      }
     },
     "dashAmount": "Totaal bruto (incl. btw)",
     "dashNoSeller": "Geen verkoper",
@@ -1823,6 +1845,8 @@
   },
   "Billing": {
     "exact": "Voorbeeld. Geen echte boeking en geen koppeling met Exact Online.",
+    "vorderingConcept": "Concept uit de vorderingsstaat. Klaar ter controle. Geen koppeling met Exact.",
+    "vorderingTotal": "Te factureren",
     "screen": {
       "overzicht": "Overzicht",
       "aanmaken": "Aanmaken",

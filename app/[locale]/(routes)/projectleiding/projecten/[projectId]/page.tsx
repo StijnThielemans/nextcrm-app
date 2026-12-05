@@ -6,6 +6,8 @@ import { getRaamfiches } from "@/lib/projectleiding/raamfiche-data";
 import { listPlannedDossierAppointments } from "@/lib/sales/planning-data";
 import { getProjectScreen } from "@/lib/sales/projects";
 import { serviceBlockForProject } from "@/lib/service/data";
+import { getVordering } from "@/lib/projectleiding/vordering-data";
+import { legeVordering } from "@/lib/projectleiding/vordering";
 import { ProjectScreen } from "./ProjectScreen";
 
 export default async function ProjectPage(props: { params: Promise<{ projectId: string }> }) {
@@ -20,6 +22,12 @@ export default async function ProjectPage(props: { params: Promise<{ projectId: 
     serviceBlockForProject(user, project.id),
     listPlannedDossierAppointments(user, project.id),
   ]);
+  const vordering = await getVordering(user, project.id) ?? legeVordering({
+    id: project.id,
+    projectNumber: project.projectNumber,
+    customerName: project.customerName,
+    status: project.status,
+  });
   return (
     <Container bare>
       <ProjectScreen
@@ -30,6 +38,7 @@ export default async function ProjectPage(props: { params: Promise<{ projectId: 
         raamfiches={raamfiches}
         serviceDossiers={service}
         appointments={appointments}
+        vordering={vordering}
       />
     </Container>
   );
