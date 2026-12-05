@@ -5,18 +5,26 @@ import { FacturatieScherm } from "@/components/facturatie/FacturatieScherm";
 import { requireAuthenticated } from "@/lib/authz";
 import { billingLabels } from "@/lib/facturatie/copy";
 import { isFacturatieStap } from "@/lib/facturatie/scherm";
+import { listVorderingConcepten } from "@/lib/projectleiding/vordering-data";
 
 export default async function FacturatieStapPage(props: {
   params: Promise<{ stap: string }>;
-  searchParams: Promise<{ actie?: string }>;
+  searchParams: Promise<{ actie?: string; factuur?: string }>;
 }) {
   const { stap } = await props.params;
   if (!isFacturatieStap(stap) || stap === "overzicht") notFound();
-  await requireAuthenticated();
-  const { actie } = await props.searchParams;
+  const user = await requireAuthenticated();
+  const { actie, factuur } = await props.searchParams;
+  const concepten = await listVorderingConcepten(user);
   return (
     <Container bare>
-      <FacturatieScherm stap={stap} actie={actie} labels={billingLabels(await getTranslations("Billing"))} />
+      <FacturatieScherm
+        stap={stap}
+        actie={actie}
+        labels={billingLabels(await getTranslations("Billing"))}
+        concepten={concepten}
+        openFactuurId={factuur}
+      />
     </Container>
   );
 }

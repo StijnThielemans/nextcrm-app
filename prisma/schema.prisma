@@ -379,6 +379,7 @@ model crm_Opportunities {
   /// Raamnummers op de werffoto's. De fotobestanden blijven de documenten van het dossier.
   werffoto_numbering   crm_WerffotoNumbering?
   service_dossiers     crm_ServiceDossiers[]
+  vordering            crm_Vorderingen?
 
   deletedAt            DateTime?
   deletedBy            String?   @db.Uuid
@@ -413,6 +414,65 @@ model crm_WerffotoNumbering {
   updatedAt      DateTime @updatedAt
 
   opportunity crm_Opportunities @relation(fields: [opportunity_id], references: [id], onDelete: Cascade)
+}
+
+/// Vorderingsstaat van één project. Prijzen blijven op de gewonnen offertes.
+model crm_Vorderingen {
+  id             String   @id @default(uuid()) @db.Uuid
+  opportunity_id String   @unique @db.Uuid
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  createdBy      String?  @db.Uuid
+
+  opportunity crm_Opportunities       @relation(fields: [opportunity_id], references: [id], onDelete: Cascade)
+  percents    crm_VorderingPercents[]
+  meerwerk    crm_VorderingMeerwerk[]
+  factuur     crm_VorderingFacturen?
+
+  @@index([opportunity_id])
+}
+
+/// Procent op een lijn uit een gewonnen offerte-pdf. De sleutel is offerte plus positie, of de pdf zelf.
+model crm_VorderingPercents {
+  id           String @id @default(uuid()) @db.Uuid
+  vordering_id String @db.Uuid
+  line_key     String
+  percent      Int
+
+  vordering crm_Vorderingen @relation(fields: [vordering_id], references: [id], onDelete: Cascade)
+
+  @@unique([vordering_id, line_key])
+  @@index([vordering_id])
+}
+
+/// Meerwerk dat niet op de offerte staat. Het bedrag vult de gebruiker zelf in.
+model crm_VorderingMeerwerk {
+  id           String @id @default(uuid()) @db.Uuid
+  vordering_id String @db.Uuid
+  sort         Int    @default(0)
+  omschrijving String @default("")
+  /// Eurocent die de gebruiker typte. Leeg tot er een prijs staat.
+  bedrag_cent  Int?
+  percent      Int?
+
+  vordering crm_Vorderingen @relation(fields: [vordering_id], references: [id], onDelete: Cascade)
+
+  @@index([vordering_id])
+}
+
+/// Conceptfactuur voor de dienst facturatie. Geen boeking en geen Exact.
+model crm_VorderingFacturen {
+  id           String   @id @default(uuid()) @db.Uuid
+  vordering_id String   @unique @db.Uuid
+  nummer       String
+  status       String   @default("Concept")
+  payload      Json
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  vordering crm_Vorderingen @relation(fields: [vordering_id], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }
 
 enum crm_Approval_Status {

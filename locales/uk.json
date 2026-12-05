@@ -1591,7 +1591,29 @@
       "checklist": "Checklist after installation",
       "windowSheets": "Window sheets",
       "positionOverview": "Position overview",
-      "orders": "Orders"
+      "orders": "Orders",
+      "vordering": {
+        "title": "Progress claim",
+        "lead": "The won quotes are the base contract. The PDFs become lines. Open a line for the figure and the text, and enter the percent that may be claimed.",
+        "basis": "Base contract",
+        "meerwerk": "Extra work",
+        "meerwerkLead": "Extra work is not on the quote. You add a line and type the price yourself.",
+        "empty": "No won quote yet. Only a quote that is won appears on this claim.",
+        "locked": "This project is lost. There is no progress claim.",
+        "percent": "Percent",
+        "claimed": "Claimed",
+        "figure": "Figure",
+        "text": "Text",
+        "noPrice": "No amount on this quote",
+        "add": "Extra-work line",
+        "remove": "Remove",
+        "description": "Description",
+        "price": "Price",
+        "invoice": "Invoicing",
+        "invoiceReady": "The draft invoice is in Invoicing, ready for review.",
+        "noAmount": "There is no amount from the quote or from an extra-work line.",
+        "percentInvalid": "Enter a whole percent from 0 to 100."
+      }
     },
     "dashAmount": "Gross total (incl. VAT)",
     "dashNoSeller": "No seller",
@@ -1823,6 +1845,8 @@
   },
   "Billing": {
     "exact": "Example. No real booking and no link with Exact Online.",
+    "vorderingConcept": "Draft from the progress claim. Ready for review. No link with Exact.",
+    "vorderingTotal": "To invoice",
     "screen": {
       "overzicht": "Overview",
       "aanmaken": "Create",

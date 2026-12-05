@@ -49,6 +49,11 @@ jest.mock("@/actions/crm/projectleiding/order-follow", () => ({
   saveOrderDeliveryDateAction: jest.fn(),
   markOrderDeliveredAction: jest.fn(),
 }));
+jest.mock("@/actions/crm/projectleiding/vordering", () => ({
+  saveVorderingPercentAction: jest.fn(),
+  saveVorderingMeerwerkAction: jest.fn(),
+  createVorderingFactuurAction: jest.fn(),
+}));
 jest.mock("@/actions/crm/projectleiding/raamfiches", () => ({
   saveRaamficheNoteAction: jest.fn(),
   saveRaamfichePdfAction: jest.fn(),

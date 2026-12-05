@@ -41,6 +41,10 @@ export type VoorbeeldFactuur = {
   laatsteHerinnering: string | null;
   volgendeHerinnering: string | null;
   regels: VoorbeeldRegel[];
+  /** Zet alleen een vorderingsstaat. Voorbeeldfacturen laten dit leeg. */
+  herkomst?: "vordering";
+  /** Te factureren bedrag in cent. Er komt geen extra btw bij. */
+  vastBedragCent?: number;
 };
 
 function regel(
@@ -201,15 +205,19 @@ export function toonDatum(iso: string | null): string {
   return match ? `${match[3]}-${match[2]}-${match[1]}` : iso;
 }
 
-export function facturenVoor(stap: FacturatieStap): VoorbeeldFactuur[] {
-  if (stap === "aanmaken" || stap === "afdrukken") return VOORBEELD_FACTUREN.filter((factuur) => factuur.status === "Concept");
+export function facturenVoor(stap: FacturatieStap, concepten: readonly VoorbeeldFactuur[] = []): VoorbeeldFactuur[] {
+  const extra = concepten.filter((factuur) => factuur.herkomst === "vordering" && factuur.status === "Concept");
+  if (stap === "aanmaken" || stap === "afdrukken") {
+    const basis = VOORBEELD_FACTUREN.filter((factuur) => factuur.status === "Concept");
+    return stap === "afdrukken" ? [...basis, ...extra.filter((factuur) => !basis.some((row) => row.id === factuur.id))] : basis;
+  }
   if (stap === "creditnota") return [VOORBEELD_CREDIT];
   if (stap === "historie") return VOORBEELD_FACTUREN.filter((factuur) => factuur.status !== "Concept");
   if (stap === "openstaand" || stap === "ouderdom") return VOORBEELD_FACTUREN.filter((factuur) => factuur.status === "Open" || factuur.status === "Vervallen");
   if (stap === "vervallen" || stap === "herinneringen") return VOORBEELD_FACTUREN.filter((factuur) => factuur.status === "Vervallen");
   if (stap === "betaald") return VOORBEELD_FACTUREN.filter((factuur) => factuur.status === "Betaald");
   if (stap === "terugkerend") return [];
-  return VOORBEELD_FACTUREN;
+  return stap === "overzicht" ? [...VOORBEELD_FACTUREN, ...extra.filter((factuur) => !VOORBEELD_FACTUREN.some((row) => row.id === factuur.id))] : VOORBEELD_FACTUREN;
 }
 
 export function openstaandCent(factuur: VoorbeeldFactuur): number {
@@ -243,9 +251,9 @@ export function ouderdomCent(): Record<string, number> {
   };
 }
 
-export type VoorbeeldRij = { id: string; cellen: Record<string, string> };
+export type VoorbeeldRij = { id: string; cellen: Record<string, string>; concept?: boolean };
 
-export function rijenVoor(stap: FacturatieStap): VoorbeeldRij[] {
+export function rijenVoor(stap: FacturatieStap, concepten: readonly VoorbeeldFactuur[] = []): VoorbeeldRij[] {
   if (stap === "terugkerend") {
     return [{
       id: "vast",
@@ -256,7 +264,11 @@ export function rijenVoor(stap: FacturatieStap): VoorbeeldRij[] {
       },
     }];
   }
-  return facturenVoor(stap).map((factuur) => ({ id: factuur.id, cellen: cellenVoor(factuur, stap) }));
+  return facturenVoor(stap, concepten).map((factuur) => ({
+    id: factuur.id,
+    cellen: cellenVoor(factuur, stap),
+    concept: factuur.herkomst === "vordering",
+  }));
 }
 
 function cellenVoor(factuur: VoorbeeldFactuur, stap: FacturatieStap): Record<string, string> {
@@ -286,7 +298,7 @@ function cellenVoor(factuur: VoorbeeldFactuur, stap: FacturatieStap): Record<str
     relatie: factuur.klant,
     datum: toonDatum(factuur.datum),
     vervaldatum: toonDatum(factuur.vervaldatum),
-    bedrag: bedrag(inclCent(factuur)),
+    bedrag: bedrag(factuur.vastBedragCent ?? inclCent(factuur)),
     valuta: factuur.valuta,
     status: factuur.status,
     uitvoer: factuur.uitvoer,

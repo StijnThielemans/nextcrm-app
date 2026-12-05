@@ -70,6 +70,8 @@ function actieHref(stap: FacturatieStap, actie: FacturatieActie) {
 
 export type BillingLabels = {
   exact?: string;
+  vorderingConcept?: string;
+  vorderingTotal?: string;
   title?: Partial<Record<FacturatieStap, string>>;
   column?: Partial<Record<string, string>>;
   tile?: Partial<Record<string, string>>;
@@ -83,12 +85,16 @@ export function FacturatieScherm({
   compact = false,
   scope,
   labels,
+  concepten = [],
+  openFactuurId,
 }: {
   stap: FacturatieStap;
   actie?: string;
   compact?: boolean;
   scope?: FacturatieScope;
   labels?: BillingLabels;
+  concepten?: VoorbeeldFactuur[];
+  openFactuurId?: string;
 }) {
   const scherm = schermVan(stap);
   const exact = labels?.exact ?? EXACT_KOPPELING;
@@ -133,7 +139,9 @@ export function FacturatieScherm({
       )}
 
       {!compact && stap === "afdrukken" && <AfdrukVenster stap={stap} />}
-      {!compact && (stap === "aanmaken" || stap === "creditnota") && <FactuurInvoer stap={stap} />}
+      {!compact && (stap === "aanmaken" || stap === "creditnota") && (
+        <FactuurInvoer stap={stap} concepten={concepten} openFactuurId={openFactuurId} />
+      )}
       {!compact && stap === "ouderdom" && <Ouderdom />}
       {!compact && (stap === "openstaand" || stap === "vervallen" || stap === "betaald") && <PostFilters stap={stap} />}
       {!compact && stap === "historie" && (
@@ -161,6 +169,7 @@ export function FacturatieScherm({
           leeg={scherm.leeg}
           keuze={stap === "afdrukken" || stap === "overzicht"}
           statussen={stap === "overzicht"}
+          concepten={concepten}
         />
       )}
     </div>
@@ -168,8 +177,16 @@ export function FacturatieScherm({
   );
 }
 
-export function FacturatieBlok({ scope, labels }: { scope: FacturatieScope; labels?: BillingLabels }) {
-  return <FacturatieScherm stap="overzicht" compact scope={scope} labels={labels} />;
+export function FacturatieBlok({
+  scope,
+  labels,
+  concepten,
+}: {
+  scope: FacturatieScope;
+  labels?: BillingLabels;
+  concepten?: VoorbeeldFactuur[];
+}) {
+  return <FacturatieScherm stap="overzicht" compact scope={scope} labels={labels} concepten={concepten} />;
 }
 
 function Flow({ stap }: { stap: FacturatieStap }) {
@@ -308,16 +325,18 @@ function Lijst({
   leeg,
   keuze,
   statussen,
+  concepten = [],
 }: {
   stap: FacturatieStap;
   kolommen: FacturatieKolom[];
   leeg: string;
   keuze: boolean;
   statussen: boolean;
+  concepten?: VoorbeeldFactuur[];
 }) {
   const labels = useContext(BillingLabelsContext);
-  const rijen = rijenVoor(stap);
-  const metRegels = facturenVoor(stap);
+  const rijen = rijenVoor(stap, concepten);
+  const metRegels = facturenVoor(stap, concepten);
   return (
     <section className="tilo-frame max-w-full overflow-x-auto" data-testid="facturatie-lijst">
       <Opdrachtbalk
@@ -363,22 +382,28 @@ function Lijst({
             </tr>
           )}
           {rijen.map((rij) => (
-            <tr key={rij.id} data-testid="facturatie-rij" data-voorbeeld="true">
+            <tr key={rij.id} data-testid={rij.concept ? "facturatie-concept" : "facturatie-rij"} data-voorbeeld={rij.concept ? "false" : "true"}>
               {keuze && (
                 <td className="px-3 py-2" data-label="Selectie">
-                  <input type="checkbox" defaultChecked disabled aria-label={`${VOORBEELD_LABEL} ${rij.cellen.nummer ?? rij.cellen.omschrijving ?? ""}`} />
+                  <input type="checkbox" defaultChecked disabled aria-label={`${rij.concept ? "Concept" : VOORBEELD_LABEL} ${rij.cellen.nummer ?? rij.cellen.omschrijving ?? ""}`} />
                 </td>
               )}
               {kolommen.map((kolom, index) => (
                 <td key={kolom.key} className="px-3 py-2" data-label={columnName(kolom, labels)}>
                   {index === 0 && (
                     <span className="mr-2 inline-flex rounded-full bg-[hsl(var(--tilo-wash))] px-2 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]">
-                      {VOORBEELD_LABEL}
+                      {rij.concept ? "Concept" : VOORBEELD_LABEL}
                     </span>
                   )}
-                  <span className={kolom.key === "bedrag" || kolom.key === "openstaand" || kolom.key === "betaald" || kolom.key === "nettoprijs" ? "tabular-nums" : undefined}>
-                    {rij.cellen[kolom.key]}
-                  </span>
+                  {rij.concept && kolom.key === "nummer" ? (
+                    <Link href={`/facturatie/aanmaken?factuur=${rij.id}`} data-testid="facturatie-concept-link" className="tabular-nums underline-offset-4 hover:underline">
+                      {rij.cellen[kolom.key]}
+                    </Link>
+                  ) : (
+                    <span className={kolom.key === "bedrag" || kolom.key === "openstaand" || kolom.key === "betaald" || kolom.key === "nettoprijs" ? "tabular-nums" : undefined}>
+                      {rij.cellen[kolom.key]}
+                    </span>
+                  )}
                 </td>
               ))}
             </tr>
@@ -398,7 +423,9 @@ function FactuurRegels({ facturen }: { facturen: VoorbeeldFactuur[] }) {
       {facturen.map((factuur) => (
         <div key={factuur.id} id={`regels-${factuur.id}`}>
           <h2 className="mb-2 text-sm font-medium">
-            <span className="mr-2 inline-flex rounded-full bg-[hsl(var(--tilo-wash))] px-2 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]">{VOORBEELD_LABEL}</span>
+            <span className="mr-2 inline-flex rounded-full bg-[hsl(var(--tilo-wash))] px-2 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]">
+              {factuur.herkomst === "vordering" ? "Concept" : VOORBEELD_LABEL}
+            </span>
             Regels · {factuur.nummer} · {factuur.klant} · {toonDatum(factuur.datum)}
           </h2>
           <table className="tilo-grid tilo-stack w-full text-base md:text-sm">
@@ -430,6 +457,17 @@ function FactuurRegels({ facturen }: { facturen: VoorbeeldFactuur[] }) {
 }
 
 function Totalen({ factuur }: { factuur: VoorbeeldFactuur }) {
+  const labels = useContext(BillingLabelsContext);
+  if (factuur.vastBedragCent != null) {
+    return (
+      <dl className="ml-auto mt-2 grid w-full max-w-xs gap-1 text-sm">
+        <div className="flex items-baseline justify-between gap-4 border-t border-[hsl(215_14%_88%)] py-1">
+          <dt>{labels?.vorderingTotal ?? "Te factureren"}</dt>
+          <dd className="tabular-nums" data-bedrag="vordering">{bedrag(factuur.vastBedragCent)}</dd>
+        </div>
+      </dl>
+    );
+  }
   const rijen = [
     ["Totaal excl. btw", exclCent(factuur)],
     ["Btw", btwCent(factuur)],
@@ -538,10 +576,19 @@ function AfdrukVenster({ stap }: { stap: FacturatieStap }) {
   );
 }
 
-function FactuurInvoer({ stap }: { stap: "aanmaken" | "creditnota" }) {
+function FactuurInvoer({
+  stap,
+  concepten = [],
+  openFactuurId,
+}: {
+  stap: "aanmaken" | "creditnota";
+  concepten?: VoorbeeldFactuur[];
+  openFactuurId?: string;
+}) {
   const labels = useContext(BillingLabelsContext);
   const credit = stap === "creditnota";
-  const factuur = credit ? VOORBEELD_CREDIT : VOORBEELD_FACTUREN[0];
+  const gekozen = credit ? undefined : concepten.find((factuur) => factuur.id === openFactuurId && factuur.herkomst === "vordering");
+  const factuur = credit ? VOORBEELD_CREDIT : (gekozen ?? VOORBEELD_FACTUREN[0]);
   const kolommen = schermVan("aanmaken").kolommen;
   return (
     <div className="tilo-frame space-y-4 p-4" data-testid="facturatie-invoer">
@@ -557,7 +604,9 @@ function FactuurInvoer({ stap }: { stap: "aanmaken" | "creditnota" }) {
       <p className="text-sm text-muted-foreground">
         {credit
           ? `Voorbeeld van een creditnota op ${factuur.referentie}. Er wordt niets gecrediteerd.`
-          : "Voorbeeld van een concept. Opslaan boekt nog niets. Definitief wordt een factuur in Exact pas bij afdrukken of versturen."}
+          : gekozen
+            ? (labels?.vorderingConcept ?? "Concept uit de vorderingsstaat. Klaar ter controle. Geen koppeling met Exact.")
+            : "Voorbeeld van een concept. Opslaan boekt nog niets. Definitief wordt een factuur in Exact pas bij afdrukken of versturen."}
       </p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <fieldset className="grid gap-2 rounded-md border border-[hsl(215_14%_84%)] p-3">
