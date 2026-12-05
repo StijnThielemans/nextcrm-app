@@ -969,10 +969,15 @@ export function DossierPanel({
           promptAttachments={promptAttachments}
         />
 
-        <QuotePositionsSection
-          dossierId={dossier.id}
-          quotes={quoteRows.map((quote) => ({ pdfId: quote.pdfId, pdfName: quote.pdfName, date: quote.date, addedAt: quote.addedAt }))}
-        />
+        {/* Out of flow from md up, so this column stays as tall as documentbeheer and the windows scroll inside it. */}
+        <div className="relative min-w-0 self-stretch" data-testid="dossier-positions-pane">
+          <div className="md:absolute md:inset-0 md:overflow-y-auto">
+            <QuotePositionsSection
+              dossierId={dossier.id}
+              quotes={quoteRows.map((quote) => ({ pdfId: quote.pdfId, pdfName: quote.pdfName, date: quote.date, addedAt: quote.addedAt }))}
+            />
+          </div>
+        </div>
       </section>
 
       {error && <p className="text-sm text-destructive">{error}</p>}

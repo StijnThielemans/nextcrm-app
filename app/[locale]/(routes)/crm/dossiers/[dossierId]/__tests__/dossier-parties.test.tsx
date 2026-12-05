@@ -157,6 +157,13 @@ describe("offertedossier cards", () => {
     expect(lowerTag).toContain("grid-cols-1");
     expect(lowerTag).toContain("md:grid-cols-2");
     expect(page.slice(filesAt, positionsAt)).not.toContain("col-span-2");
+    const pane = page.indexOf('data-testid="dossier-positions-pane"');
+    expect(pane).toBeGreaterThan(filesAt);
+    expect(pane).toBeLessThan(positionsAt);
+    const paneTag = page.slice(Math.max(0, pane - 80), positionsAt);
+    expect(paneTag).toContain("self-stretch");
+    expect(paneTag).toContain("md:absolute");
+    expect(paneTag).toContain("md:overflow-y-auto");
   });
 
   it("keeps a lost dossier on Verloren", () => {
