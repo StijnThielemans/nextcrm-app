@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -32,7 +32,19 @@ function prijsTekst(bedrag: number | null) {
   return bedrag.toFixed(2).replace(".", ",");
 }
 
-export function VorderingWerkblad({ view }: { view: VorderingView }) {
+export function VorderingWerkblad({
+  view,
+  samen,
+}: {
+  view: VorderingView;
+  samen?: (parts: {
+    lijn: (line: StaatLijn) => ReactNode;
+    contract: StaatLijn[];
+    leeg: ReactNode;
+    meerwerk: ReactNode;
+    voet: ReactNode;
+  }) => ReactNode;
+}) {
   const t = useTranslations("Sales.projectScreen.vordering");
   const router = useRouter();
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -190,22 +202,12 @@ export function VorderingWerkblad({ view }: { view: VorderingView }) {
     );
   }
 
-  return (
-    <div className="space-y-4" data-testid="project-vordering" data-locked={view.locked ? "true" : "false"}>
-      <p className="text-sm text-muted-foreground">{t("lead")}</p>
-      <div className="space-y-2">
-        <h3 className="flex items-center gap-2 text-xs font-medium">
-          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-          {t("basis")}
-        </h3>
-        {contract.length === 0 ? (
-          <p className="text-base text-muted-foreground md:text-sm" data-testid="vordering-leeg">
-            {view.locked ? t("locked") : t("empty")}
-          </p>
-        ) : (
-          <ul className="space-y-2">{contract.map(lijn)}</ul>
-        )}
-      </div>
+  const leeg = contract.length === 0 ? (
+    <p className="text-base text-muted-foreground md:text-sm" data-testid="vordering-leeg">
+      {view.locked ? t("locked") : t("empty")}
+    </p>
+  ) : null;
+  const meerwerk = (
       <div className="space-y-2" data-testid="vordering-meerwerk">
         <h3 className="flex items-center gap-2 text-xs font-medium">
           <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
@@ -287,6 +289,9 @@ export function VorderingWerkblad({ view }: { view: VorderingView }) {
           </button>
         )}
       </div>
+  );
+  const voet = (
+    <>
       {melding && (
         <p className="text-sm" role="status" data-testid="vordering-melding">{melding}</p>
       )}
@@ -313,6 +318,27 @@ export function VorderingWerkblad({ view }: { view: VorderingView }) {
       {percentagesIngevuld(staat) && !toonKnop && !view.locked && (
         <p className="text-sm text-muted-foreground">{t("noAmount")}</p>
       )}
+    </>
+  );
+  if (samen) {
+    return (
+      <div className="space-y-4" data-testid="project-vordering" data-locked={view.locked ? "true" : "false"}>
+        {samen({ lijn, contract, leeg, meerwerk, voet })}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-4" data-testid="project-vordering" data-locked={view.locked ? "true" : "false"}>
+      <p className="text-sm text-muted-foreground">{t("lead")}</p>
+      <div className="space-y-2">
+        <h3 className="flex items-center gap-2 text-xs font-medium">
+          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+          {t("basis")}
+        </h3>
+        {leeg ?? <ul className="space-y-2">{contract.map(lijn)}</ul>}
+      </div>
+      {meerwerk}
+      {voet}
     </div>
   );
 }

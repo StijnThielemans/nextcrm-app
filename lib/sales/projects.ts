@@ -246,6 +246,7 @@ export type ProjectBoardRow = {
   status: string;
   customer: string | null;
   seller: string | null;
+  projectLeader: string | null;
   createdAt: string | null;
 };
 
@@ -280,6 +281,7 @@ export async function getProjectDashboard(user: AuthzUser, now = new Date()): Pr
         name: true,
         dossier_status: true,
         seller_name: true,
+        project_leader: true,
         project_created_at: true,
         assigned_account: { select: { name: true } },
         assigned_to_user: { select: { name: true } },
@@ -322,6 +324,7 @@ export async function getProjectDashboard(user: AuthzUser, now = new Date()): Pr
         now,
       }),
       seller: row.seller_name ?? row.assigned_to_user?.name ?? null,
+      projectLeader: row.project_leader,
       customer: row.assigned_account?.name ?? null,
       createdAt: row.project_created_at?.toISOString() ?? null,
     }];

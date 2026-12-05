@@ -101,6 +101,14 @@ export type ProjectboxSummary = {
   unassigned: number;
 };
 
+/** Every project leader, with the projects already stored on that name. */
+export function projectsByLeader<T extends { projectLeader: string | null }>(projects: readonly T[]) {
+  return PROJECT_LEADERS.map((name) => ({
+    name,
+    projects: projects.filter((project) => project.projectLeader === name),
+  }));
+}
+
 /** Counts only the rows already in the box. A stored name outside the list counts as unassigned. */
 export function summarizeProjectbox(rows: readonly ProjectboxAssignment[]): ProjectboxSummary {
   const counts = new Map<ProjectLeaderName, number>(PROJECT_LEADERS.map((name) => [name, 0]));
