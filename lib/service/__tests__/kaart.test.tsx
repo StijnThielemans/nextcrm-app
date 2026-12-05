@@ -25,6 +25,9 @@ import {
   type MapVisitInput,
 } from "@/lib/service/kaart";
 import { SERVICE_STATUSES, STATUS_COLOR, STATUS_LABEL } from "@/lib/service/labels";
+import en from "@/locales/en.json";
+import fr from "@/locales/fr.json";
+import nl from "@/locales/nl.json";
 
 jest.mock("@/i18n/navigation", () => ({
   Link: ({ href, children, ...rest }: { href: string; children?: React.ReactNode }) =>
@@ -255,6 +258,12 @@ describe("service map", () => {
     expect(page).toContain(`data-color="${STATUS_COLOR.TE_BEOORDELEN}"`);
     expect(page).toContain(STATUS_LABEL.TE_BEOORDELEN);
     expect(page).toContain(STATUS_LABEL.IN_UITVOERING);
+    expect(page.match(/data-testid="service-map-summary-link"/g)).toHaveLength(3);
+    expect(page).toContain('href="/dienst-na-verkoop/dossiers/new-1"');
+    expect(page).toContain("Klant: Nieuwe Klant");
+    expect(page).toContain("Status: Te beoordelen");
+    expect(page).toContain("Plaats: Gent");
+    expect(page).toContain("Interventie · Wachtlijst");
     expect(page).not.toContain("Kerkstraat");
     expect(page).not.toContain("VOORBEELD-");
     expect(page).not.toContain('data-testid="service-map-example-pin"');
@@ -299,5 +308,19 @@ describe("service map", () => {
     expect(blank).toContain("Geen adres op het dossier.");
     expect(blank).not.toContain('data-testid="service-map-dossier-link"');
     expect(blank).toContain('data-testid="service-map-van-link"');
+  });
+
+  it("uses the same service hover keys in Dutch, French and English", () => {
+    const keys = ["hoverCustomer", "hoverStatus", "hoverPlace", "hoverNoTrace", "zoomIn", "zoomOut", "showAll", "mapLabel"];
+    for (const key of keys) {
+      expect(typeof nl.Service[key as keyof typeof nl.Service]).toBe("string");
+      expect(fr.Service[key as keyof typeof fr.Service]).toEqual(expect.any(String));
+      expect(en.Service[key as keyof typeof en.Service]).toEqual(expect.any(String));
+      expect(Object.hasOwn(fr.Service, key)).toBe(true);
+      expect(Object.hasOwn(en.Service, key)).toBe(true);
+    }
+    const dutch = Object.keys(nl.Service).sort();
+    expect(Object.keys(fr.Service).sort()).toEqual(dutch);
+    expect(Object.keys(en.Service).sort()).toEqual(dutch);
   });
 });

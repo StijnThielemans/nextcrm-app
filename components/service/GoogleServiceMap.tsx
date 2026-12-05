@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type PointerEvent } from "react";
+import { Link } from "@/i18n/navigation";
 import {
   GOOGLE_TILE,
   GOOGLE_VIEW_H,
@@ -10,6 +11,30 @@ import {
   worldPixel,
   type GoogleMapCamera,
 } from "@/lib/service/google-map";
+
+export type MapHoverCopy = {
+  customer: string;
+  status: string;
+  place: string;
+  noTrace: string;
+  visit: string;
+  zoomIn: string;
+  zoomOut: string;
+  showAll: string;
+  mapLabel: string;
+};
+
+export const MAP_HOVER_COPY: MapHoverCopy = {
+  customer: "Klant",
+  status: "Status",
+  place: "Plaats",
+  noTrace: "Geen track and trace.",
+  visit: "Interventie",
+  zoomIn: "Inzoomen",
+  zoomOut: "Uitzoomen",
+  showAll: "Toon puntenwolk en wagens",
+  mapLabel: "Google Maps met openstaande dossiers en voorbeeldwagens",
+};
 
 export type GoogleMarker = {
   id: string;
@@ -21,6 +46,13 @@ export type GoogleMarker = {
   color: string;
   status?: string;
   testId: string;
+  dossierId: string | null;
+  number: string | null;
+  customer: string | null;
+  title: string | null;
+  statusLabel: string | null;
+  place: string | null;
+  planLabel: string | null;
 };
 
 function Pin({ kind, color }: { kind: GoogleMarker["kind"]; color: string }) {
@@ -33,7 +65,7 @@ function Pin({ kind, color }: { kind: GoogleMarker["kind"]; color: string }) {
   );
 }
 
-export function GoogleServiceMap({ markers }: { markers: GoogleMarker[] }) {
+export function GoogleServiceMap({ markers, copy = MAP_HOVER_COPY }: { markers: GoogleMarker[]; copy?: MapHoverCopy }) {
   const points = markers.map((marker) => ({ id: marker.id, lat: marker.lat, lng: marker.lng }));
   const fitted = googleMapView(points);
   const [camera, setCamera] = useState<GoogleMapCamera | null>(null);
@@ -72,7 +104,7 @@ export function GoogleServiceMap({ markers }: { markers: GoogleMarker[] }) {
       style={{ aspectRatio: `${GOOGLE_VIEW_W} / ${GOOGLE_VIEW_H}` }}
       data-testid="google-map"
       role="group"
-      aria-label="Google Maps met de puntenwolk van dossiers en de voorbeeldwagens"
+      aria-label={copy.mapLabel}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={() => { drag.current = null; }}
@@ -96,39 +128,53 @@ export function GoogleServiceMap({ markers }: { markers: GoogleMarker[] }) {
       {markers.map((marker) => {
         const spot = placed.get(marker.id);
         if (!spot) return null;
-        const className = "absolute z-10 block -translate-x-1/2 -translate-y-full";
-        const style = { left: `${(spot.left / view.width) * 100}%`, top: `${(spot.top / view.height) * 100}%` };
-        const pin = <Pin kind={marker.kind} color={marker.color} />;
-        if (!marker.href) {
-          return (
-            <span key={marker.id} className={className} style={style} data-testid={marker.testId} data-status={marker.status} data-color={marker.color} aria-label={marker.label} data-left={spot.left} data-top={spot.top}>
-              {pin}
-            </span>
-          );
-        }
+        const below = spot.top < view.height * 0.32;
+        const align = spot.left < view.width * 0.34 ? "left-0" : spot.left > view.width * 0.66 ? "right-0" : "left-1/2 -translate-x-1/2";
         return (
-          <a
+          <div
             key={marker.id}
-            href={marker.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={className}
-            style={style}
+            className="group absolute z-10 -translate-x-1/2 -translate-y-full hover:z-30 focus-within:z-30"
+            style={{ left: `${(spot.left / view.width) * 100}%`, top: `${(spot.top / view.height) * 100}%` }}
             data-testid={marker.testId}
             data-status={marker.status}
             data-color={marker.color}
-            aria-label={marker.label}
-            data-left={spot.left}
-            data-top={spot.top}
           >
-            {pin}
-          </a>
+            <button type="button" className="block min-h-11 min-w-11 touch-manipulation" aria-label={marker.label}>
+              <Pin kind={marker.kind} color={marker.color} />
+            </button>
+            <div
+              data-testid="service-map-summary"
+              className={`absolute z-30 hidden w-[min(15rem,calc(100vw-3rem))] group-hover:block group-focus-within:block ${below ? "top-full pt-1" : "bottom-full pb-1"} ${align}`}
+            >
+              <div className="rounded bg-white p-2 text-sm leading-snug shadow">
+                {marker.dossierId && marker.number ? (
+                  <Link href={`/dienst-na-verkoop/dossiers/${marker.dossierId}`} data-testid="service-map-summary-link" className="inline-flex min-h-11 items-center font-medium underline">
+                    {marker.number}
+                  </Link>
+                ) : (
+                  <div className="font-medium">{marker.title}</div>
+                )}
+                {marker.customer ? <div>{copy.customer}: {marker.customer}</div> : null}
+                {marker.title && marker.dossierId ? <div>{marker.title}</div> : null}
+                {marker.statusLabel ? <div>{copy.status}: {marker.statusLabel}</div> : null}
+                {marker.planLabel ? <div>{copy.visit} · {marker.planLabel}</div> : null}
+                {marker.href && marker.place ? (
+                  <a href={marker.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">
+                    {copy.place}: {marker.place}
+                  </a>
+                ) : marker.place ? (
+                  <div>{copy.place}: {marker.place}</div>
+                ) : null}
+                {marker.kind === "van" ? <div>{copy.noTrace}</div> : null}
+              </div>
+            </div>
+          </div>
         );
       })}
       <div className="absolute right-2 top-2 z-20 flex flex-col overflow-hidden rounded bg-white shadow">
-        <button type="button" className="h-11 w-11 border-b text-xl" aria-label="Inzoomen" onClick={() => zoomBy(1)}>+</button>
-        <button type="button" className="h-11 w-11 border-b text-xl" aria-label="Uitzoomen" onClick={() => zoomBy(-1)}>−</button>
-        <button type="button" className="h-11 px-2 text-xs" aria-label="Toon puntenwolk en wagens" onClick={() => setCamera(null)}>Alles</button>
+        <button type="button" className="h-11 w-11 border-b text-xl" aria-label={copy.zoomIn} onClick={() => zoomBy(1)}>+</button>
+        <button type="button" className="h-11 w-11 border-b text-xl" aria-label={copy.zoomOut} onClick={() => zoomBy(-1)}>−</button>
+        <button type="button" className="h-11 px-2 text-xs" aria-label={copy.showAll} onClick={() => setCamera(null)}>Alles</button>
       </div>
       <a
         href="https://www.google.com/maps/@51.05,4.4,8z?hl=nl"
