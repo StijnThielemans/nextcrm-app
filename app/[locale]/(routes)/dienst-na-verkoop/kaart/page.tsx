@@ -24,6 +24,14 @@ function mapCopy(t: (key: string) => string): ServiceMapCopy {
     noVisitAddress: t("noVisitAddress"),
     exampleVans: t("exampleVans"),
     exampleVanNote: t("exampleVanNote"),
+    hoverCustomer: t("hoverCustomer"),
+    hoverStatus: t("hoverStatus"),
+    hoverPlace: t("hoverPlace"),
+    hoverNoTrace: t("hoverNoTrace"),
+    zoomIn: t("zoomIn"),
+    zoomOut: t("zoomOut"),
+    showAll: t("showAll"),
+    mapLabel: t("mapLabel"),
     status,
   };
 }

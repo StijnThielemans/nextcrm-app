@@ -1,7 +1,7 @@
 import { Link } from "@/i18n/navigation";
 import { MUNICIPALITY_PIN_NOTE, NO_OPEN_DOSSIERS, type DossierMapPoint, type ServiceMapModel } from "@/lib/service/kaart";
 import { SERVICE_STATUSES, STATUS_COLOR, STATUS_LABEL } from "@/lib/service/labels";
-import { GoogleServiceMap, type GoogleMarker } from "./GoogleServiceMap";
+import { GoogleServiceMap, MAP_HOVER_COPY, type GoogleMarker } from "./GoogleServiceMap";
 
 const linkClass = "inline-flex min-h-11 items-center break-words text-[hsl(var(--tilo-deep))] underline decoration-[hsl(var(--tilo))] underline-offset-2";
 
@@ -17,6 +17,14 @@ export type ServiceMapCopy = {
   noVisitAddress?: string;
   exampleVans?: string;
   exampleVanNote?: string;
+  hoverCustomer?: string;
+  hoverStatus?: string;
+  hoverPlace?: string;
+  hoverNoTrace?: string;
+  zoomIn?: string;
+  zoomOut?: string;
+  showAll?: string;
+  mapLabel?: string;
   status?: Partial<Record<string, string>>;
 };
 
@@ -32,6 +40,14 @@ const MAP_COPY = {
   noVisitAddress: "Geen adres op de interventie.",
   exampleVans: "Voorbeeldwagens",
   exampleVanNote: "Voorbeeld in een willekeurige Vlaamse gemeente. Geen track and trace.",
+  hoverCustomer: MAP_HOVER_COPY.customer,
+  hoverStatus: MAP_HOVER_COPY.status,
+  hoverPlace: MAP_HOVER_COPY.place,
+  hoverNoTrace: MAP_HOVER_COPY.noTrace,
+  zoomIn: MAP_HOVER_COPY.zoomIn,
+  zoomOut: MAP_HOVER_COPY.zoomOut,
+  showAll: MAP_HOVER_COPY.showAll,
+  mapLabel: MAP_HOVER_COPY.mapLabel,
 };
 
 function markerFrom(point: DossierMapPoint, testId: string): GoogleMarker | null {
@@ -47,6 +63,13 @@ function markerFrom(point: DossierMapPoint, testId: string): GoogleMarker | null
     color: point.color,
     status: point.status,
     testId,
+    dossierId: point.dossierId,
+    number: point.number,
+    customer: point.customer,
+    title: point.title,
+    statusLabel: point.statusLabel,
+    place: point.municipality ?? point.address,
+    planLabel: point.planLabel,
   };
 }
 
@@ -80,6 +103,13 @@ export function ServiceKaart({ model, copy }: { model: ServiceMapModel; copy?: S
       kind: "van" as const,
       color: "#1a73e8",
       testId: "service-map-van-pin",
+      dossierId: null,
+      number: null,
+      customer: null,
+      title: van.label,
+      statusLabel: null,
+      place: van.municipality,
+      planLabel: null,
     })),
   ];
   return (
@@ -91,7 +121,20 @@ export function ServiceKaart({ model, copy }: { model: ServiceMapModel; copy?: S
         {model.notice}
       </p>
       <div className="tilo-frame min-w-0 overflow-hidden p-2">
-        <GoogleServiceMap markers={markers} />
+        <GoogleServiceMap
+          markers={markers}
+          copy={{
+            customer: text.hoverCustomer || MAP_HOVER_COPY.customer,
+            status: text.hoverStatus || MAP_HOVER_COPY.status,
+            place: text.hoverPlace || MAP_HOVER_COPY.place,
+            noTrace: text.hoverNoTrace || MAP_HOVER_COPY.noTrace,
+            visit: text.visit,
+            zoomIn: text.zoomIn || MAP_HOVER_COPY.zoomIn,
+            zoomOut: text.zoomOut || MAP_HOVER_COPY.zoomOut,
+            showAll: text.showAll || MAP_HOVER_COPY.showAll,
+            mapLabel: text.mapLabel || MAP_HOVER_COPY.mapLabel,
+          }}
+        />
         <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 pt-2 text-sm" data-testid="service-map-legend">
           {SERVICE_STATUSES.map((status) => (
             <span key={status} className="inline-flex min-h-11 items-center gap-2" data-status={status}>
