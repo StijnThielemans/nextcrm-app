@@ -146,6 +146,17 @@ describe("offertedossier cards", () => {
     expect(frame).toContain("—");
     expect(frame).toContain('data-testid="projectleiding-action"');
     expect(page.indexOf('data-testid="dossier-files"')).toBeGreaterThan(frame.length);
+
+    const lower = page.indexOf('data-testid="dossier-lower"');
+    const filesAt = page.indexOf('data-testid="dossier-files"');
+    const positionsAt = page.indexOf('data-testid="quote-positions"');
+    expect(lower).toBeGreaterThan(parties);
+    expect(filesAt).toBeGreaterThan(lower);
+    expect(positionsAt).toBeGreaterThan(filesAt);
+    const lowerTag = page.slice(Math.max(0, lower - 160), lower + 40);
+    expect(lowerTag).toContain("grid-cols-1");
+    expect(lowerTag).toContain("md:grid-cols-2");
+    expect(page.slice(filesAt, positionsAt)).not.toContain("col-span-2");
   });
 
   it("keeps a lost dossier on Verloren", () => {
