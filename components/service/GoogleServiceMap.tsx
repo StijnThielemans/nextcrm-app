@@ -14,6 +14,7 @@ import {
 
 export type MapHoverCopy = {
   customer: string;
+  description: string;
   status: string;
   place: string;
   noTrace: string;
@@ -26,6 +27,7 @@ export type MapHoverCopy = {
 
 export const MAP_HOVER_COPY: MapHoverCopy = {
   customer: "Klant",
+  description: "Omschrijving",
   status: "Status",
   place: "Plaats",
   noTrace: "Geen track and trace.",
@@ -50,6 +52,7 @@ export type GoogleMarker = {
   number: string | null;
   customer: string | null;
   title: string | null;
+  description: string | null;
   statusLabel: string | null;
   place: string | null;
   planLabel: string | null;
@@ -155,7 +158,8 @@ export function GoogleServiceMap({ markers, copy = MAP_HOVER_COPY }: { markers: 
                   <div className="font-medium">{marker.title}</div>
                 )}
                 {marker.customer ? <div>{copy.customer}: {marker.customer}</div> : null}
-                {marker.title && marker.dossierId ? <div>{marker.title}</div> : null}
+                {marker.title && marker.dossierId ? <div className="break-words">{marker.title}</div> : null}
+                {marker.description ? <div className="break-words">{copy.description}: {marker.description}</div> : null}
                 {marker.statusLabel ? <div>{copy.status}: {marker.statusLabel}</div> : null}
                 {marker.planLabel ? <div>{copy.visit} · {marker.planLabel}</div> : null}
                 {marker.href && marker.place ? (

@@ -25,6 +25,7 @@ function mapCopy(t: (key: string) => string): ServiceMapCopy {
     exampleVans: t("exampleVans"),
     exampleVanNote: t("exampleVanNote"),
     hoverCustomer: t("hoverCustomer"),
+    hoverDescription: t("hoverDescription"),
     hoverStatus: t("hoverStatus"),
     hoverPlace: t("hoverPlace"),
     hoverNoTrace: t("hoverNoTrace"),

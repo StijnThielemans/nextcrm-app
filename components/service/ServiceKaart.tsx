@@ -18,6 +18,7 @@ export type ServiceMapCopy = {
   exampleVans?: string;
   exampleVanNote?: string;
   hoverCustomer?: string;
+  hoverDescription?: string;
   hoverStatus?: string;
   hoverPlace?: string;
   hoverNoTrace?: string;
@@ -41,6 +42,7 @@ const MAP_COPY = {
   exampleVans: "Voorbeeldwagens",
   exampleVanNote: "Voorbeeld in een willekeurige Vlaamse gemeente. Geen track and trace.",
   hoverCustomer: MAP_HOVER_COPY.customer,
+  hoverDescription: MAP_HOVER_COPY.description,
   hoverStatus: MAP_HOVER_COPY.status,
   hoverPlace: MAP_HOVER_COPY.place,
   hoverNoTrace: MAP_HOVER_COPY.noTrace,
@@ -67,6 +69,7 @@ function markerFrom(point: DossierMapPoint, testId: string): GoogleMarker | null
     number: point.number,
     customer: point.customer,
     title: point.title,
+    description: point.description,
     statusLabel: point.statusLabel,
     place: point.municipality ?? point.address,
     planLabel: point.planLabel,
@@ -107,6 +110,7 @@ export function ServiceKaart({ model, copy }: { model: ServiceMapModel; copy?: S
       number: null,
       customer: null,
       title: van.label,
+      description: null,
       statusLabel: null,
       place: van.municipality,
       planLabel: null,
@@ -125,6 +129,7 @@ export function ServiceKaart({ model, copy }: { model: ServiceMapModel; copy?: S
           markers={markers}
           copy={{
             customer: text.hoverCustomer || MAP_HOVER_COPY.customer,
+            description: text.hoverDescription || MAP_HOVER_COPY.description,
             status: text.hoverStatus || MAP_HOVER_COPY.status,
             place: text.hoverPlace || MAP_HOVER_COPY.place,
             noTrace: text.hoverNoTrace || MAP_HOVER_COPY.noTrace,

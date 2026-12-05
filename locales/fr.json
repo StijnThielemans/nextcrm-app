@@ -1825,6 +1825,7 @@
     "exampleVans": "Camionnettes d'exemple",
     "exampleVanNote": "Exemple dans une commune flamande au hasard. Pas de suivi.",
     "hoverCustomer": "Client",
+    "hoverDescription": "Description",
     "hoverStatus": "Statut",
     "hoverPlace": "Lieu",
     "hoverNoTrace": "Pas de suivi.",
