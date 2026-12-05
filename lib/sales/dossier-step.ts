@@ -1,4 +1,6 @@
-/** Current dossier step from facts already stored. Opvolging starts on calendar day 14 after the first send. */
+/** Current dossier step from facts already stored. Opvolging starts on calendar day 14 after the latest send. */
+
+import { calendarDate } from "./dashboard-period";
 
 export const DOSSIER_FOLLOW_UP_AFTER_DAYS = 14;
 
@@ -41,20 +43,30 @@ const LABELS = {
   AFSLUITING: "Gewonnen / Verloren",
 } as const;
 
-export function calendarDaysSince(sentAt: string, now: Date): number {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(sentAt);
-  if (!match) return 0;
-  const sent = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return Math.floor((today - sent) / 86_400_000);
+/** Calendar day in Europe/Brussels. A date-only string stays that day. */
+export function brusselsCalendarDay(value: string | Date): string {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "";
+  return calendarDate(date);
 }
 
-export function earliestSentAt(sends: readonly { sentAt: string }[]): string | null {
-  let earliest: string | null = null;
+export function calendarDaysSince(sentAt: string, now: Date): number {
+  const sentDay = brusselsCalendarDay(sentAt);
+  const today = brusselsCalendarDay(now);
+  if (!sentDay || !today) return 0;
+  const [ys, ms, ds] = sentDay.split("-").map(Number);
+  const [yt, mt, dt] = today.split("-").map(Number);
+  return Math.floor((Date.UTC(yt, mt - 1, dt) - Date.UTC(ys, ms - 1, ds)) / 86_400_000);
+}
+
+/** The send Opvolging counts from. A later send replaces the earlier one. */
+export function latestSentAt(sends: readonly { sentAt: string }[]): string | null {
+  let latest: string | null = null;
   for (const send of sends) {
-    if (!earliest || send.sentAt < earliest) earliest = send.sentAt;
+    if (!latest || send.sentAt > latest) latest = send.sentAt;
   }
-  return earliest;
+  return latest;
 }
 
 export function buildDossierStepper(input: DossierStepperInput): { steps: DossierStep[]; currentLabel: string } {
@@ -148,7 +160,7 @@ export function stepperForDossier(
 ) {
   return buildDossierStepper({
     hasDocuments: dossier.documents.length > 0,
-    sentAt: earliestSentAt(dossier.sends),
+    sentAt: latestSentAt(dossier.sends),
     status: dossier.status,
     projectCreated: dossier.projectCreated,
     now,

@@ -1,10 +1,5 @@
 import { isPartnerAllowedPath, partnerNavItems } from "../partner-routes";
-import getDashboardMenuItem from "@/app/[locale]/(routes)/components/menu-items/Dashboard";
 import getCrmMenuItem from "@/app/[locale]/(routes)/components/menu-items/Crm";
-import getCampaignsMenuItem from "@/app/[locale]/(routes)/components/menu-items/Campaigns";
-import getProjectsMenuItem from "@/app/[locale]/(routes)/components/menu-items/Projects";
-import getReportsMenuItem from "@/app/[locale]/(routes)/components/menu-items/Reports";
-import getInvoicesMenuItem from "@/app/[locale]/(routes)/components/menu-items/Invoices";
 import getAdministrationMenuItem from "@/app/[locale]/(routes)/components/menu-items/Administration";
 
 describe("isPartnerAllowedPath (partner route allow-list, deny by default)", () => {
@@ -79,12 +74,12 @@ describe("partnerNavItems (navigation shows only the partner modules)", () => {
       offertebox: "Offertebox",
     };
     const items = [
-      getDashboardMenuItem({ title: "Dashboard" }),
+      { title: "Dashboard", url: "/" },
       getCrmMenuItem({ localizations: crm, role: "partner" }),
-      getCampaignsMenuItem({ localizations: { title: "Campaigns", campaigns: "c", templates: "t", targets: "t", targetLists: "l" } }),
-      getProjectsMenuItem({ title: "Projects" }),
-      getReportsMenuItem({ title: "Reports" }),
-      getInvoicesMenuItem({ title: "Invoices" }),
+      { title: "Campaigns", url: "/campaigns" },
+      { title: "Projects", url: "/projects" },
+      { title: "Reports", url: "/reports" },
+      { title: "Invoices", url: "/invoices" },
       { title: "Plugins", items: [{ title: "OXO ERP", url: "/p/oxo-erp-connector" }] },
       getAdministrationMenuItem({ title: "Administration" }),
     ];

@@ -100,7 +100,7 @@ function mcpPage(): string {
 function rolesPage(): string {
   const entryPoints = execSync("git ls-files -- '*.ts' '*.tsx'", { encoding: "utf8" })
     .split("\n")
-    .filter((f) => f && !f.includes("__tests__") && !f.startsWith("tests/"))
+    .filter((f) => f && existsSync(f) && !f.includes("__tests__") && !f.startsWith("tests/"))
     .filter((f) => !["lib/auth-server.ts", "lib/authz/session.ts"].includes(f))
     .filter((f) => /\bpartner:[ ]true\b/.test(readFileSync(f, "utf8")))
     .sort(byString);
@@ -152,7 +152,7 @@ function envPage(): string {
   const readIn = new Map<string, Set<string>>();
   const files = execSync("git ls-files -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs'", { encoding: "utf8" })
     .split("\n")
-    .filter((f) => f && !/^(apps|docs|scripts|tests|e2e|__mocks__)\//.test(f))
+    .filter((f) => f && existsSync(f) && !/^(apps|docs|scripts|tests|e2e|__mocks__)\//.test(f))
     .filter((f) => !/(__tests__\/|\.test\.|\.spec\.|^jest\.|^playwright\.)/.test(f));
   for (const f of files) {
     for (const m of Array.from(readFileSync(f, "utf8").matchAll(/process\.env(?:\.([A-Z][A-Z0-9_]*)|\[["']([A-Z][A-Z0-9_]*)["']\])/g))) {

@@ -7,7 +7,7 @@
  * reads through the lib/authz scopes or writes through the PARTNER_EDIT asserts.
  */
 import { execSync } from "child_process";
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 
 const PARTNER_ENTRY_POINTS = [
   "actions/crm/account/get-task.ts",
@@ -79,8 +79,6 @@ const PARTNER_ENTRY_POINTS = [
   "app/[locale]/(routes)/crm/accounts/[accountId]/components/HistoryTab.tsx",
   "app/[locale]/(routes)/crm/accounts/[accountId]/page.tsx",
   "app/[locale]/(routes)/crm/contacts/[contactId]/components/HistoryTab.tsx",
-  "app/[locale]/(routes)/crm/leads/[leadId]/components/HistoryTab.tsx",
-  "app/[locale]/(routes)/crm/opportunities/[opportunityId]/components/HistoryTab.tsx",
   "app/[locale]/(routes)/crm/orders/[orderId]/page.tsx",
   "app/api/documents/[documentId]/file/route.ts",
   "app/api/documents/[documentId]/open/route.ts",
@@ -92,7 +90,7 @@ const DEFINITIONS = ["lib/auth-server.ts", "lib/authz/session.ts"];
 it("only the listed files open a door for partners", () => {
   const files = execSync("git ls-files -- '*.ts' '*.tsx'", { encoding: "utf8" })
     .split("\n")
-    .filter((f) => f && !f.includes("__tests__") && !f.startsWith("tests/") && !DEFINITIONS.includes(f))
+    .filter((f) => f && existsSync(f) && !f.includes("__tests__") && !f.startsWith("tests/") && !DEFINITIONS.includes(f))
     .filter((f) => /\bpartner: true\b/.test(readFileSync(f, "utf8")));
   expect(files.sort()).toEqual([...PARTNER_ENTRY_POINTS].sort());
 });

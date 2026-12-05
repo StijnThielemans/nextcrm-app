@@ -8,6 +8,7 @@ import {
   formatMonthTitle,
   formatOutlookDayTitle,
   formatWeekTitle,
+  todayIso,
   formatWorkWeekTitle,
   monthGridDays,
   planningViewFromParam,
@@ -148,6 +149,11 @@ describe("work-day span update", () => {
 });
 
 describe("outlook week grid", () => {
+  it("calls today the Brussels calendar day, including the hour after midnight", () => {
+    expect(todayIso(new Date("2026-11-30T23:30:00.000Z"))).toBe("2026-12-01");
+    expect(todayIso(new Date("2026-12-01T22:30:00.000Z"))).toBe("2026-12-01");
+  });
+
   it("writes the week the way Outlook does", () => {
     expect(formatWeekTitle("2026-11-23")).toBe("23 - 29 november 2026");
     expect(formatWeekTitle("2026-11-30")).toBe("30 november - 6 december 2026");
@@ -263,6 +269,8 @@ describe("planning views", () => {
     expect(days.at(-1)).toBe("2026-12-06");
     expect(days).toHaveLength(42);
     expect(formatMonthTitle("2026-11-18")).toBe("november 2026");
+    expect(formatMonthTitle("2026-11-18", "fr")).toBe("novembre 2026");
+    expect(formatWeekTitle("2026-11-23", "en")).toBe("23 - 29 November 2026");
     expect(firstMondayOfMonth("2026-11-01")).toBe("2026-11-02");
     expect(firstMondayOfMonth("2026-12-01")).toBe("2026-12-07");
     expect(monthGridDays(firstMondayOfMonth("2026-12-01"))[0]?.slice(0, 7)).toBe("2026-11");

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { requireAuthenticated } from "@/lib/authz";
-import { sellerFilterParam, type AmountStat, type CountStat } from "@/lib/sales/dashboard-view";
+import { sellerFilterParam, type AmountStat, type CountStat, type DashboardCopy } from "@/lib/sales/dashboard-view";
 import { euro } from "@/lib/sales/labels";
 import { listRecentOpens } from "@/lib/sales/recent-opens";
 import { FollowUpTasks } from "@/components/sales/FollowUpTasks";
@@ -35,28 +35,69 @@ function one(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function dayLabel(iso: string): string {
+type SalesText = (key: string, values?: Record<string, string | number>) => string;
+
+function dateLocale(locale: string): string {
+  if (locale === "nl") return "nl-BE";
+  if (locale === "fr") return "fr-BE";
+  return "en-GB";
+}
+
+function dayLabel(iso: string, locale: string): string {
   const [year, month, day] = iso.split("-").map(Number);
-  return new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+  return new Intl.DateTimeFormat(dateLocale(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
     new Date(Date.UTC(year, month - 1, day)),
   );
 }
 
-function signedPct(value: number | null): string | null {
+function signedPct(value: number | null, locale: string): string | null {
   if (value == null) return null;
-  const text = new Intl.NumberFormat("nl-BE", { maximumFractionDigits: 1, signDisplay: "exceptZero" }).format(value);
+  const text = new Intl.NumberFormat(dateLocale(locale), { maximumFractionDigits: 1, signDisplay: "exceptZero" }).format(value);
   return `${text} %`;
 }
 
-function moneyCompare(stat: AmountStat): string {
-  const previous = stat.previousAmount == null ? "geen" : euro(stat.previousAmount);
-  const delta = signedPct(stat.delta);
-  return delta ? `Vorige periode: ${previous} (${delta})` : `Vorige periode: ${previous}`;
+function moneyCompare(stat: AmountStat, t: SalesText, locale: string): string {
+  const previous = stat.previousAmount == null ? t("dashNone") : euro(stat.previousAmount);
+  const delta = signedPct(stat.delta, locale);
+  return t("dashPrevious", { value: delta ? `${previous} (${delta})` : previous });
 }
 
-function countCompare(stat: CountStat): string {
-  const delta = signedPct(stat.delta);
-  return delta ? `Vorige periode: ${stat.previousCount} (${delta})` : `Vorige periode: ${stat.previousCount}`;
+function countCompare(stat: CountStat, t: SalesText, locale: string): string {
+  const delta = signedPct(stat.delta, locale);
+  const value = delta ? `${stat.previousCount} (${delta})` : String(stat.previousCount);
+  return t("dashPrevious", { value });
+}
+
+function word(t: SalesText, count: number): string {
+  return count === 1 ? t("dashDossier") : t("dashDossiers");
+}
+
+function dashboardCopy(t: SalesText): DashboardCopy {
+  return {
+    amountLabel: t("dashAmount"),
+    noSeller: t("dashNoSeller"),
+    postal: (code) => t("dashPostal", { code }),
+    withoutPlace: t("dashWithoutPlace"),
+    rankingEmpty: t("dashRankingEmpty"),
+    rankingSelf: t("dashRankingSelf"),
+    barsNoOthers: t("dashBarsNoOthers"),
+    barsNone: t("dashBarsNone"),
+    regionNoRequests: t("dashRegionNoRequests"),
+    regionNoPlace: t("dashRegionNoPlace"),
+    followLong: t("dashFollowLong"),
+    followMedian: (amount) => t("dashFollowMedian", { amount }),
+    momentumWon: (amount, previous) => t("dashMomentumWon", { amount, previous: previous ? t("dashMomentumPrevious", { amount: previous }) : "" }),
+    momentumWonUnpriced: (count) => t("dashWonUnpriced", { count, word: word(t, count) }),
+    momentumWonLost: (won, lost) => t("dashWonLostLine", { won, lost, wonWord: word(t, won), lostWord: word(t, lost) }),
+    momentumConversion: (percent, closed) => t("dashConversionLine", { percent, closed }),
+    momentumOpen: (count, amount) => (
+      amount == null
+        ? t("dashOpenUnpriced", { count, word: count === 1 ? t("dashQuote") : t("dashQuotes") })
+        : t("dashOpenPriced", { count, word: count === 1 ? t("dashQuote") : t("dashQuotes"), amount })
+    ),
+    momentumNone: t("dashMomentumNone"),
+    recordEmpty: t("dashRecordEmpty"),
+  };
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
@@ -91,15 +132,15 @@ function Kpi({
   );
 }
 
-function amountValue(stat: AmountStat): string {
+function amountValue(stat: AmountStat, t: SalesText): string {
   if (stat.amount != null) return euro(stat.amount);
   if (stat.count === 0) return "—";
-  return "geen prijs";
+  return t("dashNoPrice");
 }
 
-function unpricedNote(count: number): string {
+function unpricedNote(count: number, t: SalesText): string {
   if (count <= 0) return "";
-  return count === 1 ? " · 1 zonder totaal bruto" : ` · ${count} zonder totaal bruto`;
+  return count === 1 ? t("dashUnpricedOne") : t("dashUnpricedMany", { count });
 }
 
 const MEDALS = ["#c6a15b", "#9aa3ad", "#a97142"];
@@ -111,12 +152,14 @@ export async function SalesDashboard({
 }) {
   const user = await requireAuthenticated();
   const t = await getTranslations("Sales");
+  const locale = await getLocale();
+  const text = t as unknown as SalesText;
   const periode = one(query.periode);
   const van = one(query.van);
   const tot = one(query.tot);
   const verkoper = one(query.verkoper);
   const [model, recent, tasks, mine] = await Promise.all([
-    getSalesDashboardView(user, { periode, van, tot, verkoper }),
+    getSalesDashboardView(user, { periode, van, tot, verkoper }, new Date(), dashboardCopy(text)),
     listRecentOpens(user),
     listSalesTasks(user),
     listMyFollowUpTasks(user),
@@ -140,7 +183,7 @@ export async function SalesDashboard({
           canFilter={model.canSeeOthers}
         />
         <p className="text-xs text-muted-foreground" data-testid="dashboard-range">
-          {dayLabel(model.start)} – {dayLabel(model.end)}
+          {dayLabel(model.start, locale)} – {dayLabel(model.end, locale)}
           <span className="mx-1.5">·</span>
           {model.amountLabel}
         </p>
@@ -149,78 +192,78 @@ export async function SalesDashboard({
       <dl className="tilo-frame tilo-cells grid-cols-1 sm:grid-cols-2 xl:grid-cols-3" data-testid="dashboard-kpis">
         <Kpi
           testId="kpi-sold"
-          label="Gewonnen omzet"
-          value={amountValue(model.sold)}
+          label={t("dashSold")}
+          value={amountValue(model.sold, text)}
           detail={
             model.sold.count === 0
-              ? "Geen gewonnen dossiers"
-              : `${model.sold.count} gewonnen ${model.sold.count === 1 ? "dossier" : "dossiers"}${unpricedNote(model.sold.unpriced)}`
+              ? t("dashNoWon")
+              : t("dashWonCount", { count: model.sold.count, word: word(text, model.sold.count), note: unpricedNote(model.sold.unpriced, text) })
           }
-          compare={moneyCompare(model.sold)}
+          compare={moneyCompare(model.sold, text, locale)}
         />
         <Kpi
           testId="kpi-open"
-          label="Open offertes"
-          value={amountValue(model.open)}
+          label={t("dashOpen")}
+          value={amountValue(model.open, text)}
           detail={
             model.open.count === 0
-              ? "Geen offerte verstuurd in deze periode die nog openstaat"
-              : `${model.open.count} verstuurd en nog open${unpricedNote(model.open.unpriced)}`
+              ? t("dashNoOpen")
+              : t("dashOpenCount", { count: model.open.count, note: unpricedNote(model.open.unpriced, text) })
           }
-          compare={moneyCompare(model.open)}
+          compare={moneyCompare(model.open, text, locale)}
         />
         <Kpi
           testId="kpi-won"
-          label="Gewonnen dossiers"
+          label={t("dashWonDossiers")}
           value={String(model.won.count)}
-          detail="Dossiers op gewonnen gezet"
-          compare={countCompare(model.won)}
+          detail={t("dashWonDetail")}
+          compare={countCompare(model.won, text, locale)}
         />
         <Kpi
           testId="kpi-conversion"
-          label="Conversie"
-          value={model.conversion.percent == null ? "—" : `${new Intl.NumberFormat("nl-BE", { maximumFractionDigits: 1 }).format(model.conversion.percent)} %`}
+          label={t("dashConversion")}
+          value={model.conversion.percent == null ? "—" : `${new Intl.NumberFormat(dateLocale(locale), { maximumFractionDigits: 1 }).format(model.conversion.percent)} %`}
           detail={
             model.conversion.closed === 0
-              ? "Geen afgesloten dossiers"
-              : `${model.conversion.won} van ${model.conversion.closed} afgesloten (gewonnen + verloren)`
+              ? t("dashNoClosed")
+              : t("dashClosedOf", { won: model.conversion.won, closed: model.conversion.closed })
           }
           compare={
             model.conversion.previousClosed === 0 || model.conversion.previousPercent == null
-              ? "Vorige periode: geen afgesloten dossiers"
-              : `Vorige periode: ${new Intl.NumberFormat("nl-BE", { maximumFractionDigits: 1 }).format(model.conversion.previousPercent)} %`
+              ? t("dashPreviousNoneClosed")
+              : t("dashPrevious", { value: `${new Intl.NumberFormat(dateLocale(locale), { maximumFractionDigits: 1 }).format(model.conversion.previousPercent)} %` })
           }
         />
         <Kpi
           testId="kpi-average"
-          label="Gemiddeld dossier"
+          label={t("dashAverage")}
           value={model.average.amount == null ? "—" : euro(model.average.amount)}
           detail={
             model.average.priced === 0
-              ? "Geen gewonnen dossier met een totaal bruto"
-              : `Op ${model.average.priced} ${model.average.priced === 1 ? "dossier" : "dossiers"} met een totaal bruto`
+              ? t("dashNoAverage")
+              : t("dashAverageOf", { count: model.average.priced, word: word(text, model.average.priced) })
           }
           compare={
             model.average.previousAmount == null
-              ? "Vorige periode: geen"
-              : `Vorige periode: ${euro(model.average.previousAmount)}${signedPct(model.average.delta) ? ` (${signedPct(model.average.delta)})` : ""}`
+              ? t("dashPrevious", { value: t("dashNone") })
+              : t("dashPrevious", { value: `${euro(model.average.previousAmount)}${signedPct(model.average.delta, locale) ? ` (${signedPct(model.average.delta, locale)})` : ""}` })
           }
         />
         <Kpi
           testId="kpi-new"
-          label="Nieuwe offertes"
-          value={amountValue(model.fresh)}
+          label={t("dashNew")}
+          value={amountValue(model.fresh, text)}
           detail={
             model.fresh.count === 0
-              ? "Geen nieuwe offerte in deze periode"
-              : `${model.fresh.count} ${model.fresh.count === 1 ? "dossier met een actuele offerte" : "dossiers met een actuele offerte"}${unpricedNote(model.fresh.unpriced)}`
+              ? t("dashNoNew")
+              : t("dashNewCount", { count: model.fresh.count, word: model.fresh.count === 1 ? t("dashFreshOne") : t("dashFreshMany"), note: unpricedNote(model.fresh.unpriced, text) })
           }
-          compare={moneyCompare(model.fresh)}
+          compare={moneyCompare(model.fresh, text, locale)}
         />
       </dl>
 
       <section className="tilo-frame px-4 py-3" data-testid="dashboard-momentum">
-        <SectionTitle>Wat de cijfers zeggen</SectionTitle>
+        <SectionTitle>{t("dashMomentumTitle")}</SectionTitle>
         <ul className="space-y-1 text-sm">
           {model.momentum.map((line) => (
             <li key={line}>{line}</li>
@@ -229,10 +272,10 @@ export async function SalesDashboard({
       </section>
 
       <section className="tilo-frame p-4" data-testid="revenue-chart">
-        <SectionTitle>Gewonnen omzet</SectionTitle>
-        <p className="mb-3 text-xs text-muted-foreground">Som van het totaal bruto van de gewonnen offertes per dossier, op de dag dat het dossier gewonnen is.</p>
+        <SectionTitle>{t("dashSold")}</SectionTitle>
+        <p className="mb-3 text-xs text-muted-foreground">{t("dashChartHint")}</p>
         {model.chart.empty ? (
-          <p className="py-8 text-sm text-muted-foreground">Geen gewonnen omzet in deze periode.</p>
+          <p className="py-8 text-sm text-muted-foreground">{t("dashChartEmpty")}</p>
         ) : (
           <RevenueChart points={model.chart.points} />
         )}
@@ -240,7 +283,7 @@ export async function SalesDashboard({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="tilo-frame p-4" data-testid="dashboard-ranking">
-          <SectionTitle>Top verkopers</SectionTitle>
+          <SectionTitle>{t("dashTopSellers")}</SectionTitle>
           {model.ranking.empty ? (
             <p className="py-3 text-sm text-muted-foreground">{model.ranking.empty}</p>
           ) : (
@@ -262,13 +305,13 @@ export async function SalesDashboard({
           )}
         </section>
         <section className="tilo-frame p-4" data-testid="dashboard-won-lost">
-          <SectionTitle>Gewonnen en verloren</SectionTitle>
+          <SectionTitle>{t("dashWonAndLost")}</SectionTitle>
           {model.wonLost.wonCount === 0 && model.wonLost.lostCount === 0 ? (
-            <p className="py-3 text-sm text-muted-foreground">Geen afgesloten dossiers in deze periode.</p>
+            <p className="py-3 text-sm text-muted-foreground">{t("dashNoClosedPeriod")}</p>
           ) : (
             <div className="space-y-3 text-sm">
-              <Outcome label="Gewonnen" count={model.wonLost.wonCount} amount={model.wonLost.wonAmount} unpriced={model.wonLost.wonUnpriced} width={(model.wonLost.wonCount / maxOutcome) * 100} />
-              <Outcome label="Verloren" count={model.wonLost.lostCount} amount={model.wonLost.lostAmount} unpriced={model.wonLost.lostUnpriced} width={(model.wonLost.lostCount / maxOutcome) * 100} />
+              <Outcome label={t("dashWonWord")} count={model.wonLost.wonCount} amount={model.wonLost.wonAmount} unpriced={model.wonLost.wonUnpriced} width={(model.wonLost.wonCount / maxOutcome) * 100} dossier={text} />
+              <Outcome label={t("dashLostWord")} count={model.wonLost.lostCount} amount={model.wonLost.lostAmount} unpriced={model.wonLost.lostUnpriced} width={(model.wonLost.lostCount / maxOutcome) * 100} dossier={text} />
             </div>
           )}
         </section>
@@ -276,21 +319,21 @@ export async function SalesDashboard({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="tilo-frame p-4" data-testid="dashboard-record">
-          <SectionTitle>Record</SectionTitle>
+          <SectionTitle>{t("dashRecord")}</SectionTitle>
           {model.record ? (
             <p className="text-sm">
-              Hoogste gewonnen dossier: <span className="tabular-nums font-medium">{euro(model.record.amount)}</span>
+              {t("dashRecordHighest")} <span className="tabular-nums font-medium">{euro(model.record.amount)}</span>
               {model.record.number ? ` · ${model.record.number}` : ""}
               {model.record.customer ? ` · ${model.record.customer}` : ""}
-              {model.record.date ? ` · ${dayLabel(model.record.date)}` : ""}
+              {model.record.date ? ` · ${dayLabel(model.record.date, locale)}` : ""}
             </p>
           ) : (
             <p className="py-3 text-sm text-muted-foreground">{model.recordEmpty}</p>
           )}
         </section>
         <section className="tilo-frame p-4" data-testid="dashboard-region">
-          <SectionTitle>Plaats</SectionTitle>
-          <p className="mb-2 text-xs text-muted-foreground">Gemeente of postcode van het werfadres. Het bedrag is gewonnen totaal bruto.</p>
+          <SectionTitle>{t("dashPlace")}</SectionTitle>
+          <p className="mb-2 text-xs text-muted-foreground">{t("dashPlaceHint")}</p>
           {model.region.empty ? (
             <p className="py-3 text-sm text-muted-foreground">{model.region.empty}</p>
           ) : (
@@ -299,7 +342,7 @@ export async function SalesDashboard({
                 <li key={row.label} className="flex items-center justify-between gap-3 py-2" data-testid={`region-${row.label}`}>
                   <span>{row.label}</span>
                   <span className="tabular-nums text-muted-foreground">
-                    {row.count} {row.count === 1 ? "dossier" : "dossiers"}
+                    {row.count} {word(text, row.count)}
                     {row.wonAmount != null ? ` · ${euro(row.wonAmount)}` : ""}
                   </span>
                 </li>
@@ -310,13 +353,13 @@ export async function SalesDashboard({
       </div>
 
       <section className="tilo-frame p-4" data-testid="dashboard-seller-bars">
-        <SectionTitle>Omzet per verkoper</SectionTitle>
+        <SectionTitle>{t("dashBySeller")}</SectionTitle>
         {model.bars.empty ? (
           <p className="py-3 text-sm text-muted-foreground">{model.bars.empty}</p>
         ) : (
           <>
             {model.bars.mode === "self" && (
-              <p className="mb-2 text-xs text-muted-foreground">Alleen jouw gewonnen omzet. Cijfers van andere verkopers staan hier niet.</p>
+              <p className="mb-2 text-xs text-muted-foreground">{t("dashSelfOnly")}</p>
             )}
             <SellerBarList rows={model.bars.rows} />
           </>
@@ -324,10 +367,10 @@ export async function SalesDashboard({
       </section>
 
       <section className="tilo-frame p-4" data-testid="dashboard-follow-up">
-        <SectionTitle>Op te volgen</SectionTitle>
-        <p className="mb-2 text-xs text-muted-foreground">Open dossiers met een verstuurde offerte. Niet beperkt tot de gekozen periode.</p>
+        <SectionTitle>{t("dashFollowTitle")}</SectionTitle>
+        <p className="mb-2 text-xs text-muted-foreground">{t("dashFollowHint")}</p>
         {model.followUp.length === 0 ? (
-          <p className="py-3 text-sm text-muted-foreground">Geen open verstuurde offertes.</p>
+          <p className="py-3 text-sm text-muted-foreground">{t("dashFollowEmpty")}</p>
         ) : (
           <ul className="tilo-rows text-sm">
             {model.followUp.map((row) => (
@@ -339,8 +382,8 @@ export async function SalesDashboard({
                 >
                   <span className="truncate">{row.customer}</span>
                   <span className="truncate">{row.number}</span>
-                  <span className="tabular-nums">{row.amount == null ? "geen prijs" : euro(row.amount)}</span>
-                  <span className="tabular-nums text-muted-foreground">{dayLabel(row.date)}</span>
+                  <span className="tabular-nums">{row.amount == null ? t("dashNoPrice") : euro(row.amount)}</span>
+                  <span className="tabular-nums text-muted-foreground">{dayLabel(row.date, locale)}</span>
                   <span className="tabular-nums text-muted-foreground">{row.daysOpen} d</span>
                   <span className="truncate text-muted-foreground">{row.seller?.trim() || "—"}</span>
                   {row.notes.length > 0 && <span className="text-xs text-muted-foreground sm:col-span-6">{row.notes.join(" ")}</span>}
@@ -441,21 +484,23 @@ function Outcome({
   amount,
   unpriced,
   width,
+  dossier,
 }: {
   label: string;
   count: number;
   amount: number | null;
   unpriced: number;
   width: number;
+  dossier: SalesText;
 }) {
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <span>{label}</span>
         <span className="tabular-nums">
-          {count} {count === 1 ? "dossier" : "dossiers"}
+          {count} {word(dossier, count)}
           {amount != null ? ` · ${euro(amount)}` : ""}
-          {unpriced > 0 ? (amount == null ? " · geen totaal bruto" : ` · ${unpriced} zonder totaal bruto`) : ""}
+          {unpriced > 0 ? (amount == null ? dossier("dashNoGross") : dossier("dashUnpricedMany", { count: unpriced })) : ""}
         </span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-[hsl(215_16%_90%)] dark:bg-[hsl(210_8%_24%)]">

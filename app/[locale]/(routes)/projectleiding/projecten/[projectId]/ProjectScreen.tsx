@@ -24,6 +24,7 @@ import { Positieoverzicht } from "./Positieoverzicht";
 import { Materiaallijst } from "./Materiaallijst";
 import { ChecklistNaPlaatsing, Raamfiches } from "./Raamfiches";
 import { FacturatieBlok } from "@/components/facturatie/FacturatieScherm";
+import { billingLabels } from "@/lib/facturatie/copy";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -218,10 +219,12 @@ export async function ProjectScreen({
 }) {
   const t = await getTranslations("Sales");
   const p = await getTranslations("Sales.projectScreen");
+  const billing = await getTranslations("Billing");
+  const invoiceLabels = billing.has("exact") ? billingLabels(billing as unknown as (key: string) => string) : undefined;
   const status = t.has(`steps.${project.status}`) ? t(`steps.${project.status}`) : project.status;
   const group = choiceLabel(project.projectGroup, "groups", t);
   const customer = project.customerAddress;
-  const billing = project.billingAddress;
+  const billingAddress = project.billingAddress;
   const role = choiceLabel(customer.role, "roles", t);
   const vatChoice = choiceLabel(customer.vatChoice, "vatChoice", t);
   const customerName = project.customerId && project.customerName ? (
@@ -267,7 +270,7 @@ export async function ProjectScreen({
               data-werffotos={project.werffotoProjectUsed ? "used" : "empty"}
               className={`inline-flex h-11 items-center rounded-md px-3 text-base font-medium text-white md:h-8 md:text-sm ${project.werffotoProjectUsed ? "bg-green-600" : "bg-red-600"}`}
             >
-              {"Werffoto's projectleiding"}
+              {p.has("sitePhotos") ? p("sitePhotos") : "Werffoto's projectleiding"}
             </Link>
             <span className="inline-flex items-center rounded-full bg-[hsl(var(--tilo-wash))] px-2.5 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]" data-testid="project-status">
               {status}
@@ -312,11 +315,11 @@ export async function ProjectScreen({
               title={p("tabs.facturatie")}
               testId="billing-address"
               lines={[
-                { label: t("name"), field: "billing-name", value: billing.name },
-                { label: t("address"), field: "billing-street", node: streetLink(billing) ?? undefined, value: billing.street },
-                { label: t("postalCode"), field: "billing-postal", value: billing.postalCode },
-                { label: t("city"), field: "billing-city", value: billing.city },
-                { label: t("country"), field: "billing-country", value: billing.country },
+                { label: t("name"), field: "billing-name", value: billingAddress.name },
+                { label: t("address"), field: "billing-street", node: streetLink(billingAddress) ?? undefined, value: billingAddress.street },
+                { label: t("postalCode"), field: "billing-postal", value: billingAddress.postalCode },
+                { label: t("city"), field: "billing-city", value: billingAddress.city },
+                { label: t("country"), field: "billing-country", value: billingAddress.country },
               ]}
             />
           </div>
@@ -378,11 +381,11 @@ export async function ProjectScreen({
             id: "facturatie",
             label: p("tabs.facturatie"),
             wide: true,
-            content: <FacturatieBlok scope={{ soort: "project", naam: project.projectNumber }} />,
+            content: <FacturatieBlok scope={{ soort: "project", naam: project.projectNumber }} labels={invoiceLabels} />,
           },
           {
             id: "materiaallijst",
-            label: "Materiaallijst",
+            label: p.has("materials") ? p("materials") : "Materiaallijst",
             wide: true,
             content: (
               <Materiaallijst
@@ -395,7 +398,7 @@ export async function ProjectScreen({
           },
           {
             id: "checklist-na-plaatsing",
-            label: "Checklist na plaatsing",
+            label: p.has("checklist") ? p("checklist") : "Checklist na plaatsing",
             wide: true,
             content: (
               <ChecklistNaPlaatsing
@@ -408,7 +411,7 @@ export async function ProjectScreen({
           },
           {
             id: "raamfiches",
-            label: "Raamfiches",
+            label: p.has("windowSheets") ? p("windowSheets") : "Raamfiches",
             wide: true,
             content: (
               <Raamfiches
@@ -422,7 +425,7 @@ export async function ProjectScreen({
           },
           {
             id: "positieoverzicht",
-            label: "Positieoverzicht",
+            label: p.has("positionOverview") ? p("positionOverview") : "Positieoverzicht",
             content: (
               <section className="tilo-frame p-3" data-testid="project-positieoverzicht">
                 <Positieoverzicht files={positieoverzichtFiles(project.documents)} />
@@ -431,7 +434,7 @@ export async function ProjectScreen({
           },
           {
             id: "bestellingen",
-            label: "Bestellingen",
+            label: p.has("orders") ? p("orders") : "Bestellingen",
             wide: true,
             content: (
               <section className="tilo-frame p-3" data-testid="project-orders">

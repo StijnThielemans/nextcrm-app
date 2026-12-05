@@ -31,7 +31,7 @@ export function LanguageForm({ userId }: { userId: string }) {
     try {
       const result = await setLanguage({ userId, language });
       if (result.error) {
-        toast.error(result.error);
+        toast.error(t.has(result.error) ? t(result.error) : t("error"));
         setIsLoading(false);
         return;
       }

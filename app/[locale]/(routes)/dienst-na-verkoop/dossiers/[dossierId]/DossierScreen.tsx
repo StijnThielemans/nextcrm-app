@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
   addServiceFileAction,
@@ -13,19 +14,15 @@ import {
 import { uploadServiceFile } from "@/components/service/upload-file";
 import type { ServiceDetail } from "@/lib/service/data";
 import {
-  COMPONENT_LABEL,
-  ORIGIN_LABEL,
-  PRIORITY_LABEL,
   SERVICE_COMPONENTS,
   SERVICE_ORIGINS,
   SERVICE_PRIORITIES,
   SERVICE_STATUSES,
   SERVICE_WARRANTIES,
-  STATUS_LABEL,
-  WARRANTY_LABEL,
 } from "@/lib/service/labels";
 import { formatWaitingSince } from "@/lib/service/rules";
 import { FacturatieBlok } from "@/components/facturatie/FacturatieScherm";
+import { billingLabels } from "@/lib/facturatie/copy";
 
 const field = "h-9 w-full rounded border bg-background px-2 text-sm";
 
@@ -37,6 +34,7 @@ export function DossierScreen({
   assignees: { id: string; name: string }[];
 }) {
   const router = useRouter();
+  const billing = useTranslations("Billing");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -77,7 +75,7 @@ export function DossierScreen({
           )}
         </p>
       </header>
-      <FacturatieBlok scope={{ soort: "dienst-na-verkoop", naam: dossier.number }} />
+      <FacturatieBlok scope={{ soort: "dienst-na-verkoop", naam: dossier.number }} labels={billingLabels(billing as unknown as (key: string) => string)} />
       {error && <p className="rounded border border-destructive/40 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>}
       {notice && <p className="rounded border px-3 py-2 text-sm">{notice}</p>}
 
@@ -110,6 +108,7 @@ function DossierFields({
   pending: boolean;
   onSave: (input: Parameters<typeof updateServiceDossierAction>[1]) => void;
 }) {
+  const t = useTranslations("Service");
   const [title, setTitle] = useState(dossier.title);
   const [description, setDescription] = useState(dossier.description ?? "");
   const [origin, setOrigin] = useState(dossier.origin);
@@ -161,22 +160,22 @@ function DossierFields({
       <label className="text-sm">Meldingsdatum<input className={field} type="date" value={reportedAt} onChange={(event) => setReportedAt(event.target.value)} required /></label>
       <label className="text-sm">Herkomst
         <select className={field} value={origin} onChange={(event) => setOrigin(event.target.value as typeof origin)}>
-          {SERVICE_ORIGINS.map((item) => <option key={item} value={item}>{ORIGIN_LABEL[item]}</option>)}
+          {SERVICE_ORIGINS.map((item) => <option key={item} value={item}>{t(`origin.${item}`)}</option>)}
         </select>
       </label>
       <label className="text-sm">Status
         <select className={field} value={status} onChange={(event) => setStatus(event.target.value as typeof status)} data-testid="service-status">
-          {SERVICE_STATUSES.map((item) => <option key={item} value={item}>{STATUS_LABEL[item]}</option>)}
+          {SERVICE_STATUSES.map((item) => <option key={item} value={item}>{t(`status.${item}`)}</option>)}
         </select>
       </label>
       <label className="text-sm">Garantiebeoordeling
         <select className={field} value={warranty} onChange={(event) => setWarranty(event.target.value as typeof warranty)} data-testid="service-warranty">
-          {SERVICE_WARRANTIES.map((item) => <option key={item} value={item}>{WARRANTY_LABEL[item]}</option>)}
+          {SERVICE_WARRANTIES.map((item) => <option key={item} value={item}>{t(`warranty.${item}`)}</option>)}
         </select>
       </label>
       <label className="text-sm">Prioriteit
         <select className={field} value={priority} onChange={(event) => setPriority(event.target.value as typeof priority)}>
-          {SERVICE_PRIORITIES.map((item) => <option key={item} value={item}>{PRIORITY_LABEL[item]}</option>)}
+          {SERVICE_PRIORITIES.map((item) => <option key={item} value={item}>{t(`priority.${item}`)}</option>)}
         </select>
       </label>
       <label className="text-sm">Verantwoordelijke
@@ -221,6 +220,7 @@ function Positions({
   onAdd: (input: { positionNumber?: string; location?: string; component?: string; note?: string }) => Promise<boolean>;
   onFile: (positionId: string, file: { key: string; size: number; mimeType: string; fileName: string }) => void;
 }) {
+  const t = useTranslations("Service");
   const [number, setNumber] = useState(dossier.projectPositions[0] ?? "");
   const [location, setLocation] = useState("");
   const [component, setComponent] = useState("");
@@ -272,7 +272,7 @@ function Positions({
         <input className={field} placeholder="Locatie" value={location} onChange={(event) => setLocation(event.target.value)} />
         <select className={field} value={component} onChange={(event) => setComponent(event.target.value)}>
           <option value="">Onderdeel</option>
-          {SERVICE_COMPONENTS.map((item) => <option key={item} value={item}>{COMPONENT_LABEL[item]}</option>)}
+          {SERVICE_COMPONENTS.map((item) => <option key={item} value={item}>{t(`component.${item}`)}</option>)}
         </select>
         <input className={field} placeholder="Notitie" value={note} onChange={(event) => setNote(event.target.value)} />
         <button type="submit" disabled={pending} className="h-9 rounded border px-3 text-sm">Positie toevoegen</button>

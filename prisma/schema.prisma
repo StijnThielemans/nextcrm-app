@@ -297,6 +297,8 @@ model crm_Opportunities {
   project_leader       String?
   /// Opslaan op Projectbox. De rij verlaat de box; Actie projectleiding en de projectleider blijven.
   projectbox_saved     Boolean?
+  /// Null until the dossier page has looked once. True when a .tc-raam holds RaamStudio work.
+  raamstudio_started   Boolean?
   /// Geschatte werkdagen chassis. Leeg mag.
   chassis_work_days    Int?
   /// Geschatte werkdagen glas. Leeg mag.

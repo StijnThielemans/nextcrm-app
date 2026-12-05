@@ -11,6 +11,7 @@ import { prismadb } from "@/lib/prisma";
 import { SalesError } from "@/lib/sales/errors";
 import { systemTypeForFiling } from "@/lib/sales/labels";
 import { raamstudioArchive } from "./project-archive";
+import { raamstudioWorkStarted, readZipProjectJson } from "./read-project";
 import {
   RAAMSTUDIO_DOCUMENT_DESCRIPTION,
   raamstudioDocumentName,
@@ -77,6 +78,11 @@ export async function saveRaamstudioOnDossier(
   if (existing?.key && existing.key !== key) {
     await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: existing.key })).catch(() => undefined);
   }
+  const payload = await readZipProjectJson(bytes).catch(() => null);
+  await prismadb.crm_Opportunities.update({
+    where: { id: dossierId },
+    data: { raamstudio_started: payload ? raamstudioWorkStarted(payload) : null },
+  }).catch(() => undefined);
   return { id, fileName };
 }
 

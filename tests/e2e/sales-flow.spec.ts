@@ -6,8 +6,6 @@ const testData = {
   accountId: "",
   contactId: "",
   contactLastName: "",
-  leadId: "",
-  opportunityId: "",
 };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -49,17 +47,6 @@ async function assertSuccessToast(page: Page) {
   await expect(
     page.locator('[data-sonner-toast][data-type="success"]').first()
   ).toBeVisible({ timeout: 8000 });
-}
-
-/**
- * Open the Calendar date-picker popover and click the first available
- * non-disabled day.
- */
-async function pickFutureDate(page: Page, closeDateLabel: string) {
-  // getByLabel resolves via FormLabel htmlFor → date picker Button id
-  await page.getByLabel(closeDateLabel).click();
-  await page.waitForSelector('[role="dialog"] table', { timeout: 3000 });
-  await page.locator('[role="dialog"] table button:not([disabled])').first().click();
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
@@ -154,86 +141,5 @@ test.describe.serial("Sales Flow", () => {
     testData.contactId = url.split("/crm/contacts/")[1].split("?")[0];
     testData.contactLastName = contactLastName;
     expect(testData.contactId).toBeTruthy();
-  });
-
-  test("should create a new Lead", async ({ page }) => {
-    await page.goto("/crm/leads");
-    await page.waitForURL(/crm\/leads/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 10000 });
-
-    await page.getByTestId("add-lead-btn").click();
-    await waitForSheet(page);
-
-    // Exact label strings from locales/en.json (CrmLeadForm namespace)
-    await page.getByLabel("Last name").fill("PlaywrightLead");
-    await page.getByLabel("First name").fill("Test");
-    await page.getByLabel("Email").fill("playwright.lead@testinc.com");
-
-    await page.getByTestId("lead-submit-btn").click();
-    await assertSuccessToast(page);
-
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
-
-    await expect(
-      page.getByTestId("leads-table").getByText("PlaywrightLead").first()
-    ).toBeVisible({ timeout: 15000 });
-
-    await page.getByTestId("lead-row-name").filter({ hasText: "PlaywrightLead" }).first().click();
-    await page.waitForURL(/crm\/leads\/.+/, { timeout: 10000 });
-
-    const url = page.url();
-    testData.leadId = url.split("/crm/leads/")[1].split("?")[0];
-    expect(testData.leadId).toBeTruthy();
-  });
-
-  test("should create a new Opportunity linked to Account and Contact", async ({ page }) => {
-    await page.goto("/crm/opportunities");
-    await page.waitForURL(/crm\/opportunities/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
-
-    await page.getByTestId("add-opportunity-btn").click();
-    await waitForSheet(page);
-
-    // Exact label strings from locales/en.json (CrmOpportunityForm + Common namespaces)
-    await page.getByLabel("Opportunity name").fill("Playwright Test Opportunity");
-
-    await pickFutureDate(page, "Expected close date");
-
-    await page.getByLabel("Description").fill("Automated test opportunity");
-    await selectFirstOption(page, "Sales type");
-    await selectFirstOption(page, "Sale stage");
-    await page.getByLabel("Budget").fill("100000");
-    await selectFirstOption(page, "Currency");
-    await page.getByLabel("Expected revenue").fill("80000");
-
-    await selectUserInCombobox(page, "Assigned to", "a");
-
-    // "Assigned Account" label from CrmOpportunityForm.assignedAccount
-    await page.getByLabel("Assigned Account").click();
-    const listbox = page.locator('[role="listbox"][data-state="open"]');
-    await listbox.waitFor({ timeout: 3000 });
-    await listbox.locator('[role="option"]').filter({ hasText: "Playwright Test Inc." }).first().click();
-
-    // "Assigned Contact" is hardcoded in the Opportunity form (no translation key)
-    await page.getByLabel("Assigned Contact").click();
-    const listbox2 = page.locator('[role="listbox"][data-state="open"]');
-    await listbox2.waitFor({ timeout: 3000 });
-    await listbox2.locator('[role="option"]').filter({ hasText: testData.contactLastName }).first().click();
-
-    await page.getByTestId("opportunity-submit-btn").click();
-    await assertSuccessToast(page);
-
-    await page.waitForLoadState("networkidle", { timeout: 15000 });
-
-    await expect(
-      page.getByTestId("opportunities-table").getByText("Playwright Test Opportunity").first()
-    ).toBeVisible({ timeout: 15000 });
-
-    await page.getByTestId("opportunity-row-name").filter({ hasText: "Playwright Test Opportunity" }).first().click();
-    await page.waitForURL(/crm\/opportunities\/.+/, { timeout: 10000 });
-
-    const url = page.url();
-    testData.opportunityId = url.split("/crm/opportunities/")[1].split("?")[0];
-    expect(testData.opportunityId).toBeTruthy();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import {
   Select,
@@ -28,17 +28,23 @@ export function SetLanguage({ userId }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, setPending] = useState(false);
+  const t = useTranslations("LanguageSelector");
   const current = LANGUAGES.some((language) => language.value === locale) ? locale : "en";
+
+  function showError(code: string) {
+    toast.error(t.has(code) ? t(code) : t("error"));
+  }
 
   async function onChange(language: string) {
     if (language === locale || pending) return;
     setPending(true);
     try {
       const result = await setLanguage({ userId, language });
-      if (result.error) toast.error(result.error);
-      router.replace(pathname, { locale: language });
+      if (result.error) showError(result.error);
+      else router.replace(pathname, { locale: language });
     } catch {
-      toast.error("Error changing language");
+      showError("error");
+    } finally {
       setPending(false);
     }
   }

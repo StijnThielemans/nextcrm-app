@@ -61,7 +61,6 @@ import { campaignTools } from "@/lib/mcp/tools/campaigns";
 import { getCampaigns } from "@/actions/campaigns/get-campaigns";
 import type { AuthzUser } from "@/lib/authz";
 import ContactEnrichmentPage from "@/app/[locale]/(routes)/crm/contacts/enrichment/page";
-import TargetEnrichmentPage from "@/app/[locale]/(routes)/campaigns/targets/enrichment/page";
 import { GET as getInvoicePdf } from "@/app/api/invoices/[invoiceId]/pdf/route";
 
 const tag = randomUUID().slice(0, 8);
@@ -401,7 +400,6 @@ describe("enrichment job pages", () => {
     signInAs(U.A);
     for (const [delegate, page] of [
       [prismadb.crm_Contact_Enrichment, ContactEnrichmentPage],
-      [prismadb.crm_Target_Enrichment, TargetEnrichmentPage],
     ] as const) {
       const spy = jest.spyOn(delegate, "findMany");
       await (page as () => Promise<unknown>)().catch(() => undefined);

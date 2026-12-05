@@ -24,6 +24,7 @@ From `APP_ROLES` in `lib/authz/roles.ts`. Roles outside `SCOPED_ROLES` get no ro
 
 - `/api/auth`
 - `/api/documents/*/file`
+- `/api/documents/*/open`
 - `/api/invoices/*/pdf`
 - `/crm/accounts`
 - `/crm/contacts`
@@ -106,9 +107,7 @@ Files that call `getSession()` or `requireAuthenticated()` with the `partner` op
 - `app/[locale]/(routes)/crm/accounts/[accountId]/components/HistoryTab.tsx`
 - `app/[locale]/(routes)/crm/accounts/[accountId]/page.tsx`
 - `app/[locale]/(routes)/crm/contacts/[contactId]/components/HistoryTab.tsx`
-- `app/[locale]/(routes)/crm/leads/[leadId]/components/HistoryTab.tsx`
-- `app/[locale]/(routes)/crm/opportunities/[opportunityId]/components/HistoryTab.tsx`
 - `app/[locale]/(routes)/crm/orders/[orderId]/page.tsx`
-- `app/[locale]/(routes)/page.tsx`
 - `app/api/documents/[documentId]/file/route.ts`
+- `app/api/documents/[documentId]/open/route.ts`
 - `app/api/invoices/[invoiceId]/pdf/route.ts`

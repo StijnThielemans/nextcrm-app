@@ -16,16 +16,16 @@ import {
 } from "@/lib/authz/scopes/crm";
 import { SalesError } from "./errors";
 import { dossierIsReadOnly } from "./dossier-lock";
-import { buildDossierStepper, currentDossierStep, statusAfterReopen } from "./dossier-step";
+import { buildDossierStepper, statusAfterReopen } from "./dossier-step";
 import { parseGrossTotalInput } from "./gross-total";
 import { quoteMargin } from "./margin";
-import { salesTiles, type DashRow, type SalesTiles } from "./dashboard-math";
 import { calendarDate, resolvePeriod } from "./dashboard-period";
 import {
   buildSalesDashboard,
   canSeeOtherSellers,
   sellerFilterParam,
   type DashDossier,
+  type DashboardCopy,
   type SalesDashboardModel,
 } from "./dashboard-view";
 import { dossierOpenLabel } from "./recent-opens";
@@ -473,51 +473,49 @@ export type DossierListRow = {
   projectCountry: string | null;
 };
 
-export async function listDossiers(user: AuthzUser): Promise<DossierListRow[]> {
-  denyPartner(user);
-  const rows = await prismadb.crm_Opportunities.findMany({
-    where: { is_dossier: true, ...opportunityReadScopeWhere(user) },
+const dossierListSelect = {
+  id: true,
+  dossier_number: true,
+  name: true,
+  dossier_status: true,
+  request_date: true,
+  price_request_date: true,
+  follow_up_date: true,
+  seller_name: true,
+  architect_name: true,
+  architect_external_id: true,
+  project_group: true,
+  project_street: true,
+  project_postal_code: true,
+  project_city: true,
+  project_country: true,
+  assigned_account: {
     select: {
-      id: true,
-      dossier_number: true,
       name: true,
-      dossier_status: true,
-      request_date: true,
-      price_request_date: true,
-      follow_up_date: true,
-      seller_name: true,
-      architect_name: true,
-      architect_external_id: true,
-      project_group: true,
-      project_street: true,
-      project_postal_code: true,
-      project_city: true,
-      project_country: true,
-      assigned_account: {
-        select: {
-          name: true,
-          account_role: true,
-          email: true,
-          office_phone: true,
-          mobile_phone: true,
-          vat: true,
-          billing_street: true,
-          billing_postal_code: true,
-          billing_city: true,
-        },
-      },
-      assigned_to_user: { select: { name: true } },
-      quote_sends: { select: { sent_at: true }, orderBy: { sent_at: "asc" }, take: 1 },
-      execution_project_number: true,
-      documents: {
-        where: { document: { deletedAt: null } },
-        select: { document_id: true },
-        take: 1,
-      },
+      account_role: true,
+      email: true,
+      office_phone: true,
+      mobile_phone: true,
+      vat: true,
+      billing_street: true,
+      billing_postal_code: true,
+      billing_city: true,
     },
-    orderBy: [{ request_date: "desc" }, { createdAt: "desc" }],
-  });
-  return rows.map((row) => ({
+  },
+  assigned_to_user: { select: { name: true } },
+  quote_sends: { select: { sent_at: true }, orderBy: { sent_at: "desc" as const }, take: 1 },
+  execution_project_number: true,
+  documents: {
+    where: { document: { deletedAt: null } },
+    select: { document_id: true },
+    take: 1,
+  },
+} satisfies Prisma.crm_OpportunitiesSelect;
+
+type DossierListRecord = Prisma.crm_OpportunitiesGetPayload<{ select: typeof dossierListSelect }>;
+
+function toDossierListRow(row: DossierListRecord): DossierListRow {
+  return {
     id: row.id,
     number: row.dossier_number,
     executionProjectNumber: row.execution_project_number,
@@ -549,17 +547,27 @@ export async function listDossiers(user: AuthzUser): Promise<DossierListRow[]> {
     projectPostalCode: row.project_postal_code,
     projectCity: row.project_city,
     projectCountry: row.project_country,
-  }));
+  };
+}
+
+export async function listDossiers(user: AuthzUser): Promise<DossierListRow[]> {
+  denyPartner(user);
+  const rows = await prismadb.crm_Opportunities.findMany({
+    where: { is_dossier: true, ...opportunityReadScopeWhere(user) },
+    select: dossierListSelect,
+    orderBy: [{ request_date: "desc" }, { createdAt: "desc" }],
+  });
+  return rows.map(toDossierListRow);
 }
 
 export async function listDossiersForAccount(user: AuthzUser, accountId: string): Promise<DossierListRow[]> {
-  const rows = await listDossiers(user);
-  const scoped = await prismadb.crm_Opportunities.findMany({
+  denyPartner(user);
+  const rows = await prismadb.crm_Opportunities.findMany({
     where: { is_dossier: true, account: accountId, ...opportunityReadScopeWhere(user) },
-    select: { id: true },
+    select: dossierListSelect,
+    orderBy: [{ request_date: "desc" }, { createdAt: "desc" }],
   });
-  const ids = new Set(scoped.map((row) => row.id));
-  return rows.filter((row) => ids.has(row.id));
+  return rows.map(toDossierListRow);
 }
 
 export type QuoteVersionView = {
@@ -796,22 +804,36 @@ export async function getDossier(user: AuthzUser, dossierId: string): Promise<Do
     projectCreated: Boolean(row.execution_project_number),
     projectleidingAction: row.projectleiding_action === true,
     werffotoOfferteUsed: scopeNumbered(row.werffoto_numbering?.photos, documents, "offerte"),
-    raamstudioUsed: await raamstudioUsedOnDossier(documents),
+    raamstudioUsed: await rememberRaamstudioUse(row.id, row.raamstudio_started, documents),
   };
 }
 
-async function raamstudioUsedOnDossier(documents: { id: string; name: string }[]): Promise<boolean> {
+/** Reads the stored flag. An unknown dossier is checked once, then the zip stays closed. */
+async function rememberRaamstudioUse(
+  dossierId: string,
+  stored: boolean | null,
+  documents: { id: string; name: string }[],
+): Promise<boolean> {
+  if (stored != null) return stored;
+  let started = false;
   for (const document of documents) {
     if (!document.name.toLowerCase().endsWith(".tc-raam")) continue;
     const bytes = await readDocumentBytesById(document.id).catch(() => null);
     if (!bytes) continue;
     try {
-      if (raamstudioWorkStarted(await readZipProjectJson(bytes))) return true;
+      if (raamstudioWorkStarted(await readZipProjectJson(bytes))) {
+        started = true;
+        break;
+      }
     } catch {
       // A photo project or an unreadable zip is not RaamStudio work.
     }
   }
-  return false;
+  await prismadb.crm_Opportunities.update({
+    where: { id: dossierId },
+    data: { raamstudio_started: started },
+  }).catch(() => undefined);
+  return started;
 }
 
 export async function addChannelEvent(
@@ -1491,6 +1513,12 @@ export async function attachDossierDocument(
   } catch (error) {
     console.error("[sales] document enrich event failed", error);
   }
+  if (file.fileName.toLowerCase().endsWith(".tc-raam")) {
+    await prismadb.crm_Opportunities.update({
+      where: { id: dossierId },
+      data: { raamstudio_started: null },
+    });
+  }
   await writeAuditLog({
     entityType: "opportunity",
     entityId: dossierId,
@@ -1813,72 +1841,40 @@ export async function listOffertes(
   }));
 }
 
-export async function getSalesDashboard(user: AuthzUser): Promise<SalesTiles> {
-  denyPartner(user);
-  const rows = await prismadb.crm_Opportunities.findMany({
-    where: { is_dossier: true, ...opportunityReadScopeWhere(user) },
-    select: {
-      dossier_status: true,
-      request_date: true,
-      follow_up_date: true,
-      won_at: true,
-      lost_at: true,
-      accepted_quote: { select: { sell_excl_vat: true, margin_euro: true } },
-      quote_sends: {
-        orderBy: { sent_at: "desc" },
-        select: { sent_at: true, quote: { select: { sell_excl_vat: true, margin_euro: true } } },
-      },
-      execution_project_number: true,
-      documents: {
-        where: { document: { deletedAt: null } },
-        select: { document_id: true },
-        take: 1,
-      },
-    },
-  });
-  const now = new Date();
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
-  const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
-  const today = now.toISOString().slice(0, 10);
-  const dashRows: DashRow[] = rows.map((row) => {
-    const latest = row.quote_sends[0];
-    const earliest = row.quote_sends.at(-1);
-    const sent = latest?.quote;
-    return {
-      status: row.dossier_status ?? "NIEUW",
-      step: currentDossierStep({
-        hasDocuments: row.documents.length > 0,
-        sentAt: earliest?.sent_at.toISOString() ?? null,
-        status: row.dossier_status,
-        projectCreated: Boolean(row.execution_project_number),
-        now,
-      }),
-      requestDate: dayString(row.request_date),
-      followUpDate: dayString(row.follow_up_date),
-      wonAt: row.won_at ? row.won_at.toISOString() : null,
-      lostAt: row.lost_at ? row.lost_at.toISOString() : null,
-      acceptedSell: money(row.accepted_quote?.sell_excl_vat),
-      acceptedMargin: money(row.accepted_quote?.margin_euro),
-      latestSentSell: sent ? money(sent.sell_excl_vat) : null,
-      latestSentMargin: sent ? money(sent.margin_euro) : null,
-    };
-  });
-  return salesTiles(dashRows, monthStart, monthEnd, today);
+type SlimQuote = {
+  id: string;
+  dossier_id: string;
+  family_id: string;
+  version: number;
+  quote_number: string;
+  total_bruto: { toNumber?: () => number } | number | string | null;
+  won_at: Date | null;
+  createdAt: Date;
+};
+
+function uuidIn(ids: string[]) {
+  return Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`));
 }
 
-export async function getSalesDashboardView(
-  user: AuthzUser,
-  query: { periode?: string; van?: string; tot?: string; verkoper?: string },
-  now = new Date(),
-): Promise<SalesDashboardModel> {
-  denyPartner(user);
-  const seller = sellerFilterParam(user, query.verkoper);
+function slimQuote(row: SlimQuote, acceptedId: string | null) {
+  const raw = typeof row.total_bruto === "string" ? Number(row.total_bruto) : money(row.total_bruto);
+  const bruto = raw != null && Number.isFinite(raw) ? raw : null;
+  return {
+    id: row.id,
+    familyId: row.family_id,
+    version: Number(row.version),
+    number: row.quote_number,
+    bruto,
+    wonAt: row.won_at ? new Date(row.won_at).toISOString() : null,
+    accepted: acceptedId === row.id,
+    createdAt: new Date(row.createdAt).toISOString(),
+  };
+}
+
+/** Headers, the latest send, won quotes, and the current family of a dossier that was never sent. */
+async function loadDashboardDossiers(where: Prisma.crm_OpportunitiesWhereInput): Promise<DashDossier[]> {
   const rows = await prismadb.crm_Opportunities.findMany({
-    where: {
-      is_dossier: true,
-      ...opportunityReadScopeWhere(user),
-      ...(seller === "none" ? { seller_name: null } : seller ? { seller_name: seller } : {}),
-    },
+    where,
     select: {
       id: true,
       dossier_number: true,
@@ -1891,53 +1887,94 @@ export async function getSalesDashboardView(
       lost_at: true,
       accepted_quote_id: true,
       assigned_account: { select: { name: true } },
-      quote_families: {
-        select: {
-          id: true,
-          quotes: {
-            where: { deletedAt: null },
-            select: {
-              id: true,
-              version: true,
-              quote_number: true,
-              total_bruto: true,
-              won_at: true,
-              createdAt: true,
-            },
-          },
-        },
-      },
-      quote_sends: { select: { quote_id: true, sent_at: true } },
     },
   });
-  const dossiers: DashDossier[] = rows.map((row) => ({
-    id: row.id,
-    number: row.dossier_number,
-    status: row.dossier_status ?? "NIEUW",
-    seller: row.seller_name,
-    customer: row.assigned_account?.name ?? null,
-    city: row.project_city,
-    postalCode: row.project_postal_code,
-    requestDate: dayString(row.request_date),
-    wonAt: row.won_at ? row.won_at.toISOString() : null,
-    lostAt: row.lost_at ? row.lost_at.toISOString() : null,
-    quotes: row.quote_families.flatMap((family) =>
-      family.quotes.map((quote) => {
-        const bruto = money(quote.total_bruto);
-        return {
-          id: quote.id,
-          familyId: family.id,
-          version: quote.version,
-          number: quote.quote_number,
-          bruto: bruto != null && Number.isFinite(bruto) ? bruto : null,
-          wonAt: quote.won_at ? quote.won_at.toISOString() : null,
-          accepted: quote.id === row.accepted_quote_id,
-          createdAt: quote.createdAt.toISOString(),
-        };
-      }),
-    ),
-    sends: row.quote_sends.map((send) => ({ quoteId: send.quote_id, sentAt: send.sent_at.toISOString() })),
-  }));
+  if (rows.length === 0) return [];
+  const ids = uuidIn(rows.map((row) => row.id));
+  const latest = await prismadb.$queryRaw<(SlimQuote & { sent_at: Date })[]>`
+    SELECT DISTINCT ON (s.dossier_id)
+      s.dossier_id,
+      s.quote_id AS id,
+      s.sent_at,
+      q.family_id,
+      q.version,
+      q.quote_number,
+      q.total_bruto,
+      q.won_at,
+      q."createdAt"
+    FROM "crm_QuoteSends" s
+    JOIN "crm_ExternalQuotes" q ON q.id = s.quote_id AND q."deletedAt" IS NULL
+    WHERE s.dossier_id IN (${ids})
+    ORDER BY s.dossier_id, s.sent_at DESC
+  `;
+  const won = await prismadb.$queryRaw<SlimQuote[]>`
+    SELECT f.dossier_id, q.id, q.family_id, q.version, q.quote_number, q.total_bruto, q.won_at, q."createdAt"
+    FROM "crm_ExternalQuotes" q
+    JOIN "crm_ExternalQuoteFamilies" f ON f.id = q.family_id
+    WHERE q."deletedAt" IS NULL
+      AND f.dossier_id IN (${ids})
+      AND (
+        q.won_at IS NOT NULL
+        OR q.id IN (
+          SELECT o.accepted_quote_id FROM "crm_Opportunities" o
+          WHERE o.id IN (${ids}) AND o.accepted_quote_id IS NOT NULL
+        )
+      )
+  `;
+  const sentIds = new Set(latest.map((row) => row.dossier_id));
+  const missing = rows.map((row) => row.id).filter((id) => !sentIds.has(id));
+  const currentFamily = missing.length === 0 ? [] : await prismadb.$queryRaw<SlimQuote[]>`
+    WITH newest AS (
+      SELECT DISTINCT ON (f.dossier_id) f.dossier_id, q.family_id
+      FROM "crm_ExternalQuotes" q
+      JOIN "crm_ExternalQuoteFamilies" f ON f.id = q.family_id
+      WHERE q."deletedAt" IS NULL AND f.dossier_id IN (${uuidIn(missing)})
+      ORDER BY f.dossier_id, q."createdAt" DESC, q.version DESC
+    )
+    SELECT f.dossier_id, q.id, q.family_id, q.version, q.quote_number, q.total_bruto, q.won_at, q."createdAt"
+    FROM newest n
+    JOIN "crm_ExternalQuotes" q ON q.family_id = n.family_id AND q."deletedAt" IS NULL
+    JOIN "crm_ExternalQuoteFamilies" f ON f.id = q.family_id
+  `;
+  const byDossier = new Map<string, Map<string, SlimQuote>>();
+  for (const row of [...won, ...currentFamily, ...latest]) {
+    const bucket = byDossier.get(row.dossier_id) ?? new Map<string, SlimQuote>();
+    bucket.set(row.id, row);
+    byDossier.set(row.dossier_id, bucket);
+  }
+  const sendByDossier = new Map(latest.map((row) => [row.dossier_id, row]));
+  return rows.map((row) => {
+    const send = sendByDossier.get(row.id);
+    return {
+      id: row.id,
+      number: row.dossier_number,
+      status: row.dossier_status ?? "NIEUW",
+      seller: row.seller_name,
+      customer: row.assigned_account?.name ?? null,
+      city: row.project_city,
+      postalCode: row.project_postal_code,
+      requestDate: dayString(row.request_date),
+      wonAt: row.won_at ? row.won_at.toISOString() : null,
+      lostAt: row.lost_at ? row.lost_at.toISOString() : null,
+      quotes: [...(byDossier.get(row.id)?.values() ?? [])].map((quote) => slimQuote(quote, row.accepted_quote_id)),
+      sends: send ? [{ quoteId: send.id, sentAt: new Date(send.sent_at).toISOString() }] : [],
+    };
+  });
+}
+
+export async function getSalesDashboardView(
+  user: AuthzUser,
+  query: { periode?: string; van?: string; tot?: string; verkoper?: string },
+  now = new Date(),
+  copy?: DashboardCopy,
+): Promise<SalesDashboardModel> {
+  denyPartner(user);
+  const seller = sellerFilterParam(user, query.verkoper);
+  const dossiers = await loadDashboardDossiers({
+    is_dossier: true,
+    ...opportunityReadScopeWhere(user),
+    ...(seller === "none" ? { seller_name: null } : seller ? { seller_name: seller } : {}),
+  });
   const today = calendarDate(now);
   const period = resolvePeriod({ preset: query.periode, from: query.van, to: query.tot }, today);
   return buildSalesDashboard({
@@ -1947,6 +1984,7 @@ export async function getSalesDashboardView(
     previous: period.previous,
     today,
     canSeeOthers: canSeeOtherSellers(user),
+    copy,
   });
 }
 
@@ -1963,7 +2001,7 @@ export type SalesTaskLists = Record<DossierTaskKind, SalesTask[]>;
 export async function listSalesTasks(user: AuthzUser): Promise<SalesTaskLists> {
   denyPartner(user);
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
+  const today = calendarDate(now);
   const [rows, mails] = await Promise.all([
     prismadb.crm_Opportunities.findMany({
       where: { is_dossier: true, ...opportunityReadScopeWhere(user) },
