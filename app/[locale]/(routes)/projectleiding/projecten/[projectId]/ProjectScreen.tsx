@@ -178,24 +178,45 @@ function ProjectSections({
   sections,
 }: {
   before?: ReactNode;
-  sections: { id: string; label: string; content: ReactNode; wide?: boolean }[];
+  sections: { id: string; label: string; content: ReactNode; wide?: boolean; column?: "left" | "right"; plain?: boolean }[];
 }) {
+  const top = sections.filter((section) => !section.column);
+  const left = sections.filter((section) => section.column === "left");
+  const right = sections.filter((section) => section.column === "right");
+  const block = (section: (typeof sections)[number]) => (
+    section.plain ? (
+      <div key={section.id} className="tilo-frame min-w-0 p-3" data-testid={`project-section-${section.id}`}>
+        {section.content}
+      </div>
+    ) : (
+      <CollapsibleBlock
+        key={section.id}
+        title={section.label}
+        titleId={`project-heading-${section.id}`}
+        testId={`project-section-${section.id}`}
+        panelTestId={`project-panel-${section.id}`}
+        className={`min-w-0 space-y-2 ${!section.column && section.wide ? "xl:col-span-2" : ""}`}
+        titleClassName="text-xs font-medium"
+      >
+        {section.content}
+      </CollapsibleBlock>
+    )
+  );
+
   return (
-    <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2" data-testid="project-sections">
-      {before}
-      {sections.map((section) => (
-        <CollapsibleBlock
-          key={section.id}
-          title={section.label}
-          titleId={`project-heading-${section.id}`}
-          testId={`project-section-${section.id}`}
-          panelTestId={`project-panel-${section.id}`}
-          className={`min-w-0 space-y-2 ${section.wide ? "xl:col-span-2" : ""}`}
-          titleClassName="text-xs font-medium"
-        >
-          {section.content}
-        </CollapsibleBlock>
-      ))}
+    <div className="space-y-3" data-testid="project-sections">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+        {before}
+        {top.map(block)}
+      </div>
+      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2" data-testid="project-columns">
+        <div className="min-w-0 space-y-3" data-testid="project-column-left">
+          {left.map(block)}
+        </div>
+        <div className="min-w-0 space-y-3" data-testid="project-column-right">
+          {right.map(block)}
+        </div>
+      </div>
     </div>
   );
 }
@@ -245,6 +266,7 @@ export async function ProjectScreen({
     country: project.siteCountry,
   };
   const dossierNumber = text(project.dossierNumber);
+  const notes = text(project.projectNotes);
   const dossierHref = linkedDossierHref(project.id, dossierNumber);
   const sheet = vordering ?? legeVordering({
     id: project.id,
@@ -352,7 +374,7 @@ export async function ProjectScreen({
         before={(
           <ProjectDossierFields
             project={project}
-            extra={<ProjectNotesField projectId={project.id} value={project.projectNotes} />}
+            extra={notes ? undefined : <ProjectNotesField projectId={project.id} value={project.projectNotes} />}
             product={(
               <ProjectSpecFields
                 projectId={project.id}
@@ -388,88 +410,8 @@ export async function ProjectScreen({
             ),
           },
           {
-            id: "vordering",
-            label: p.has("vordering.title") ? p("vordering.title") : "Vordering",
-            wide: true,
-            content: <VorderingWerkblad view={sheet} />,
-          },
-          {
-            id: "facturatie",
-            label: p("tabs.facturatie"),
-            wide: true,
-            content: (
-              <FacturatieBlok
-                scope={{ soort: "project", naam: project.projectNumber }}
-                labels={invoiceLabels}
-                concepten={sheet.factuur ? [sheet.factuur] : []}
-              />
-            ),
-          },
-          {
-            id: "materiaallijst",
-            label: p.has("materials") ? p("materials") : "Materiaallijst",
-            wide: true,
-            content: (
-              <Materiaallijst
-                projectId={project.id}
-                rows={raamfiches.materials}
-                locked={project.status === "VERLOREN" || raamfiches.status === "missing-file" || raamfiches.status === "unreadable"}
-                status={raamfiches.status}
-              />
-            ),
-          },
-          {
-            id: "checklist-na-plaatsing",
-            label: p.has("checklist") ? p("checklist") : "Checklist na plaatsing",
-            wide: true,
-            content: (
-              <ChecklistNaPlaatsing
-                projectId={project.id}
-                rows={raamfiches.checklist}
-                locked={project.status === "VERLOREN" || raamfiches.status === "missing-file" || raamfiches.status === "unreadable"}
-                status={raamfiches.status}
-              />
-            ),
-          },
-          {
-            id: "raamfiches",
-            label: p.has("windowSheets") ? p("windowSheets") : "Raamfiches",
-            wide: true,
-            content: (
-              <Raamfiches
-                projectId={project.id}
-                projectName={project.name ?? ""}
-                projectNumber={project.projectNumber}
-                board={raamfiches}
-                locked={project.status === "VERLOREN"}
-              />
-            ),
-          },
-          {
-            id: "positieoverzicht",
-            label: p.has("positionOverview") ? p("positionOverview") : "Positieoverzicht",
-            content: (
-              <section className="tilo-frame p-3" data-testid="project-positieoverzicht">
-                <Positieoverzicht files={positieoverzichtFiles(project.documents)} />
-              </section>
-            ),
-          },
-          {
-            id: "bestellingen",
-            label: p.has("orders") ? p("orders") : "Bestellingen",
-            wide: true,
-            content: (
-              <section className="tilo-frame p-3" data-testid="project-orders">
-                <OrderFollow
-                  projectId={project.id}
-                  documents={project.documents}
-                  locked={project.status === "VERLOREN"}
-                />
-              </section>
-            ),
-          },
-          {
             id: "bestanden",
+            column: "left",
             label: p("tabs.files"),
             content: (
               <section className="tilo-frame p-3" data-testid="project-files">
@@ -482,35 +424,42 @@ export async function ProjectScreen({
               </section>
             ),
           },
+          ...(notes
+            ? [{
+              id: "notities",
+              column: "left" as const,
+              label: p("remarkProject"),
+              plain: true,
+              content: <ProjectNotesField projectId={project.id} value={project.projectNotes} />,
+            }]
+            : []),
           {
-            id: "comm",
-            label: p("tabs.mail"),
-            content: <FollowUps events={project.followUps} nextStep={project.nextStep} t={t} />,
-          },
-          {
-            id: "subprojecten",
-            label: p("tabs.subprojects"),
-            content: <EmptyBlock title={p("tabs.subprojects")} testId="project-subprojects" />,
-          },
-          {
-            id: "taken",
-            label: p("tabs.tasks"),
+            id: "positieoverzicht",
+            column: "left",
+            label: p.has("positionOverview") ? p("positionOverview") : "Positieoverzicht",
             content: (
-              <section className="tilo-frame p-3" data-testid="project-tasks">
-                <FollowUpTasks
-                  bare
-                  dossierId={project.id}
-                  tasks={tasks}
-                  assignees={assignees}
-                  quotes={project.quotes.map((quote) => ({ id: quote.id, name: quote.name }))}
-                  currentUserId={currentUserId}
-                  canWrite={project.status !== "VERLOREN"}
-                />
+              <section className="tilo-frame p-3" data-testid="project-positieoverzicht">
+                <Positieoverzicht files={positieoverzichtFiles(project.documents)} />
               </section>
             ),
           },
           {
+            id: "raamfiches",
+            column: "left",
+            label: p.has("windowSheets") ? p("windowSheets") : "Raamfiches",
+            content: (
+              <Raamfiches
+                projectId={project.id}
+                projectName={project.name ?? ""}
+                projectNumber={project.projectNumber}
+                board={raamfiches}
+                locked={project.status === "VERLOREN"}
+              />
+            ),
+          },
+          {
             id: "inhoud",
+            column: "right",
             label: p("tabs.content"),
             content: (
               <section className="tilo-frame p-3" data-testid="project-quotes">
@@ -545,9 +494,22 @@ export async function ProjectScreen({
             ),
           },
           {
+            id: "materiaallijst",
+            column: "right",
+            label: p.has("materials") ? p("materials") : "Materiaallijst",
+            content: (
+              <Materiaallijst
+                projectId={project.id}
+                rows={raamfiches.materials}
+                locked={project.status === "VERLOREN" || raamfiches.status === "missing-file" || raamfiches.status === "unreadable"}
+                status={raamfiches.status}
+              />
+            ),
+          },
+          {
             id: "dienst-na-verkoop",
+            column: "right",
             label: "Dienst na verkoop",
-            wide: true,
             content: (
               <ServiceDossierBlock
                 rows={serviceDossiers?.rows ?? []}
@@ -555,6 +517,81 @@ export async function ProjectScreen({
                 newHref={`/dienst-na-verkoop/dossiers/nieuw?project=${project.id}${project.customerId ? `&account=${project.customerId}` : ""}&origin=site`}
               />
             ),
+          },
+          {
+            id: "vordering",
+            column: "right",
+            label: p.has("vordering.title") ? p("vordering.title") : "Vordering",
+            content: <VorderingWerkblad view={sheet} />,
+          },
+          {
+            id: "facturatie",
+            column: "right",
+            label: p("tabs.facturatie"),
+            content: (
+              <FacturatieBlok
+                scope={{ soort: "project", naam: project.projectNumber }}
+                labels={invoiceLabels}
+                concepten={sheet.factuur ? [sheet.factuur] : []}
+              />
+            ),
+          },
+          {
+            id: "bestellingen",
+            column: "right",
+            label: p.has("orders") ? p("orders") : "Bestellingen",
+            content: (
+              <section className="tilo-frame p-3" data-testid="project-orders">
+                <OrderFollow
+                  projectId={project.id}
+                  documents={project.documents}
+                  locked={project.status === "VERLOREN"}
+                />
+              </section>
+            ),
+          },
+          {
+            id: "checklist-na-plaatsing",
+            column: "right",
+            label: p.has("checklist") ? p("checklist") : "Checklist na plaatsing",
+            content: (
+              <ChecklistNaPlaatsing
+                projectId={project.id}
+                rows={raamfiches.checklist}
+                locked={project.status === "VERLOREN" || raamfiches.status === "missing-file" || raamfiches.status === "unreadable"}
+                status={raamfiches.status}
+              />
+            ),
+          },
+          {
+            id: "taken",
+            column: "right",
+            label: p("tabs.tasks"),
+            content: (
+              <section className="tilo-frame p-3" data-testid="project-tasks">
+                <FollowUpTasks
+                  bare
+                  dossierId={project.id}
+                  tasks={tasks}
+                  assignees={assignees}
+                  quotes={project.quotes.map((quote) => ({ id: quote.id, name: quote.name }))}
+                  currentUserId={currentUserId}
+                  canWrite={project.status !== "VERLOREN"}
+                />
+              </section>
+            ),
+          },
+          {
+            id: "comm",
+            column: "right",
+            label: p("tabs.mail"),
+            content: <FollowUps events={project.followUps} nextStep={project.nextStep} t={t} />,
+          },
+          {
+            id: "subprojecten",
+            column: "right",
+            label: p("tabs.subprojects"),
+            content: <EmptyBlock title={p("tabs.subprojects")} testId="project-subprojects" />,
           },
         ]}
       />

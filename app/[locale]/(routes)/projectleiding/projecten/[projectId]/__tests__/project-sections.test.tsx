@@ -33,6 +33,16 @@ function translator(key: string) {
 }
 translator.has = () => false;
 
+jest.mock("@prisma/client", () => ({
+  Prisma: {
+    Decimal: class Decimal {
+      constructor(value: unknown) {
+        this.value = value;
+      }
+      value: unknown;
+    },
+  },
+}));
 jest.mock("next-intl", () => ({ useTranslations: () => translator }));
 jest.mock("next-intl/server", () => ({ getTranslations: async () => translator }));
 jest.mock("@/i18n/navigation", () => ({
@@ -102,6 +112,15 @@ function find(node: unknown, match: (props: Record<string, unknown>) => boolean)
     if (!found && match(el.props)) found = el;
   });
   return found;
+}
+
+function sectionIdsUnder(node: unknown) {
+  const ids: string[] = [];
+  walk(node, (el) => {
+    const id = el.props["data-testid"];
+    if (typeof id === "string" && id.startsWith("project-section-")) ids.push(id);
+  });
+  return ids;
 }
 
 function textOf(node: unknown): string {
@@ -236,5 +255,44 @@ describe("project dossier blocks", () => {
     expect(textOf(find(tree, (props) => props.id === "project-heading-positieoverzicht"))).toBe("Positieoverzicht");
     expect(textOf(find(tree, (props) => props.id === "project-heading-bestellingen"))).toBe("Bestellingen");
     expect(sectionIds).toEqual(expect.arrayContaining(["project-section-bestellingen"]));
+
+    const columns = find(tree, (props) => props["data-testid"] === "project-columns");
+    expect(String(columns?.props.className)).toContain("grid-cols-1");
+    expect(String(columns?.props.className)).toContain("md:grid-cols-2");
+    expect(sectionIdsUnder(find(tree, (props) => props["data-testid"] === "project-column-left"))).toEqual([
+      "project-section-bestanden",
+      "project-section-positieoverzicht",
+      "project-section-raamfiches",
+    ]);
+    expect(sectionIdsUnder(find(tree, (props) => props["data-testid"] === "project-column-right"))).toEqual([
+      "project-section-inhoud",
+      "project-section-materiaallijst",
+      "project-section-dienst-na-verkoop",
+      "project-section-vordering",
+      "project-section-facturatie",
+      "project-section-bestellingen",
+      "project-section-checklist-na-plaatsing",
+      "project-section-taken",
+      "project-section-comm",
+      "project-section-subprojecten",
+    ]);
+    expect(sectionIds).not.toContain("project-section-notities");
+  });
+
+  it("shows project notes on the left when they exist", async () => {
+    const withNotes = project();
+    withNotes.projectNotes = "Scharnieren links";
+    const tree = expand(await ProjectScreen({
+      project: withNotes,
+      tasks: [],
+      assignees: [],
+      currentUserId: "user-1",
+    }));
+    expect(sectionIdsUnder(find(tree, (props) => props["data-testid"] === "project-column-left"))).toEqual([
+      "project-section-bestanden",
+      "project-section-notities",
+      "project-section-positieoverzicht",
+      "project-section-raamfiches",
+    ]);
   });
 });
