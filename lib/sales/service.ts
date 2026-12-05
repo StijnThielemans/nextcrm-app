@@ -619,7 +619,12 @@ export type DossierDetail = {
     mobile: string | null;
     vat: string | null;
     vatChoice: string | null;
+    /** Joined street, postal code and city. The card shows the parts separately. */
     address: string;
+    street: string | null;
+    postalCode: string | null;
+    city: string | null;
+    country: string | null;
     role: string | null;
   };
   documents: { id: string; name: string; category: string | null }[];
@@ -662,6 +667,7 @@ export async function getDossier(user: AuthzUser, dossierId: string): Promise<Do
           billing_street: true,
           billing_postal_code: true,
           billing_city: true,
+          billing_country: true,
           account_role: true,
         },
       },
@@ -765,6 +771,10 @@ export async function getDossier(user: AuthzUser, dossierId: string): Promise<Do
       vat: row.assigned_account.vat,
       vatChoice: row.assigned_account.vat_choice,
       address: [row.assigned_account.billing_street, row.assigned_account.billing_postal_code, row.assigned_account.billing_city].filter(Boolean).join(", "),
+      street: row.assigned_account.billing_street,
+      postalCode: row.assigned_account.billing_postal_code,
+      city: row.assigned_account.billing_city,
+      country: row.assigned_account.billing_country,
       role: row.assigned_account.account_role,
     },
     documents,

@@ -47,9 +47,9 @@ import { DossierFiles } from "./DossierFiles";
 import { QuotePositionsSection } from "./QuotePositionsSection";
 import { DossierProjectDialog } from "./DossierProjectDialog";
 import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
-import { AddressLink } from "@/components/crm/AddressLink";
 import { playLostCry } from "@/components/crm/lost-cry";
 import { playWinConfetti } from "@/components/crm/win-confetti";
+import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
 
 const today = new Date().toISOString().slice(0, 10);
 
@@ -84,22 +84,101 @@ function AcceptedQuoteName({ dossier }: { dossier: DossierDetail }) {
   );
 }
 
-function Fact({
-  label,
-  children,
-  testId,
-  status,
-}: {
+function clean(value: string | null | undefined) {
+  return value?.trim() ?? "";
+}
+
+type PartyLine = {
   label: string;
-  children: ReactNode;
+  field: string;
+  value?: string | null;
+  node?: ReactNode;
   testId?: string;
   status?: string;
+};
+
+type Place = {
+  street: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+};
+
+/** Street opens Google Maps. An empty street stays a dash, the same as on the project. */
+function streetLink(place: Place) {
+  const street = clean(place.street);
+  if (!street) return null;
+  const full = [place.street, place.postalCode, place.city, place.country].map((part) => clean(part)).filter(Boolean).join(", ");
+  const href = googleMapsSearchUrl(full);
+  if (!href) return street;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="underline decoration-[hsl(var(--tilo))] underline-offset-2">
+      {street}
+    </a>
+  );
+}
+
+function PartyLines({ lines, wide = false }: { lines: PartyLine[]; wide?: boolean }) {
+  const row = wide
+    ? "grid grid-cols-1 gap-0.5 border-t border-[hsl(215_14%_90%)] py-2 md:grid-cols-[11rem_minmax(0,1fr)] md:items-baseline md:gap-4"
+    : "grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2";
+  return (
+    <dl className={wide ? undefined : "space-y-1"}>
+      {lines.map((line) => {
+        const shown = clean(line.value);
+        const empty = !line.node && !shown;
+        return (
+          <div
+            key={line.field}
+            className={row}
+            data-field={line.field}
+            data-empty={empty ? "true" : "false"}
+            data-testid={line.testId}
+            data-dossier-status={line.status}
+          >
+            <dt className="text-sm text-muted-foreground md:text-[11px]">{line.label}</dt>
+            <dd className="min-w-0 text-base leading-snug md:text-[13px]">
+              {empty ? <span className="text-muted-foreground">—</span> : line.node ?? shown}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+const partyCell = "min-w-0 bg-white p-3 dark:bg-card";
+
+function PartyCard({
+  title,
+  testId,
+  className,
+  titleClassName = "text-xs font-medium",
+  heading = "h2",
+  actions,
+  children,
+}: {
+  title: ReactNode;
+  testId?: string;
+  className?: string;
+  titleClassName?: string;
+  heading?: "h2" | "h3";
+  actions?: ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <p className="flex flex-col gap-px leading-tight" data-testid={testId} data-dossier-status={status}>
-      <span className="text-sm leading-snug text-muted-foreground md:text-[0.72rem] md:leading-tight">{label}</span>
-      <span className="text-base leading-snug md:text-[0.95rem] md:leading-tight">{children}</span>
-    </p>
+    <div className={className}>
+      <CollapsibleBlock
+        title={title}
+        testId={testId}
+        heading={heading}
+        titleClassName={titleClassName}
+        className="space-y-2"
+        actions={actions}
+      >
+        {children}
+      </CollapsibleBlock>
+    </div>
   );
 }
 
@@ -188,6 +267,7 @@ export function DossierPanel({
   appointments?: DossierPlanningAppointment[];
 }) {
   const t = useTranslations("Sales");
+  const p = useTranslations("Sales.projectScreen");
   const router = useRouter();
   const quoteInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -278,6 +358,32 @@ export function DossierPanel({
     .map((quote) => quote.gross);
   const wonTotal = wonQuotesTotal(wonGrosses);
   const acceptedPrice = wonTotal == null ? null : shownPrice(wonTotal, t("noPrice"));
+  const choice = (value: string | null | undefined, prefix: string) => (
+    value && t.has(`${prefix}.${value}`) ? t(`${prefix}.${value}`) : ""
+  );
+  const customerPlace: Place = {
+    street: dossier.customer.street,
+    postalCode: dossier.customer.postalCode,
+    city: dossier.customer.city,
+    country: dossier.customer.country,
+  };
+  const sitePlace: Place = {
+    street: dossier.projectStreet,
+    postalCode: dossier.projectPostalCode,
+    city: dossier.projectCity,
+    country: dossier.projectCountry,
+  };
+  const currentStep = stepper.steps.find((step) => step.state === "current");
+  const statusLabel = currentStep ? t(`steps.${currentStep.id}`) : stepper.currentLabel;
+  const architect = dossier.architectName
+    ? `${dossier.architectName}${dossier.architectExternalId ? ` (${dossier.architectExternalId})` : ""}`
+    : "";
+  const addressLines = (prefix: string, place: Place): PartyLine[] => [
+    { label: t("address"), field: `${prefix}-street`, value: place.street, node: streetLink(place) ?? undefined },
+    { label: t("postalCode"), field: `${prefix}-postal`, value: place.postalCode },
+    { label: t("city"), field: `${prefix}-city`, value: place.city },
+    { label: t("country"), field: `${prefix}-country`, value: place.country },
+  ];
 
   return (
     <div className="space-y-3">
@@ -450,98 +556,186 @@ export function DossierPanel({
           </form>
         </DialogContent>
       </Dialog>
-      <section className="grid items-start gap-3 xl:grid-cols-2 [&>*]:min-w-0">
-        <CollapsibleBlock
-          title={t("customerAndDossier")}
-          titleClassName="text-sm font-medium"
-          className="tilo-frame space-y-2 p-3 text-sm xl:col-span-2"
-          actions={!dossier.terminal ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="rounded-full"
-              data-testid="edit-dossier-project"
-              onClick={() => setEditingProject(true)}
-            >
-              {t("editDossier")}
-            </Button>
-          ) : null}
-        >
-          <div className="grid gap-x-12 gap-y-1 lg:grid-cols-2">
-          <div className="space-y-1">
-          <Fact label={t("customer")}><Link className="underline-offset-4 hover:underline" href={`/crm/accounts/${dossier.customer.id}`}>{dossier.customer.name}</Link></Fact>
-          <Fact label={t("contactType")}>{dossier.customer.role && t.has(`roles.${dossier.customer.role}`) ? t(`roles.${dossier.customer.role}`) : "—"}</Fact>
-          <Fact label={t("email")}>{dossier.customer.email ?? "—"}</Fact>
-          <Fact label={t("phone")}>{dossier.customer.phone ?? "—"}</Fact>
-          <Fact label={t("gsm")}>{dossier.customer.mobile ?? "—"}</Fact>
-          <Fact label={t("vatNumber")} testId="dossier-vat-number">{dossier.customer.vat?.trim() ? dossier.customer.vat : "—"}</Fact>
-          <Fact label={t("vat")} testId="dossier-vat-choice">{dossier.customer.vatChoice && t.has(`vatChoice.${dossier.customer.vatChoice}`) ? t(`vatChoice.${dossier.customer.vatChoice}`) : "—"}</Fact>
-          <Fact label={t("address")}><AddressLink address={dossier.customer.address} /></Fact>
-          </div>
-          <div className="space-y-1">
-          <Fact label={t("projectNumber")}>{dossier.number ?? "—"}</Fact>
-          <Fact label={t("executionProjectNumber")} testId="execution-project-number">
-            {dossier.executionProjectNumber ? (
-              <Link className="underline-offset-4 hover:underline" href={`/projectleiding/projecten/${dossier.id}`}>
-                {dossier.executionProjectNumber}
-              </Link>
-            ) : (
-              "—"
-            )}
-          </Fact>
-          <Fact label={t("projectDescription")} testId="dossier-project-description">{dossier.name ?? "—"}</Fact>
-          <Fact label={t("seller")} testId="dossier-seller">{dossier.seller ?? "—"}</Fact>
-          <Fact label={t("architect")}>
-            {dossier.architectName
-              ? `${dossier.architectName}${dossier.architectExternalId ? ` (${dossier.architectExternalId})` : ""}`
-              : "—"}
-          </Fact>
-          <Fact label={t("projectGroup")} testId="dossier-project-group">{dossier.projectGroup && t.has(`groups.${dossier.projectGroup}`) ? t(`groups.${dossier.projectGroup}`) : "—"}</Fact>
-          <Fact label={t("priceRequestDate")}>{dossier.priceRequestDate ?? dossier.requestDate ?? "—"}</Fact>
-          <Fact label={t("siteAddress")}><AddressLink address={dossier.projectAddress} /></Fact>
-          <Fact label={t("status")} status={stepper.currentLabel}>{(() => { const current = stepper.steps.find((step) => step.state === "current"); return current ? t(`steps.${current.id}`) : stepper.currentLabel; })()}</Fact>
-          <label className="flex items-center gap-2 pt-1 text-[13px]" data-testid="projectleiding-action">
-            <input
-              type="checkbox"
-              className="size-3.5 accent-[hsl(var(--tilo))]"
-              checked={actionOn}
-              disabled={busy}
-              onChange={(event) => {
-                const next = event.target.checked;
-                setActionOn(next);
-                void (async () => {
-                  setBusy(true);
-                  setError(null);
-                  const saved = await setProjectleidingActionAction(dossier.id, next);
-                  setBusy(false);
-                  if (saved.error) {
-                    setActionOn(!next);
-                    setError(saved.error);
-                    return;
-                  }
+      <section className="tilo-frame overflow-hidden" data-testid="dossier-parties">
+        <div className="grid grid-cols-1 gap-px bg-[hsl(215_14%_84%)] md:grid-cols-2 xl:grid-cols-3 dark:bg-[hsl(210_8%_26%)]">
+          <PartyCard
+            title={p("groupProject")}
+            testId="dossier-project"
+            heading="h3"
+            titleClassName="text-sm font-medium md:text-[13px]"
+            className={`${partyCell} md:col-span-2 xl:col-span-1 xl:row-span-2`}
+            actions={!dossier.terminal ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-full"
+                data-testid="edit-dossier-project"
+                onClick={() => setEditingProject(true)}
+              >
+                {t("editDossier")}
+              </Button>
+            ) : null}
+          >
+            <PartyLines
+              wide
+              lines={[
+                { label: t("name"), field: "name", value: dossier.name, testId: "dossier-project-description" },
+                {
+                  label: t("customer"),
+                  field: "customer",
+                  value: dossier.customer.name,
+                  node: (
+                    <Link className="underline-offset-4 hover:underline" href={`/crm/accounts/${dossier.customer.id}`}>
+                      {dossier.customer.name}
+                    </Link>
+                  ),
+                },
+                { label: t("seller"), field: "seller", value: dossier.seller, testId: "dossier-seller" },
+                { label: p("type"), field: "type", value: choice(dossier.projectGroup, "groups"), testId: "dossier-project-group" },
+                { label: t("priceRequestDate"), field: "price-request-date", value: dossier.priceRequestDate ?? dossier.requestDate },
+                { label: t("projectNumber"), field: "project-number", value: dossier.number },
+                {
+                  label: t("executionProjectNumber"),
+                  field: "execution-project-number",
+                  value: dossier.executionProjectNumber,
+                  testId: "execution-project-number",
+                  node: dossier.executionProjectNumber ? (
+                    <Link className="underline-offset-4 hover:underline" href={`/projectleiding/projecten/${dossier.id}`}>
+                      {dossier.executionProjectNumber}
+                    </Link>
+                  ) : undefined,
+                },
+                { label: t("architect"), field: "architect", value: architect },
+                { label: t("status"), field: "status", value: statusLabel, status: stepper.currentLabel },
+              ]}
+            />
+            <label className="flex items-center gap-2 pt-1 text-[13px]" data-testid="projectleiding-action">
+              <input
+                type="checkbox"
+                className="size-3.5 accent-[hsl(var(--tilo))]"
+                checked={actionOn}
+                disabled={busy}
+                onChange={(event) => {
+                  const next = event.target.checked;
+                  setActionOn(next);
+                  void (async () => {
+                    setBusy(true);
+                    setError(null);
+                    const saved = await setProjectleidingActionAction(dossier.id, next);
+                    setBusy(false);
+                    if (saved.error) {
+                      setActionOn(!next);
+                      setError(saved.error);
+                      return;
+                    }
+                    router.refresh();
+                  })();
+                }}
+              />
+              <span>{t("projectleidingAction")}</span>
+            </label>
+            {dossier.lostReason && <p>{t("lostReasonLine", { reason: dossier.lostReason })}</p>}
+            {editingProject && (
+              <DossierProjectDialog
+                dossier={dossier}
+                lockSeller={lockSeller}
+                onClose={() => setEditingProject(false)}
+                onSaved={() => {
+                  setEditingProject(false);
                   router.refresh();
-                })();
-              }}
+                }}
+              />
+            )}
+          </PartyCard>
+          <PartyCard title={p("customerAddress")} testId="customer-address" className={partyCell}>
+            <PartyLines
+              lines={[
+                ...addressLines("customer", customerPlace),
+                { label: t("phone"), field: "customer-phone", value: dossier.customer.phone },
+                { label: t("gsm"), field: "customer-mobile", value: dossier.customer.mobile },
+              ]}
             />
-            <span>{t("projectleidingAction")}</span>
-          </label>
-          {dossier.lostReason && <p>{t("lostReasonLine", { reason: dossier.lostReason })}</p>}
-          </div>
-          </div>
-          {editingProject && (
-            <DossierProjectDialog
-              dossier={dossier}
-              lockSeller={lockSeller}
-              onClose={() => setEditingProject(false)}
-              onSaved={() => {
-                setEditingProject(false);
-                router.refresh();
-              }}
+          </PartyCard>
+          <PartyCard title={t("siteAddress")} testId="site-address" className={partyCell}>
+            <PartyLines lines={addressLines("site", sitePlace)} />
+          </PartyCard>
+          <PartyCard title={p("tabs.facturatie")} testId="billing-address" className={partyCell}>
+            <PartyLines
+              lines={[
+                { label: t("name"), field: "billing-name", value: dossier.customer.name },
+                ...addressLines("billing", customerPlace),
+              ]}
             />
+          </PartyCard>
+          <PartyCard title={p("tabs.contact")} testId="project-contact" className={partyCell}>
+            <PartyLines
+              lines={[
+                { label: t("email"), field: "customer-email", value: dossier.customer.email },
+                { label: t("vatNumber"), field: "customer-vat", value: dossier.customer.vat, testId: "dossier-vat-number" },
+                { label: t("vat"), field: "customer-vat-choice", value: choice(dossier.customer.vatChoice, "vatChoice"), testId: "dossier-vat-choice" },
+                { label: t("contactType"), field: "customer-role", value: choice(dossier.customer.role, "roles") },
+              ]}
+            />
+          </PartyCard>
+          <PartyCard title={t("followUp")} testId="dossier-follow-up" className={partyCell}>
+            <ul className="tilo-rows text-sm">
+              {dossier.channels.map((event) => (
+                <li key={event.id} className="py-2">
+                  {event.at} · {(event.channel === "EMAIL_OFFERTE" || event.channel === "EMAIL_SELLER") ? t("followUpChannels.EMAIL_SELLER") : t.has(`followUpChannels.${event.channel}`) ? t(`followUpChannels.${event.channel}`) : followUpChannelLabel(event.channel)} · {event.seller}
+                  {event.original ? ` · ${t("original")}` : ""}
+                  {event.note ? ` · ${event.note}` : ""}
+                </li>
+              ))}
+            </ul>
+            {!dossier.terminal && (
+              <form
+                className="mt-2 grid gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  const data = new FormData(form);
+                  void run(async () => {
+                    const saved = await addChannelAction(dossier.id, {
+                      channel: String(data.get("channel")) as RequestChannel,
+                      date: String(data.get("date")),
+                      note: String(data.get("note") ?? ""),
+                    });
+                    if (!saved.error) form.reset();
+                    return saved;
+                  });
+                }}
+              >
+                <select name="channel" aria-label={t("channel")} className="h-9 w-full rounded-md border bg-transparent px-2 text-sm" defaultValue="PHONE">
+                  {FOLLOW_UP_CHANNELS.map((item) => <option key={item} value={item}>{t(`followUpChannels.${item}`)}</option>)}
+                </select>
+                <Input name="date" type="date" defaultValue={today} required className="w-full" />
+                <Input name="note" placeholder={t("note")} className="w-full" />
+                <Button type="submit" variant="secondary" disabled={busy} className="w-fit">{t("addFollowUp")}</Button>
+              </form>
+            )}
+          </PartyCard>
+          {currentUserId && (
+            <PartyCard title={t("followUpTasks")} testId="dossier-tasks" className={partyCell}>
+              <FollowUpTasks
+                embed
+                key={taskQuoteId ?? "dossier"}
+                dossierId={dossier.id}
+                tasks={tasks}
+                assignees={assignees}
+                quotes={versions.map((quote) => ({ id: quote.id, name: quote.pdfName }))}
+                currentUserId={currentUserId}
+                canWrite={!dossier.terminal}
+                presetQuoteId={taskQuoteId}
+              />
+            </PartyCard>
           )}
-        </CollapsibleBlock>
-
+          <PartyCard title="Afspraken" testId="dossier-appointments-card" className={partyCell}>
+            <DossierPlanningAppointments bare appointments={appointments} testId="dossier-appointments" />
+          </PartyCard>
+        </div>
+      </section>
+      <section className="grid items-start gap-3 xl:grid-cols-2 [&>*]:min-w-0">
         <CollapsibleBlock
           title={t("quotes")}
           titleClassName="text-sm font-medium"
@@ -767,6 +961,7 @@ export function DossierPanel({
           </Dialog>
         </CollapsibleBlock>
 
+        <div className="min-w-0 xl:col-span-2">
         <DossierFiles
           dossierId={dossier.id}
           documents={dossier.documents}
@@ -774,64 +969,7 @@ export function DossierPanel({
           pendingAttachments={pendingAttachments}
           promptAttachments={promptAttachments}
         />
-
-        <DossierPlanningAppointments appointments={appointments} testId="dossier-appointments" />
-
-        <CollapsibleBlock
-          title={t("followUp")}
-          titleClassName="text-sm font-medium"
-          className={`tilo-frame min-w-0 space-y-3 p-3 text-sm ${currentUserId ? "" : "xl:col-span-2"}`}
-          bodyClassName="space-y-4"
-        >
-          <ul className="tilo-rows text-sm">
-            {dossier.channels.map((event) => (
-              <li key={event.id} className="py-2">
-                {event.at} · {(event.channel === "EMAIL_OFFERTE" || event.channel === "EMAIL_SELLER") ? t("followUpChannels.EMAIL_SELLER") : t.has(`followUpChannels.${event.channel}`) ? t(`followUpChannels.${event.channel}`) : followUpChannelLabel(event.channel)} · {event.seller}
-                {event.original ? ` · ${t("original")}` : ""}
-                {event.note ? ` · ${event.note}` : ""}
-              </li>
-            ))}
-          </ul>
-          {!dossier.terminal && (
-            <form
-              className="flex flex-wrap gap-2 items-end"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const form = event.currentTarget;
-                const data = new FormData(form);
-                void run(async () => {
-                  const saved = await addChannelAction(dossier.id, {
-                    channel: String(data.get("channel")) as RequestChannel,
-                    date: String(data.get("date")),
-                    note: String(data.get("note") ?? ""),
-                  });
-                  if (!saved.error) form.reset();
-                  return saved;
-                });
-              }}
-            >
-              <select name="channel" aria-label={t("channel")} className="h-9 rounded-md border bg-transparent px-2 text-sm" defaultValue="PHONE">
-                {FOLLOW_UP_CHANNELS.map((item) => <option key={item} value={item}>{t(`followUpChannels.${item}`)}</option>)}
-              </select>
-              <Input name="date" type="date" defaultValue={today} required className="w-40" />
-              <Input name="note" placeholder={t("note")} className="w-56" />
-              <Button type="submit" variant="secondary" disabled={busy}>{t("addFollowUp")}</Button>
-            </form>
-          )}
-        </CollapsibleBlock>
-
-        {currentUserId && (
-          <FollowUpTasks
-            key={taskQuoteId ?? "dossier"}
-            dossierId={dossier.id}
-            tasks={tasks}
-            assignees={assignees}
-            quotes={versions.map((quote) => ({ id: quote.id, name: quote.pdfName }))}
-            currentUserId={currentUserId}
-            canWrite={!dossier.terminal}
-            presetQuoteId={taskQuoteId}
-          />
-        )}
+        </div>
 
         <div className="min-w-0 xl:col-span-2">
         <QuotePositionsSection
