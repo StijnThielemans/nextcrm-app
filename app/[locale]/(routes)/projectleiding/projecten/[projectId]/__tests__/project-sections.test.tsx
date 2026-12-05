@@ -86,7 +86,7 @@ function expand(node: unknown): unknown {
   const el = node as El;
   if (typeof el.type === "function") {
     const name = (el.type as { name?: string }).name;
-    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock") {
+    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock" || name === "ProjectInhoud" || name === "ProjectFactuur") {
       if (name === "ProjectDossierFields") resetHooks();
       return expand((el.type as (props: unknown) => unknown)(el.props));
     }
@@ -230,28 +230,28 @@ describe("project dossier blocks", () => {
       if (typeof id === "string" && id.startsWith("project-section-")) sectionIds.push(id);
     });
 
-    expect(sectionIds.slice(0, 3)).toEqual([
+    expect(sectionIds.slice(0, 2)).toEqual([
       "project-section-algemeen",
       "project-section-plaatsing",
-      "project-section-planning",
     ]);
     expect(textOf(find(tree, (props) => props.id === "project-heading-algemeen"))).toBe("Algemeen");
-    expect(textOf(find(tree, (props) => props.id === "project-heading-plaatsing"))).toBe("Plaatsing");
-    expect(textOf(find(tree, (props) => props.id === "project-heading-planning"))).toBe("Planning");
+    expect(textOf(find(tree, (props) => props.id === "project-heading-plaatsing"))).toBe("Plaatsing · Planning · Dienst na verkoop");
 
     const algemeen = find(tree, (props) => props["data-testid"] === "project-panel-algemeen");
     expect(find(algemeen, (props) => props["data-testid"] === "project-dossier-fields")).toBeDefined();
     expect(find(algemeen, (props) => props["data-testid"] === "project-placement")).toBeUndefined();
     expect(find(algemeen, (props) => props["data-testid"] === "project-planning")).toBeUndefined();
-    expect(find(find(tree, (props) => props["data-testid"] === "project-panel-plaatsing"), (props) => props["data-testid"] === "project-placement")).toBeDefined();
-    expect(find(find(tree, (props) => props["data-testid"] === "project-panel-planning"), (props) => props["data-testid"] === "project-planning")).toBeDefined();
+    const plaatsing = find(tree, (props) => props["data-testid"] === "project-panel-plaatsing");
+    expect(find(plaatsing, (props) => props["data-testid"] === "project-placement")).toBeDefined();
+    expect(find(plaatsing, (props) => props["data-testid"] === "project-planning")).toBeDefined();
+    expect(find(plaatsing, (props) => props["data-testid"] === "project-part-service")).toBeDefined();
     expect(sectionIds).toEqual(expect.arrayContaining([
       "project-section-facturatie",
       "project-section-raamfiches",
       "project-section-positieoverzicht",
     ]));
     expect(textOf(find(tree, (props) => props.id === "project-heading-materiaallijst"))).toBe("Materiaallijst");
-    expect(textOf(find(tree, (props) => props.id === "project-heading-raamfiches"))).toBe("Raamfiches");
+    expect(textOf(find(tree, (props) => props.id === "project-heading-raamfiches"))).toBe("Raamfiches · Checklist na plaatsing · Vordering");
     expect(textOf(find(tree, (props) => props.id === "project-heading-positieoverzicht"))).toBe("Positieoverzicht");
     expect(textOf(find(tree, (props) => props.id === "project-heading-bestellingen"))).toBe("Bestellingen");
     expect(sectionIds).toEqual(expect.arrayContaining(["project-section-bestellingen"]));
@@ -262,20 +262,21 @@ describe("project dossier blocks", () => {
     expect(sectionIdsUnder(find(tree, (props) => props["data-testid"] === "project-column-left"))).toEqual([
       "project-section-bestanden",
       "project-section-positieoverzicht",
-      "project-section-raamfiches",
     ]);
     expect(sectionIdsUnder(find(tree, (props) => props["data-testid"] === "project-column-right"))).toEqual([
-      "project-section-inhoud",
       "project-section-materiaallijst",
-      "project-section-dienst-na-verkoop",
-      "project-section-vordering",
       "project-section-facturatie",
       "project-section-bestellingen",
-      "project-section-checklist-na-plaatsing",
       "project-section-taken",
       "project-section-comm",
       "project-section-subprojecten",
     ]);
+    const full = find(tree, (props) => props["data-testid"] === "project-column-full");
+    expect(String(full?.props.className)).toContain("md:col-span-2");
+    expect(sectionIdsUnder(full)).toEqual(["project-section-raamfiches"]);
+    expect(find(find(tree, (props) => props["data-testid"] === "project-parties"), (props) => props["data-testid"] === "project-inhoud")).toBeDefined();
+    expect(find(tree, (props) => props["data-testid"] === "project-factuur")?.props["data-empty"]).toBe("true");
+    expect(find(tree, (props) => props["data-testid"] === "facturatie-flow")).toBeUndefined();
     expect(sectionIds).not.toContain("project-section-notities");
   });
 
@@ -292,7 +293,6 @@ describe("project dossier blocks", () => {
       "project-section-bestanden",
       "project-section-notities",
       "project-section-positieoverzicht",
-      "project-section-raamfiches",
     ]);
   });
 });

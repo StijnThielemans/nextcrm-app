@@ -7,6 +7,7 @@ import {
   isTenDigitProjectNumber,
   parseProjectLeader,
   projectLeaderNameForUser,
+  projectsByLeader,
   summarizeProjectbox,
 } from "../projectbox";
 
@@ -81,5 +82,19 @@ describe("project leader names", () => {
     expect(summary.leaders.find((row) => row.name === "Van Holder Jens")?.count).toBe(2);
     expect(summary.leaders.find((row) => row.name === "De Boeck Jelle")?.count).toBe(0);
     expect(summary.unassigned).toBe(2);
+  });
+
+  it("lists every project leader and only the projects stored on that name", () => {
+    const grouped = projectsByLeader([
+      { id: "a", projectLeader: "Van Holder Jens" },
+      { id: "b", projectLeader: "Van Aerschot Johan" },
+      { id: "c", projectLeader: "Van Holder Jens" },
+      { id: "d", projectLeader: null },
+      { id: "e", projectLeader: "iemand anders" },
+    ]);
+    expect(grouped.map((row) => row.name)).toEqual([...PROJECT_LEADERS]);
+    expect(grouped.find((row) => row.name === "Van Holder Jens")?.projects.map((project) => project.id)).toEqual(["a", "c"]);
+    expect(grouped.find((row) => row.name === "De Boeck Jelle")?.projects).toEqual([]);
+    expect(grouped.flatMap((row) => row.projects).map((project) => project.id)).toEqual(["a", "c", "b"]);
   });
 });

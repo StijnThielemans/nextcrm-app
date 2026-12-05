@@ -686,3 +686,23 @@ export function withProjectleaderNote(
   }
   return found ? next : null;
 }
+
+/** Window numbers shared by fiches, the checklist and the vordering lines. Order follows the fiches. */
+export function ramenNummers(
+  fiches: readonly { number: string }[],
+  checklist: readonly { number: string }[],
+  lijnen: readonly { nummer: string }[],
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  function add(raw: string) {
+    const number = raw.trim();
+    if (!number || seen.has(number)) return;
+    seen.add(number);
+    out.push(number);
+  }
+  for (const fiche of fiches) add(fiche.number);
+  for (const row of checklist) add(row.number);
+  for (const line of lijnen) add(line.nummer);
+  return out;
+}

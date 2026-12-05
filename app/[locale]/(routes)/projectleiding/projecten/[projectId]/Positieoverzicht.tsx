@@ -41,7 +41,7 @@ function PdfPages({ file }: { file: PositieFile }) {
           src={`/api/crm/raamstudio/plan-page?documentId=${encodeURIComponent(file.id)}&page=${index + 1}&px=1536`}
           alt={`${file.name} pagina ${index + 1}`}
           data-positie-page={index + 1}
-          className="h-auto w-auto max-w-full rounded border bg-white"
+          className="h-auto w-full max-w-full rounded border bg-white"
         />
       ))}
       {pages > shown && (
@@ -63,7 +63,7 @@ function PositieFileView({ file }: { file: PositieFile }) {
         <img
           src={`/api/documents/${file.id}/file`}
           alt={file.name}
-          className="h-auto w-auto max-w-full rounded border bg-white"
+          className="h-auto w-full max-w-full rounded border bg-white"
         />
       )}
     </div>
@@ -71,13 +71,18 @@ function PositieFileView({ file }: { file: PositieFile }) {
 }
 
 export function Positieoverzicht({ files }: { files: PositieFile[] }) {
-  return (
-    <div data-testid="positieoverzicht" data-empty={files.length === 0 ? "true" : "false"} className="space-y-4">
-      {files.length === 0 ? (
+  if (files.length === 0) {
+    return (
+      <div data-testid="positieoverzicht" data-empty="true">
         <p className="text-[13px] text-muted-foreground">Geen positieoverzicht.</p>
-      ) : (
-        files.map((file) => <PositieFileView key={file.id} file={file} />)
-      )}
+      </div>
+    );
+  }
+  return (
+    <div data-testid="positieoverzicht" data-empty="false" className="aspect-[210/297] w-full overflow-y-auto">
+      <div className="space-y-4">
+        {files.map((file) => <PositieFileView key={file.id} file={file} />)}
+      </div>
     </div>
   );
 }

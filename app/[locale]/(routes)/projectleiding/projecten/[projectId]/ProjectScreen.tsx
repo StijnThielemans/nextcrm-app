@@ -22,10 +22,8 @@ import type { ServiceBlock } from "@/lib/service/data";
 import { OrderFollow } from "./OrderFollow";
 import { Positieoverzicht } from "./Positieoverzicht";
 import { Materiaallijst } from "./Materiaallijst";
-import { ChecklistNaPlaatsing, Raamfiches } from "./Raamfiches";
-import { FacturatieBlok } from "@/components/facturatie/FacturatieScherm";
-import { billingLabels } from "@/lib/facturatie/copy";
-import { VorderingWerkblad } from "./Vordering";
+import { Raamfiches } from "./Raamfiches";
+import { bedrag, toonDatum } from "@/lib/facturatie/voorbeelden";
 import { legeVordering, type VorderingView } from "@/lib/projectleiding/vordering";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
@@ -37,6 +35,70 @@ function text(value: string | null | undefined) {
 function planDate(value: string | null) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
   return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
+}
+
+function ProjectInhoud({ project, title, t }: { project: ProjectScreenData; title: string; t: SalesText }) {
+  return (
+    <CollapsibleBlock title={title} testId="project-inhoud" titleClassName="text-sm font-medium md:text-[13px]" className="space-y-1">
+      <div data-testid="project-quotes">
+        {project.quotes.length === 0 ? (
+          <p className="text-base text-muted-foreground md:text-[13px]">{t("noQuotes")}</p>
+        ) : (
+          <div className="space-y-3">
+            {project.quotes.map((quote) => (
+              <div key={quote.id} className="space-y-1" data-quote-name={quote.name}>
+                <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2">
+                  <div className="text-sm text-muted-foreground md:text-[11px]">{t("quote")}</div>
+                  <div className="min-w-0 text-base leading-snug md:text-[13px]">
+                    <OpenStoredFile kind="document" id={quote.pdfId} name={quote.name} mimeType="application/pdf" className="underline break-all">
+                      {quote.name}
+                    </OpenStoredFile>
+                    {quote.won && <span className="ml-2 text-sm font-medium md:text-[11px]">{t("won")}</span>}
+                  </div>
+                </div>
+                <GridValue label={t("date")} field={`quote-date-${quote.id}`} value={quote.date} />
+                <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2">
+                  <div className="text-sm text-muted-foreground md:text-[11px]">{t("grossTotal")}</div>
+                  <div className="min-w-0 text-base leading-snug tabular-nums md:text-[13px]" data-quote-gross={quote.id} data-total-bruto={quote.gross ?? ""}>
+                    {quote.gross == null ? t("noPrice") : euro(quote.gross)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </CollapsibleBlock>
+  );
+}
+
+function ProjectFactuur({ factuur }: { factuur: VorderingView["factuur"] }) {
+  if (!factuur) {
+    return (
+      <section className="tilo-frame p-3" data-testid="project-factuur" data-empty="true">
+        <p className="text-sm text-muted-foreground">—</p>
+      </section>
+    );
+  }
+  return (
+    <section className="tilo-frame space-y-2 p-3 text-sm" data-testid="project-factuur" data-empty="false">
+      <p>
+        <Link href={`/facturatie/aanmaken?factuur=${factuur.id}`} className="underline-offset-4 hover:underline" data-testid="project-factuur-nummer">
+          {factuur.nummer}
+        </Link>
+        {" · "}{factuur.status}{" · "}{factuur.klant}
+      </p>
+      <p className="text-muted-foreground">{toonDatum(factuur.datum)}</p>
+      <ul className="space-y-1">
+        {factuur.regels.map((regel) => (
+          <li key={`${factuur.id}-${regel.artikel}`}>{regel.omschrijving}</li>
+        ))}
+      </ul>
+      {factuur.vastBedragCent != null && (
+        <p className="tabular-nums" data-testid="project-factuur-bedrag">{bedrag(factuur.vastBedragCent)}</p>
+      )}
+    </section>
+  );
 }
 
 function BlockTitle({ children }: { children: ReactNode }) {
@@ -178,11 +240,12 @@ function ProjectSections({
   sections,
 }: {
   before?: ReactNode;
-  sections: { id: string; label: string; content: ReactNode; wide?: boolean; column?: "left" | "right"; plain?: boolean }[];
+  sections: { id: string; label: string; content: ReactNode; wide?: boolean; column?: "left" | "right" | "full"; plain?: boolean }[];
 }) {
   const top = sections.filter((section) => !section.column);
   const left = sections.filter((section) => section.column === "left");
   const right = sections.filter((section) => section.column === "right");
+  const full = sections.filter((section) => section.column === "full");
   const block = (section: (typeof sections)[number]) => (
     section.plain ? (
       <div key={section.id} className="tilo-frame min-w-0 p-3" data-testid={`project-section-${section.id}`}>
@@ -216,6 +279,9 @@ function ProjectSections({
         <div className="min-w-0 space-y-3" data-testid="project-column-right">
           {right.map(block)}
         </div>
+        <div className="min-w-0 space-y-3 md:col-span-2" data-testid="project-column-full">
+          {full.map(block)}
+        </div>
       </div>
     </div>
   );
@@ -244,8 +310,6 @@ export async function ProjectScreen({
 }) {
   const t = await getTranslations("Sales");
   const p = await getTranslations("Sales.projectScreen");
-  const billing = await getTranslations("Billing");
-  const invoiceLabels = billing.has("exact") ? billingLabels(billing as unknown as (key: string) => string) : undefined;
   const status = t.has(`steps.${project.status}`) ? t(`steps.${project.status}`) : project.status;
   const group = choiceLabel(project.projectGroup, "groups", t);
   const customer = project.customerAddress;
@@ -312,10 +376,15 @@ export async function ProjectScreen({
       </header>
 
       <section className="tilo-frame" data-testid="project-parties">
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:col-span-2 xl:col-span-1 xl:row-span-2 xl:border-b-0 xl:border-r">
+        <div className="grid grid-cols-1 border-b border-[hsl(215_14%_84%)] md:grid-cols-3">
+          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:border-b-0 md:border-r">
             <ProjectIdentity project={project} group={group} customerName={customerName} t={t} p={p} />
           </div>
+          <div className="p-3 md:col-span-2">
+            <ProjectInhoud project={project} title={p("tabs.content")} t={t} />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4">
           <div className="border-b border-[hsl(215_14%_84%)] p-3 md:border-r">
             <AddressLines
               title={p("customerAddress")}
@@ -386,13 +455,7 @@ export async function ProjectScreen({
                 frameColor={project.frameColor}
               />
             )}
-          />
-        )}
-        sections={[
-          {
-            id: "planning",
-            label: p("tabs.planning"),
-            content: (
+            planning={(
               <section className="tilo-frame space-y-3 p-3" data-testid="project-planning">
                 <DossierPlanningAppointments appointments={appointments} testId="project-appointments" />
                 <PlanningWorkDays
@@ -407,8 +470,17 @@ export async function ProjectScreen({
                   <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
                 </div>
               </section>
-            ),
-          },
+            )}
+            service={(
+              <ServiceDossierBlock
+                rows={serviceDossiers?.rows ?? []}
+                openCount={serviceDossiers?.openCount ?? 0}
+                newHref={`/dienst-na-verkoop/dossiers/nieuw?project=${project.id}${project.customerId ? `&account=${project.customerId}` : ""}&origin=site`}
+              />
+            )}
+          />
+        )}
+        sections={[
           {
             id: "bestanden",
             column: "left",
@@ -445,8 +517,8 @@ export async function ProjectScreen({
           },
           {
             id: "raamfiches",
-            column: "left",
-            label: p.has("windowSheets") ? p("windowSheets") : "Raamfiches",
+            column: "full",
+            label: `${p.has("windowSheets") ? p("windowSheets") : "Raamfiches"} · ${p.has("checklist") ? p("checklist") : "Checklist na plaatsing"} · ${p.has("vordering.title") ? p("vordering.title") : "Vordering"}`,
             content: (
               <Raamfiches
                 projectId={project.id}
@@ -454,43 +526,8 @@ export async function ProjectScreen({
                 projectNumber={project.projectNumber}
                 board={raamfiches}
                 locked={project.status === "VERLOREN"}
+                vordering={sheet}
               />
-            ),
-          },
-          {
-            id: "inhoud",
-            column: "right",
-            label: p("tabs.content"),
-            content: (
-              <section className="tilo-frame p-3" data-testid="project-quotes">
-                <BlockTitle>{t("quotes")}</BlockTitle>
-                {project.quotes.length === 0 ? (
-                  <p className="text-base text-muted-foreground md:text-[13px]">{t("noQuotes")}</p>
-                ) : (
-                  <div className="space-y-3">
-                    {project.quotes.map((quote) => (
-                      <div key={quote.id} className="space-y-1" data-quote-name={quote.name}>
-                        <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2">
-                          <div className="text-sm text-muted-foreground md:text-[11px]">{t("quote")}</div>
-                          <div className="min-w-0 text-base leading-snug md:text-[13px]">
-                            <OpenStoredFile kind="document" id={quote.pdfId} name={quote.name} mimeType="application/pdf" className="underline break-all">
-                              {quote.name}
-                            </OpenStoredFile>
-                            {quote.won && <span className="ml-2 text-sm font-medium md:text-[11px]">{t("won")}</span>}
-                          </div>
-                        </div>
-                        <GridValue label={t("date")} field={`quote-date-${quote.id}`} value={quote.date} />
-                        <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2">
-                          <div className="text-sm text-muted-foreground md:text-[11px]">{t("grossTotal")}</div>
-                          <div className="min-w-0 text-base leading-snug tabular-nums md:text-[13px]" data-quote-gross={quote.id} data-total-bruto={quote.gross ?? ""}>
-                            {quote.gross == null ? t("noPrice") : euro(quote.gross)}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
             ),
           },
           {
@@ -507,34 +544,10 @@ export async function ProjectScreen({
             ),
           },
           {
-            id: "dienst-na-verkoop",
-            column: "right",
-            label: "Dienst na verkoop",
-            content: (
-              <ServiceDossierBlock
-                rows={serviceDossiers?.rows ?? []}
-                openCount={serviceDossiers?.openCount ?? 0}
-                newHref={`/dienst-na-verkoop/dossiers/nieuw?project=${project.id}${project.customerId ? `&account=${project.customerId}` : ""}&origin=site`}
-              />
-            ),
-          },
-          {
-            id: "vordering",
-            column: "right",
-            label: p.has("vordering.title") ? p("vordering.title") : "Vordering",
-            content: <VorderingWerkblad view={sheet} />,
-          },
-          {
             id: "facturatie",
             column: "right",
             label: p("tabs.facturatie"),
-            content: (
-              <FacturatieBlok
-                scope={{ soort: "project", naam: project.projectNumber }}
-                labels={invoiceLabels}
-                concepten={sheet.factuur ? [sheet.factuur] : []}
-              />
-            ),
+            content: <ProjectFactuur factuur={sheet.factuur} />,
           },
           {
             id: "bestellingen",
@@ -548,19 +561,6 @@ export async function ProjectScreen({
                   locked={project.status === "VERLOREN"}
                 />
               </section>
-            ),
-          },
-          {
-            id: "checklist-na-plaatsing",
-            column: "right",
-            label: p.has("checklist") ? p("checklist") : "Checklist na plaatsing",
-            content: (
-              <ChecklistNaPlaatsing
-                projectId={project.id}
-                rows={raamfiches.checklist}
-                locked={project.status === "VERLOREN" || raamfiches.status === "missing-file" || raamfiches.status === "unreadable"}
-                status={raamfiches.status}
-              />
             ),
           },
           {

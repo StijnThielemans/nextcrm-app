@@ -1,4 +1,4 @@
-import { raamfichesFromPayload, planPagesToMeasure, withProjectleaderNote } from "../raamfiches";
+import { raamfichesFromPayload, planPagesToMeasure, ramenNummers, withProjectleaderNote } from "../raamfiches";
 import type { PhotoAnnotation } from "../werffoto-numbering";
 
 const plans = [
@@ -202,5 +202,13 @@ describe("raamfiches from a calculatie project", () => {
       { number: "0.1", note: "maat", projectleader_note: "nakijken" },
     ]);
     expect(withProjectleaderNote(renovation, "0.2", "ergens")).toBeNull();
+  });
+
+  it("keeps fiche, checklist and vordering lines on the same number", () => {
+    expect(ramenNummers(
+      [{ number: "0.2" }, { number: "0.1" }],
+      [{ number: "0.1" }, { number: "0.3" }],
+      [{ nummer: "0.1" }, { nummer: "0.4" }],
+    )).toEqual(["0.2", "0.1", "0.3", "0.4"]);
   });
 });

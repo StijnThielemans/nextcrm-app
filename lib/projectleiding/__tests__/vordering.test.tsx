@@ -15,6 +15,22 @@ import {
   staatVanInvoer,
 } from "../vordering";
 
+jest.mock("@prisma/client", () => ({
+  Prisma: {
+    Decimal: class Decimal {
+      n: number;
+      constructor(value: unknown) {
+        this.n = Number(value);
+      }
+      gt(other: { n?: number }) {
+        return this.n > Number(other?.n ?? other);
+      }
+      toFixed(digits: number) {
+        return this.n.toFixed(digits);
+      }
+    },
+  },
+}));
 jest.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
 }));

@@ -152,10 +152,14 @@ export function ProjectDossierFields({
   project,
   product,
   extra,
+  planning,
+  service,
 }: {
   project: ProjectScreenData;
   product: ReactNode;
   extra?: ReactNode;
+  planning?: ReactNode;
+  service?: ReactNode;
 }) {
   const p = useTranslations("Sales.projectScreen");
   const router = useRouter();
@@ -365,7 +369,13 @@ export function ProjectDossierFields({
         </section>
       </Block>
 
-      <Block id="plaatsing" label={p("groupPlacement")}>
+      <Block id="plaatsing" label={`${p("groupPlacement")} · ${p("tabs.planning")} · Dienst na verkoop`} wide>
+        <div className="space-y-3">
+        <div data-testid="project-part-plaatsing">
+        <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+          {p("groupPlacement")}
+        </h3>
         <section className="tilo-frame space-y-1 p-3" data-testid="project-placement">
           <div className={line} data-field="installation-date" data-empty={placed ? "false" : "true"}>
             <div className={labelClass}>{p("installationDate")}</div>
@@ -424,6 +434,18 @@ export function ProjectDossierFields({
           <Flag label={p("trafficSigns")} field="traffic-signs" checked={draft.trafficSigns} disabled={pending} onChange={(trafficSigns) => edit({ trafficSigns }, true, "plaatsing")} />
           {blockError("plaatsing")}
         </section>
+        </div>
+        <div data-testid="project-part-planning">
+          <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+            <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+            {p("tabs.planning")}
+          </h3>
+          {planning}
+        </div>
+        <div data-testid="project-part-service">
+          {service}
+        </div>
+        </div>
       </Block>
     </>
   );
