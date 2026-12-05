@@ -85,7 +85,7 @@ export function QuotePositionsSection({ dossierId, quotes }: { dossierId: string
       {status === "empty" && <p className="text-sm" data-quote-positions-none="">{t("positions.noPositions")}</p>}
       {status === "error" && <p className="text-sm text-destructive" role="status">{t("positions.loadFailed")}</p>}
       {status === "ready" && (
-        <ul className="grid w-full grid-cols-1 items-start justify-items-start gap-2 xl:grid-cols-2">
+        <ul className="grid w-full grid-cols-1 items-start justify-items-start gap-2">
           {positions.map((position) => {
             const title = position.title !== position.number ? position.title : "";
             return (
