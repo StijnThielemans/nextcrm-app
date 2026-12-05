@@ -1,13 +1,17 @@
 "use client";
 
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Link } from "@/i18n/navigation";
 import {
   GOOGLE_TILE,
   GOOGLE_VIEW_H,
   GOOGLE_VIEW_W,
+  cameraToward,
+  clampGoogleZoom,
   googleMapView,
+  nextWheelZoom,
   pixelToGeo,
+  wheelPixels,
   worldPixel,
   type GoogleMapCamera,
 } from "@/lib/service/google-map";
@@ -77,10 +81,41 @@ export function GoogleServiceMap({ markers, copy = MAP_HOVER_COPY }: { markers: 
   const drag = useRef<{ x: number; y: number; lat: number; lng: number } | null>(null);
   const placed = new Map(view.markers.map((marker) => [marker.id, marker]));
 
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
   function zoomBy(delta: number) {
-    const zoom = Math.min(14, Math.max(6, view.zoom + delta));
+    const zoom = clampGoogleZoom(view.zoom + delta);
     setCamera({ zoom, lat: view.centerLat, lng: view.centerLng });
   }
+
+  useEffect(() => {
+    const node = frame.current;
+    if (!node) return;
+    let pending = 0;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const box = node.getBoundingClientRect();
+      if (box.width < 1 || box.height < 1) return;
+      pending += wheelPixels(event.deltaY, event.deltaMode);
+      const current = viewRef.current;
+      const stepped = nextWheelZoom(current.zoom, pending);
+      pending = stepped.rest;
+      if (stepped.zoom === current.zoom) return;
+      const cursorX = ((event.clientX - box.left) / box.width) * GOOGLE_VIEW_W;
+      const cursorY = ((event.clientY - box.top) / box.height) * GOOGLE_VIEW_H;
+      setCamera(cameraToward(
+        { zoom: current.zoom, lat: current.centerLat, lng: current.centerLng },
+        GOOGLE_VIEW_W,
+        GOOGLE_VIEW_H,
+        cursorX,
+        cursorY,
+        stepped.zoom,
+      ));
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, []);
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest("a, button")) return;

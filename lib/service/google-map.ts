@@ -2,6 +2,9 @@
 export const GOOGLE_TILE = 256;
 export const GOOGLE_VIEW_W = 960;
 export const GOOGLE_VIEW_H = 640;
+export const GOOGLE_ZOOM_MIN = 6;
+export const GOOGLE_ZOOM_MAX = 14;
+const WHEEL_STEP = 80;
 
 export type GeoPoint = { id: string; lat: number; lng: number };
 
@@ -113,4 +116,42 @@ export function googleMapView(
   }
   const fallback = worldPixel(51.05, 4.4, 6);
   return sceneAt(source, 6, fallback, width, height);
+}
+
+export function clampGoogleZoom(zoom: number): number {
+  return Math.min(GOOGLE_ZOOM_MAX, Math.max(GOOGLE_ZOOM_MIN, zoom));
+}
+
+/** Pixel distance of one wheel event. One mouse notch is about one zoom level. */
+export function wheelPixels(deltaY: number, deltaMode: number): number {
+  if (deltaMode === 1) return deltaY * 16;
+  if (deltaMode === 2) return deltaY * GOOGLE_VIEW_H;
+  return deltaY;
+}
+
+/** Scroll down zooms out. Small trackpad deltas accumulate until they make one level. */
+export function nextWheelZoom(zoom: number, accumulatedPixels: number): { zoom: number; rest: number } {
+  if (Math.abs(accumulatedPixels) < WHEEL_STEP) return { zoom, rest: accumulatedPixels };
+  const levels = Math.trunc(accumulatedPixels / WHEEL_STEP);
+  return { zoom: clampGoogleZoom(zoom - levels), rest: accumulatedPixels - levels * WHEEL_STEP };
+}
+
+/** The place under the cursor stays under the cursor when the zoom changes. */
+export function cameraToward(
+  camera: GoogleMapCamera,
+  viewWidth: number,
+  viewHeight: number,
+  cursorX: number,
+  cursorY: number,
+  nextZoom: number,
+): GoogleMapCamera {
+  const zoom = clampGoogleZoom(nextZoom);
+  if (zoom === camera.zoom) return { zoom: camera.zoom, lat: camera.lat, lng: camera.lng };
+  const center = worldPixel(camera.lat, camera.lng, camera.zoom);
+  const worldX = center.x - viewWidth / 2 + cursorX;
+  const worldY = center.y - viewHeight / 2 + cursorY;
+  const geo = pixelToGeo(worldX, worldY, camera.zoom);
+  const next = worldPixel(geo.lat, geo.lng, zoom);
+  const nextCenter = pixelToGeo(next.x - cursorX + viewWidth / 2, next.y - cursorY + viewHeight / 2, zoom);
+  return { zoom, lat: nextCenter.lat, lng: nextCenter.lng };
 }
