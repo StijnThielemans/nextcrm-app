@@ -1,3 +1,4 @@
+import { calendarDate } from "./dashboard-period";
 import { dossierInProjectbox } from "./projectbox";
 import type { PlanningGoogleBoardStatus } from "./planning-google-types";
 
@@ -17,10 +18,33 @@ export const BOARD_TITLE: Record<PlanningBoardId, string> = {
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const JOB_ID = /^(chassis|glass|office|manual|service):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
-const WEEKDAYS = ["zo", "ma", "di", "wo", "do", "vr", "za"] as const;
-const WEEKDAYS_LONG = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"] as const;
-const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"] as const;
-const MONTHS_LONG = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"] as const;
+type CalendarLocale = "nl" | "fr" | "en";
+
+function calendarLocale(locale?: string): CalendarLocale {
+  if (locale === "fr" || locale === "en") return locale;
+  return "nl";
+}
+
+const WEEKDAYS: Record<CalendarLocale, readonly string[]> = {
+  nl: ["zo", "ma", "di", "wo", "do", "vr", "za"],
+  fr: ["di", "lu", "ma", "me", "je", "ve", "sa"],
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+};
+const WEEKDAYS_LONG: Record<CalendarLocale, readonly string[]> = {
+  nl: ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"],
+  fr: ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
+  en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+};
+const MONTHS: Record<CalendarLocale, readonly string[]> = {
+  nl: ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"],
+  fr: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+};
+const MONTHS_LONG: Record<CalendarLocale, readonly string[]> = {
+  nl: ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"],
+  fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+};
 
 /** Visible Outlook ruler. These minutes are display-only and are never written back. */
 export const PLANNING_GRID_START = 6 * 60;
@@ -62,7 +86,7 @@ export function dateKey(value: Date | null | undefined): string | null {
 }
 
 export function todayIso(now = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return calendarDate(now);
 }
 
 export function addDays(iso: string, days: number): string {
@@ -202,29 +226,31 @@ export function monthGridDays(iso: string): string[] {
   return days;
 }
 
-export function formatDayParts(iso: string): { weekday: string; day: string; month: string; year: string } {
+export function formatDayParts(iso: string, locale?: string): { weekday: string; day: string; month: string; year: string } {
+  const language = calendarLocale(locale);
   const month = Number(iso.slice(5, 7));
   return {
-    weekday: WEEKDAYS[weekdayIndex(iso)],
+    weekday: WEEKDAYS[language][weekdayIndex(iso)] ?? "",
     day: String(Number(iso.slice(8, 10))),
-    month: MONTHS[month - 1],
+    month: MONTHS[language][month - 1] ?? "",
     year: iso.slice(0, 4),
   };
 }
 
-export function formatDayLong(iso: string): { weekday: string; day: string; month: string; year: string } {
+export function formatDayLong(iso: string, locale?: string): { weekday: string; day: string; month: string; year: string } {
+  const language = calendarLocale(locale);
   const month = Number(iso.slice(5, 7));
   return {
-    weekday: WEEKDAYS_LONG[weekdayIndex(iso)] ?? "",
+    weekday: WEEKDAYS_LONG[language][weekdayIndex(iso)] ?? "",
     day: String(Number(iso.slice(8, 10))),
-    month: MONTHS_LONG[month - 1] ?? "",
+    month: MONTHS_LONG[language][month - 1] ?? "",
     year: iso.slice(0, 4),
   };
 }
 
-function formatRangeTitle(startIso: string, endIso: string): string {
-  const start = formatDayLong(startIso);
-  const end = formatDayLong(endIso);
+function formatRangeTitle(startIso: string, endIso: string, locale?: string): string {
+  const start = formatDayLong(startIso, locale);
+  const end = formatDayLong(endIso, locale);
   if (start.month === end.month && start.year === end.year) {
     return `${start.day} - ${end.day} ${start.month} ${start.year}`;
   }
@@ -235,22 +261,22 @@ function formatRangeTitle(startIso: string, endIso: string): string {
 }
 
 /** Outlook range, for example "23 - 29 november 2026". */
-export function formatWeekTitle(monday: string): string {
-  return formatRangeTitle(monday, addDays(monday, 6));
+export function formatWeekTitle(monday: string, locale?: string): string {
+  return formatRangeTitle(monday, addDays(monday, 6), locale);
 }
 
 /** Monday–Friday of that week, for example "23 - 27 november 2026". */
-export function formatWorkWeekTitle(monday: string): string {
-  return formatRangeTitle(monday, addDays(monday, 4));
+export function formatWorkWeekTitle(monday: string, locale?: string): string {
+  return formatRangeTitle(monday, addDays(monday, 4), locale);
 }
 
-export function formatMonthTitle(iso: string): string {
-  const day = formatDayLong(firstOfMonth(iso));
+export function formatMonthTitle(iso: string, locale?: string): string {
+  const day = formatDayLong(firstOfMonth(iso), locale);
   return `${day.month} ${day.year}`;
 }
 
-export function formatOutlookDayTitle(iso: string): string {
-  const day = formatDayLong(iso);
+export function formatOutlookDayTitle(iso: string, locale?: string): string {
+  const day = formatDayLong(iso, locale);
   return `${day.day} ${day.month} ${day.year}`;
 }
 

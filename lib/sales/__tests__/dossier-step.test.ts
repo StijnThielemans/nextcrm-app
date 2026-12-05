@@ -1,4 +1,4 @@
-import { buildDossierStepper, currentDossierStep, statusAfterReopen } from "../dossier-step";
+import { buildDossierStepper, currentDossierStep, latestSentAt, statusAfterReopen, stepperForDossier } from "../dossier-step";
 
 const now = new Date("2026-11-19T15:00:00.000Z");
 
@@ -42,12 +42,30 @@ describe("dossier status stepper", () => {
   });
 
   it("reaches Opvolging when the send date is 14 calendar days ago and the dossier is still open", () => {
-    expect(labels({ hasDocuments: true, sentAt: "2026-11-05T23:59:00.000Z", status: "OFFERTE_VERSTUURD" }).current).toBe("Opvolging");
+    expect(labels({ hasDocuments: true, sentAt: "2026-11-05T10:00:00.000Z", status: "OFFERTE_VERSTUURD" }).current).toBe("Opvolging");
     expect(labels({ hasDocuments: false, sentAt: "2026-11-04T08:00:00.000Z", status: "OFFERTE_VERSTUURD" }).current).toBe("Opvolging");
   });
 
   it("stays on Offerte verstuurd on day 13", () => {
     expect(labels({ hasDocuments: true, sentAt: "2026-11-06T00:01:00.000Z", status: "OFFERTE_VERSTUURD" }).current).toBe("Offerte verstuurd");
+  });
+
+  it("counts the Brussels day, so 23:59 UTC is already the next morning", () => {
+    expect(labels({ hasDocuments: true, sentAt: "2026-11-05T23:59:00.000Z", status: "OFFERTE_VERSTUURD" }).current).toBe("Offerte verstuurd");
+  });
+
+  it("follows the latest send for both the dossier step and the dashboard", () => {
+    const sends = [
+      { sentAt: "2026-11-01T10:00:00.000Z" },
+      { sentAt: "2026-11-05T10:00:00.000Z" },
+    ];
+    expect(latestSentAt(sends)).toBe("2026-11-05T10:00:00.000Z");
+    expect(stepperForDossier({
+      documents: [{}],
+      sends,
+      status: "OFFERTE_VERSTUURD",
+      projectCreated: false,
+    }, now).currentLabel).toBe("Opvolging");
   });
 
   it("shows Verloren as the last step and does not add Project maken", () => {

@@ -20,12 +20,14 @@ export type DateRange = { start: string; end: string };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function calendarDate(date: Date, timeZone = DASHBOARD_TIME_ZONE): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
-    day: "numeric",
-  }).format(date);
+    day: "2-digit",
+  }).formatToParts(date);
+  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${value("year")}-${value("month").padStart(2, "0")}-${value("day").padStart(2, "0")}`;
 }
 
 export function instantDate(iso: string | null | undefined, timeZone = DASHBOARD_TIME_ZONE): string | null {

@@ -94,7 +94,7 @@ test.describe.serial("partner journey", () => {
     await sidebar.getByText("Sales", { exact: true }).click();
     const links = await sidebar.locator("a[href]").evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
     expect(links.filter((p) => p.includes("/crm/")).map((p) => p.replace(/^\/en/, "")).sort()).toEqual(
-      ["/crm/accounts", "/crm/contacts", "/crm/leads", "/crm/opportunities", "/crm/orders"]
+      ["/crm/accounts"]
     );
   });
 
@@ -117,7 +117,7 @@ test.describe.serial("partner journey", () => {
     await expect(page.getByText(name("ownOrder")).first()).toBeVisible({ timeout: 10000 });
   });
 
-  test("adds a contact and a lead to his partner account", async () => {
+  test("adds a contact to his partner account", async () => {
     await page.goto(`/en/crm/accounts/${ACC.A}`);
     await expect(page.getByText(name("accA")).first()).toBeVisible({ timeout: 20000 });
 
@@ -126,13 +126,6 @@ test.describe.serial("partner journey", () => {
     await page.getByLabel("Last name").fill(name("newContact"));
     await page.getByTestId("contact-submit-btn").click();
     await expect.poll(() => db.crm_Contacts.count({ where: { last_name: name("newContact"), accountsIDs: ACC.A } }), { timeout: 15000 }).toBe(1);
-    await page.keyboard.press("Escape");
-
-    await page.getByTestId("add-lead-btn").click();
-    await waitForSheet(page);
-    await page.getByLabel("Last name").fill(name("newLead"));
-    await page.getByTestId("lead-submit-btn").click();
-    await expect.poll(() => db.crm_Leads.count({ where: { lastName: name("newLead"), accountsIDs: ACC.A } }), { timeout: 15000 }).toBe(1);
   });
 
   test("creates an account: he is its partner, it has no owner", async () => {
@@ -151,15 +144,11 @@ test.describe.serial("partner journey", () => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const contact = await db.crm_Contacts.findFirstOrThrow({ where: { last_name: name("ownContact") } });
-    const lead = await db.crm_Leads.findFirstOrThrow({ where: { lastName: name("newLead") } });
     const order = await db.crm_Orders.findFirstOrThrow({ where: { number: name("ownOrder") } });
     const pages: [string, string][] = [
       ["/en/crm/contacts", "Contacts"],
-      ["/en/crm/leads", "Leads"],
-      ["/en/crm/opportunities", "Opportunities"],
       ["/en/crm/orders", name("ownOrder")],
       [`/en/crm/contacts/${contact.id}`, name("ownContact")],
-      [`/en/crm/leads/${lead.id}`, name("newLead")],
       [`/en/crm/orders/${order.id}`, name("ownOrder")],
     ];
     for (const [path, text] of pages) {

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import {
   ACTIES,
@@ -33,6 +33,16 @@ import {
   type VoorbeeldFactuur,
 } from "@/lib/facturatie/voorbeelden";
 
+const BillingLabelsContext = createContext<BillingLabels | undefined>(undefined);
+
+function columnName(kolom: FacturatieKolom, labels?: BillingLabels) {
+  return labels?.column?.[kolom.key] ?? kolom.label;
+}
+
+function screenTitle(id: FacturatieStap, fallback: string, labels?: BillingLabels) {
+  return labels?.title?.[id] ?? fallback;
+}
+
 const veld =
   "h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-white px-2 text-base outline-none focus:border-[hsl(var(--tilo))] md:h-8 md:text-sm";
 
@@ -58,28 +68,42 @@ function actieHref(stap: FacturatieStap, actie: FacturatieActie) {
   return `${href}?actie=${actie}`;
 }
 
+export type BillingLabels = {
+  exact?: string;
+  title?: Partial<Record<FacturatieStap, string>>;
+  column?: Partial<Record<string, string>>;
+  tile?: Partial<Record<string, string>>;
+  action?: Partial<Record<string, string>>;
+  bucket?: Partial<Record<string, string>>;
+};
+
 export function FacturatieScherm({
   stap,
   actie,
   compact = false,
   scope,
+  labels,
 }: {
   stap: FacturatieStap;
   actie?: string;
   compact?: boolean;
   scope?: FacturatieScope;
+  labels?: BillingLabels;
 }) {
   const scherm = schermVan(stap);
-  const melding = actie && isFacturatieActie(actie) ? ACTIES[actie] : null;
+  const exact = labels?.exact ?? EXACT_KOPPELING;
+  const title = labels?.title?.[stap] ?? scherm.title;
+  const melding = actie && isFacturatieActie(actie) ? (labels?.action?.[actie] ?? ACTIES[actie]) : null;
   const toonLijst = stap !== "aanmaken" && stap !== "creditnota";
 
   return (
+    <BillingLabelsContext.Provider value={labels}>
     <div className="space-y-3" data-testid={compact ? "facturatie-blok" : "facturatie"} data-stap={stap}>
       {compact ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">
             {scope ? `Voor ${scope.soort === "project" ? "project" : "dossier"} ${scope.naam}. ` : null}
-            {EXACT_KOPPELING}
+            {exact}
           </p>
           <Link href="/facturatie" className="text-sm font-medium text-[hsl(var(--tilo-ink))] underline-offset-4 hover:underline">
             Naar Facturatie
@@ -92,10 +116,10 @@ export function FacturatieScherm({
             <h1 className="flex min-w-0 items-center gap-2 text-lg font-semibold">
               <span aria-hidden className="h-4 w-[3px] rounded-full bg-[hsl(var(--tilo))]" />
               Facturatie
-              <span className="font-normal text-muted-foreground">· {scherm.title}</span>
+              <span className="font-normal text-muted-foreground">· {title}</span>
             </h1>
           </div>
-          <p className="max-w-3xl text-sm text-muted-foreground">{EXACT_KOPPELING}</p>
+          <p className="max-w-3xl text-sm text-muted-foreground">{exact}</p>
         </header>
       )}
 
@@ -140,14 +164,16 @@ export function FacturatieScherm({
         />
       )}
     </div>
+    </BillingLabelsContext.Provider>
   );
 }
 
-export function FacturatieBlok({ scope }: { scope: FacturatieScope }) {
-  return <FacturatieScherm stap="overzicht" compact scope={scope} />;
+export function FacturatieBlok({ scope, labels }: { scope: FacturatieScope; labels?: BillingLabels }) {
+  return <FacturatieScherm stap="overzicht" compact scope={scope} labels={labels} />;
 }
 
 function Flow({ stap }: { stap: FacturatieStap }) {
+  const labels = useContext(BillingLabelsContext);
   return (
     <nav className="tilo-frame space-y-2 px-3 py-2" aria-label="Facturatie in Exact" data-testid="facturatie-flow">
       <ol className="flex flex-wrap gap-1">
@@ -165,7 +191,7 @@ function Flow({ stap }: { stap: FacturatieStap }) {
                 <span className="grid size-5 place-items-center rounded-full bg-[hsl(var(--tilo-wash))] text-xs font-medium text-[hsl(var(--tilo-ink))]">
                   {index + 1}
                 </span>
-                {scherm.title}
+                {screenTitle(id, scherm.title, labels)}
               </Link>
             </li>
           );
@@ -182,7 +208,7 @@ function Flow({ stap }: { stap: FacturatieStap }) {
               aria-current={aan ? "page" : undefined}
               className={`underline-offset-4 hover:underline ${aan ? "font-medium text-[hsl(var(--tilo-ink))]" : ""}`}
             >
-              {scherm.title}
+              {screenTitle(id, scherm.title, labels)}
             </Link>
           );
         })}
@@ -192,6 +218,7 @@ function Flow({ stap }: { stap: FacturatieStap }) {
 }
 
 function StatusTegels({ actief }: { actief: FacturatieStap }) {
+  const labels = useContext(BillingLabelsContext);
   const totalen = tegelCent();
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="facturatie-tegels">
@@ -205,7 +232,7 @@ function StatusTegels({ actief }: { actief: FacturatieStap }) {
             aria-current={aan ? "page" : undefined}
             className={`tilo-frame block px-4 py-3 ${aan ? "outline outline-2 outline-[hsl(var(--tilo))]" : ""}`}
           >
-            <div className="text-sm text-muted-foreground">{tegel.label}</div>
+            <div className="text-sm text-muted-foreground">{labels?.tile?.[tegel.id] ?? tegel.label}</div>
             <div className="text-2xl font-semibold tabular-nums text-[hsl(var(--tilo-ink))]" data-bedrag="voorbeeld">
               {euro(totalen[tegel.id])}
             </div>
@@ -288,6 +315,7 @@ function Lijst({
   keuze: boolean;
   statussen: boolean;
 }) {
+  const labels = useContext(BillingLabelsContext);
   const rijen = rijenVoor(stap);
   const metRegels = facturenVoor(stap);
   return (
@@ -322,7 +350,7 @@ function Lijst({
               </th>
             )}
             {kolommen.map((kolom) => (
-              <th key={kolom.key} className="px-3 py-2 font-medium">{kolom.label}</th>
+              <th key={kolom.key} className="px-3 py-2 font-medium">{columnName(kolom, labels)}</th>
             ))}
           </tr>
         </thead>
@@ -342,7 +370,7 @@ function Lijst({
                 </td>
               )}
               {kolommen.map((kolom, index) => (
-                <td key={kolom.key} className="px-3 py-2" data-label={kolom.label}>
+                <td key={kolom.key} className="px-3 py-2" data-label={columnName(kolom, labels)}>
                   {index === 0 && (
                     <span className="mr-2 inline-flex rounded-full bg-[hsl(var(--tilo-wash))] px-2 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]">
                       {VOORBEELD_LABEL}
@@ -363,6 +391,7 @@ function Lijst({
 }
 
 function FactuurRegels({ facturen }: { facturen: VoorbeeldFactuur[] }) {
+  const labels = useContext(BillingLabelsContext);
   const kolommen = schermVan("aanmaken").kolommen;
   return (
     <div className="space-y-4 border-t border-[hsl(215_14%_88%)] px-3 py-3" data-testid="facturatie-regels">
@@ -376,7 +405,7 @@ function FactuurRegels({ facturen }: { facturen: VoorbeeldFactuur[] }) {
             <thead>
               <tr className="text-left text-xs font-medium text-muted-foreground">
                 {kolommen.map((kolom) => (
-                  <th key={kolom.key} className="px-2 py-2 font-medium">{kolom.label}</th>
+                  <th key={kolom.key} className="px-2 py-2 font-medium">{columnName(kolom, labels)}</th>
                 ))}
               </tr>
             </thead>
@@ -386,7 +415,7 @@ function FactuurRegels({ facturen }: { facturen: VoorbeeldFactuur[] }) {
                 return (
                   <tr key={`${factuur.id}-${item.artikel}`} data-testid="facturatie-regel">
                     {kolommen.map((kolom) => (
-                      <td key={kolom.key} className="px-2 py-2 tabular-nums" data-label={kolom.label}>{cellen[kolom.key]}</td>
+                      <td key={kolom.key} className="px-2 py-2 tabular-nums" data-label={columnName(kolom, labels)}>{cellen[kolom.key]}</td>
                     ))}
                   </tr>
                 );
@@ -510,6 +539,7 @@ function AfdrukVenster({ stap }: { stap: FacturatieStap }) {
 }
 
 function FactuurInvoer({ stap }: { stap: "aanmaken" | "creditnota" }) {
+  const labels = useContext(BillingLabelsContext);
   const credit = stap === "creditnota";
   const factuur = credit ? VOORBEELD_CREDIT : VOORBEELD_FACTUREN[0];
   const kolommen = schermVan("aanmaken").kolommen;
@@ -561,7 +591,7 @@ function FactuurInvoer({ stap }: { stap: "aanmaken" | "creditnota" }) {
           <thead>
             <tr className="text-left text-xs font-medium text-muted-foreground">
               {kolommen.map((kolom) => (
-                <th key={kolom.key} className="px-2 py-2 font-medium">{kolom.label}</th>
+                <th key={kolom.key} className="px-2 py-2 font-medium">{columnName(kolom, labels)}</th>
               ))}
             </tr>
           </thead>
@@ -571,8 +601,8 @@ function FactuurInvoer({ stap }: { stap: "aanmaken" | "creditnota" }) {
               return (
                 <tr key={item.artikel} data-testid="facturatie-regel">
                   {kolommen.map((kolom) => (
-                    <td key={kolom.key} className="px-2 py-2" data-label={kolom.label}>
-                      <input className={veld} name={`regel-${item.artikel}-${kolom.key}`} aria-label={kolom.label} defaultValue={cellen[kolom.key]} readOnly />
+                    <td key={kolom.key} className="px-2 py-2" data-label={columnName(kolom, labels)}>
+                      <input className={veld} name={`regel-${item.artikel}-${kolom.key}`} aria-label={columnName(kolom, labels)} defaultValue={cellen[kolom.key]} readOnly />
                     </td>
                   ))}
                 </tr>

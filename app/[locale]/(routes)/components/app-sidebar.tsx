@@ -105,11 +105,14 @@ export function AppSidebar({
 
   const navItems = [
     getCrmMenuItem({ localizations: dict.crm, role: session?.user?.role ?? undefined }),
-    getProjectleidingMenuItem(),
-    getPlanningMenuItem(),
-    getUrenMenuItem(),
-    getDienstNaVerkoopMenuItem(),
-    getFacturatieMenuItem(),
+    getProjectleidingMenuItem(dict.projectleiding),
+    getPlanningMenuItem(dict.planning),
+    getUrenMenuItem(dict.hours),
+    getDienstNaVerkoopMenuItem(dict.service),
+    getFacturatieMenuItem({
+      title: dict.billing?.title,
+      screens: dict.billing,
+    }),
     getEmailsMenuItem({ title: dict?.emails || "E-mails" }),
     getDocumentsMenuItem({ title: dict?.documents || "Documenten" }),
   ];

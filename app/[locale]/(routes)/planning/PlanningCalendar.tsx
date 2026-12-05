@@ -15,6 +15,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { holidayLabel, holidayName, holidaysOnDays } from "@/lib/feestdagen/belgie";
 import { CrewPortrait } from "./crew-portraits";
@@ -145,6 +146,8 @@ function holdClick(event: ReactPointerEvent) {
 
 export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("Planning");
   const suppressClick = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [dragCrewId, setDragCrewId] = useState<string | null>(null);
@@ -155,7 +158,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
   const [focusDay, setFocusDay] = useState(() => (data.days.includes(data.today) ? data.today : data.weekStart));
   const phoneDayChosen = useRef(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-  const title = BOARD_TITLE[data.board];
+  const title = t.has(`board.${data.board}`) ? t(`board.${data.board}`) : BOARD_TITLE[data.board];
   const unscheduled = data.jobs.filter((job) => job.days.length === 0);
   const shownDay = data.days.includes(focusDay) ? focusDay : data.days.includes(data.today) ? data.today : data.weekStart;
   const shownDays = view === "day" ? [shownDay] : view === "workweek" ? workWeekDays(data.weekStart) : data.days;
@@ -172,12 +175,12 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
   const columnTemplate = `3.25rem repeat(${shownDays.length}, minmax(${dayTrack}, 1fr))`;
   const gridPx = planningGridPx();
   const range = view === "day"
-    ? formatOutlookDayTitle(shownDay)
+    ? formatOutlookDayTitle(shownDay, locale)
     : view === "workweek"
-      ? formatWorkWeekTitle(data.weekStart)
+      ? formatWorkWeekTitle(data.weekStart, locale)
       : view === "month"
-        ? formatMonthTitle(data.weekStart)
-        : formatWeekTitle(data.weekStart);
+        ? formatMonthTitle(data.weekStart, locale)
+        : formatWeekTitle(data.weekStart, locale);
 
   const basePath = data.basePath ?? `/planning/${data.board}`;
 
@@ -385,11 +388,11 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
                 onClick={goToday}
                 className="h-11 rounded border border-[hsl(214_16%_76%)] bg-white px-3 text-sm hover:bg-[hsl(210_16%_96%)] md:h-8 md:text-[13px] dark:border-[hsl(210_8%_30%)] dark:bg-[hsl(210_8%_14%)] dark:hover:bg-[hsl(210_8%_18%)]"
               >
-                Vandaag
+                {t("today")}
               </button>
               <button
                 type="button"
-                aria-label="Vorige"
+                aria-label={t("previous")}
                 onClick={() => shift(-1)}
                 className="grid size-11 place-items-center rounded border border-[hsl(214_16%_76%)] bg-white hover:bg-[hsl(210_16%_96%)] md:size-8 dark:border-[hsl(210_8%_30%)] dark:bg-[hsl(210_8%_14%)] dark:hover:bg-[hsl(210_8%_18%)]"
               >
@@ -397,7 +400,7 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
               </button>
               <button
                 type="button"
-                aria-label="Volgende"
+                aria-label={t("next")}
                 onClick={() => shift(1)}
                 className="grid size-11 place-items-center rounded border border-[hsl(214_16%_76%)] bg-white hover:bg-[hsl(210_16%_96%)] md:size-8 dark:border-[hsl(210_8%_30%)] dark:bg-[hsl(210_8%_14%)] dark:hover:bg-[hsl(210_8%_18%)]"
               >
@@ -408,10 +411,10 @@ export function PlanningCalendar({ data }: { data: PlanningBoardView }) {
               </span>
               <div className="flex w-full flex-wrap items-center rounded border border-[hsl(214_16%_76%)] bg-white text-sm md:ml-auto md:w-auto md:flex-nowrap md:text-[13px] dark:border-[hsl(210_8%_30%)] dark:bg-[hsl(210_8%_14%)]">
                 <CalendarDays className="ml-2 size-4 text-muted-foreground" aria-hidden />
-                <ViewButton current={view} id="day" label="Dag" onShow={showView} />
-                <ViewButton current={view} id="workweek" label="Werkweek" onShow={showView} testId="planning-view-workweek" />
-                <ViewButton current={view} id="week" label="Week" onShow={showView} testId="planning-view-week" />
-                <ViewButton current={view} id="month" label="Maand" onShow={showView} testId="planning-view-month" />
+                <ViewButton current={view} id="day" label={t("day")} onShow={showView} />
+                <ViewButton current={view} id="workweek" label={t("workWeek")} onShow={showView} testId="planning-view-workweek" />
+                <ViewButton current={view} id="week" label={t("week")} onShow={showView} testId="planning-view-week" />
+                <ViewButton current={view} id="month" label={t("month")} onShow={showView} testId="planning-view-month" />
               </div>
             </div>
           </header>
@@ -553,10 +556,11 @@ function MonthGrid({
   manual: ManualEdit;
   onDelete: (jobId: string) => void;
 }) {
+  const locale = useLocale();
   const days = monthGridDays(anchor);
   const month = anchor.slice(0, 7);
   const weeks = days.length / 7;
-  const headers = weekHeader(days);
+  const headers = weekHeader(days, locale);
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col" data-testid="planning-month">
       <div className="grid shrink-0 grid-cols-7 border-b border-[hsl(214_18%_84%)] dark:border-[hsl(210_8%_28%)]">
@@ -587,8 +591,8 @@ function MonthGrid({
   );
 }
 
-function weekHeader(days: string[]): string[] {
-  return days.slice(0, 7).map((day) => formatDayParts(day).weekday);
+function weekHeader(days: string[], locale?: string): string[] {
+  return days.slice(0, 7).map((day) => formatDayParts(day, locale).weekday);
 }
 
 function MonthCell({
@@ -608,6 +612,7 @@ function MonthCell({
   manual: ManualEdit;
   onDelete: (jobId: string) => void;
 }) {
+  const locale = useLocale();
   const { setNodeRef, isOver } = useDroppable({ id: `day:${day}`, data: { type: "day", day } });
   const weekend = weekdayIndex(day) === 0 || weekdayIndex(day) === 6;
   const isToday = day === today;
@@ -631,7 +636,7 @@ function MonthCell({
           !isToday && outside && "text-muted-foreground",
         )}
       >
-        {formatDayLong(day).day}
+        {formatDayLong(day, locale).day}
       </div>
       {feestdag ? (
         <p data-testid={`planning-feestdag-${day}`} className="truncate text-[10px] font-semibold leading-tight text-[hsl(var(--tilo-ink))]">
@@ -783,8 +788,9 @@ function DayColumn({
   onRemoveCrew: (id: string) => void;
   onDelete: (jobId: string) => void;
 }) {
+  const locale = useLocale();
   const { setNodeRef, isOver } = useDroppable({ id: `day:${day}`, data: { type: "day", day } });
-  const parts = formatDayLong(day);
+  const parts = formatDayLong(day, locale);
   const weekend = weekdayIndex(day) === 0 || weekdayIndex(day) === 6;
   const isToday = day === today;
   const allDay = jobs.filter((job) => planningDisplaySpan(job).allDay);
@@ -966,6 +972,7 @@ function TimeBlock({
 const clockField = "h-7 min-w-0 rounded border border-current/30 bg-white/80 px-1 text-[12px] text-inherit";
 
 function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdit }) {
+  const t = useTranslations("Planning");
   const [start, setStart] = useState(formatPlanningClockInput(job.startMinutes ?? PLANNING_DAY_START));
   const [end, setEnd] = useState(formatPlanningClockInput(job.endMinutes ?? PLANNING_DAY_END));
   const [clockError, setClockError] = useState<string | null>(null);
@@ -973,7 +980,7 @@ function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdi
   function commit() {
     const parsed = parsePlanningClock(start, end);
     if (!parsed) {
-      setClockError("Het einde ligt na het begin.");
+      setClockError(t("endAfterStart"));
       return;
     }
     setClockError(null);
@@ -996,10 +1003,10 @@ function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdi
     <div className="mt-1 space-y-1">
       <div className="flex flex-wrap items-center gap-1">
         <label className="flex items-center gap-1">
-          <span>Begin</span>
+          <span>{t("start")}</span>
           <input
             type="time"
-            aria-label="Begin"
+            aria-label={t("start")}
             value={start}
             min="06:00"
             max="18:59"
@@ -1010,10 +1017,10 @@ function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdi
           />
         </label>
         <label className="flex items-center gap-1">
-          <span>Einde</span>
+          <span>{t("end")}</span>
           <input
             type="time"
-            aria-label="Einde"
+            aria-label={t("end")}
             value={end}
             min="06:01"
             max="19:00"
@@ -1032,7 +1039,7 @@ function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdi
           style={{ background: chosen?.color.background ?? (job.assigneeId ? job.color.background : "transparent") }}
         />
         <select
-          aria-label="Collega"
+          aria-label={t("colleague")}
           value={job.assigneeId ?? ""}
           onChange={(event) => {
             if (event.target.value) manual.onColleague(job.id, event.target.value);
@@ -1040,7 +1047,7 @@ function ManualEditor({ job, manual }: { job: PlanningJobView; manual: ManualEdi
           onPointerDown={holdClick}
           className={cn(clockField, "max-w-full flex-1")}
         >
-          {!job.assigneeId && <option value="">Kies een collega</option>}
+          {!job.assigneeId && <option value="">{t("pickColleague")}</option>}
           {kept.map((person) => (
             <option key={person.id} value={person.id}>{person.name}</option>
           ))}
@@ -1170,6 +1177,7 @@ function UnscheduledList({
   manual: ManualEdit;
   onDelete: (jobId: string) => void;
 }) {
+  const t = useTranslations("Planning");
   const { setNodeRef, isOver } = useDroppable({ id: "unscheduled", data: { type: "list" } });
   return (
     <aside
@@ -1180,10 +1188,10 @@ function UnscheduledList({
       )}
       data-testid="planning-unscheduled"
     >
-      <h2 className="border-b border-[hsl(215_14%_84%)] px-3 py-2 text-[13px] font-semibold dark:border-[hsl(210_8%_26%)]">Nog te plannen</h2>
+      <h2 className="border-b border-[hsl(215_14%_84%)] px-3 py-2 text-[13px] font-semibold dark:border-[hsl(210_8%_26%)]">{t("unscheduled")}</h2>
       {board === "binnendienst" && <HandItemForm colleagues={manual.colleagues} />}
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
-        {jobs.length === 0 && <p className="px-1 py-2 text-[13px] text-muted-foreground">Niets te plannen.</p>}
+        {jobs.length === 0 && <p className="px-1 py-2 text-[13px] text-muted-foreground">{t("nothingToPlan")}</p>}
         {jobs.map((job) => (
           <ListJob key={job.id} job={job} manual={manual} onDelete={onDelete} />
         ))}
@@ -1220,6 +1228,7 @@ function ListJob({ job, manual, onDelete }: { job: PlanningJobView; manual: Manu
 }
 
 function HandItemForm({ colleagues }: { colleagues: PlanningColleague[] }) {
+  const t = useTranslations("Planning");
   const router = useRouter();
   const [appointment, setAppointment] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
@@ -1302,12 +1311,12 @@ function HandItemForm({ colleagues }: { colleagues: PlanningColleague[] }) {
         add();
       }}
     >
-      <p className="text-[11px] text-muted-foreground">Zelf toevoegen</p>
+      <p className="text-[11px] text-muted-foreground">{t("addOwn")}</p>
       <div className="relative">
         <input
           value={query}
           placeholder="Offerte of project"
-          aria-label="Offerte of project"
+          aria-label={t("quoteOrProject")}
           onFocus={() => setOpen(true)}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -1344,10 +1353,10 @@ function HandItemForm({ colleagues }: { colleagues: PlanningColleague[] }) {
           </button>
         </p>
       )}
-      <p className="text-[11px] text-muted-foreground">Een project is aangewezen, niet verplicht.</p>
+      <p className="text-[11px] text-muted-foreground">{t("projectOptional")}</p>
       <select
         id="planning-appointment"
-        aria-label="Wat is de afspraak"
+        aria-label={t("whatAppointment")}
         required
         value={appointment}
         onChange={(event) => {
@@ -1357,7 +1366,7 @@ function HandItemForm({ colleagues }: { colleagues: PlanningColleague[] }) {
         }}
         className="h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 text-base outline-none focus:border-[#008080] md:h-8 md:text-[13px] dark:border-[hsl(210_8%_30%)]"
       >
-        <option value="">Kies de afspraak</option>
+        <option value="">{t("pickAppointment")}</option>
         {PLANNING_APPOINTMENT_CHOICES.map((choice) => (
           <option key={choice} value={choice}>{choice}</option>
         ))}
@@ -1370,7 +1379,7 @@ function HandItemForm({ colleagues }: { colleagues: PlanningColleague[] }) {
           rows={3}
           onChange={(event) => setText(event.target.value)}
           placeholder="Vrije tekst"
-          aria-label="Vrije tekst"
+          aria-label={t("freeText")}
           className="w-full resize-y rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 py-1 text-base outline-none focus:border-[#008080] md:text-[13px] dark:border-[hsl(210_8%_30%)]"
         />
       )}
@@ -1379,26 +1388,26 @@ function HandItemForm({ colleagues }: { colleagues: PlanningColleague[] }) {
       </label>
       <select
         id="planning-colleague"
-        aria-label="Collega"
+        aria-label={t("colleague")}
         required
         value={assigneeId}
         onChange={(event) => setAssigneeId(event.target.value)}
         className="h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-background px-2 text-base outline-none focus:border-[#008080] md:h-8 md:text-[13px] dark:border-[hsl(210_8%_30%)]"
       >
-        <option value="">Kies een collega</option>
+        <option value="">{t("pickColleague")}</option>
         {colleagues.map((person) => (
           <option key={person.id} value={person.id}>{person.name}</option>
         ))}
       </select>
       {colleagues.length === 0 && (
-        <p className="text-[11px] text-muted-foreground">Er zijn geen gebruikers om te kiezen.</p>
+        <p className="text-[11px] text-muted-foreground">{t("noUsers")}</p>
       )}
       <div className="flex gap-2">
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] text-muted-foreground">
           Begin
           <input
             type="time"
-            aria-label="Begin"
+            aria-label={t("start")}
             required
             value={start}
             min="06:00"
@@ -1411,7 +1420,7 @@ function HandItemForm({ colleagues }: { colleagues: PlanningColleague[] }) {
           Einde
           <input
             type="time"
-            aria-label="Einde"
+            aria-label={t("end")}
             required
             value={end}
             min="06:01"
@@ -1491,21 +1500,23 @@ function FreeCrewRow({
   assignments: PlanningBoardView["assignments"];
   columns: string;
 }) {
+  const locale = useLocale();
+  const t = useTranslations("Planning");
   return (
     <div
       className="grid max-h-36 shrink-0 overflow-y-auto border-t border-[hsl(214_16%_78%)] bg-[hsl(210_20%_98%)] dark:border-[hsl(210_8%_28%)] dark:bg-[hsl(210_8%_13%)]"
       style={{ gridTemplateColumns: columns }}
       data-testid="planning-free"
     >
-      <div className="px-1 py-1 text-[10px] leading-tight text-muted-foreground">Vrij</div>
+      <div className="px-1 py-1 text-[10px] leading-tight text-muted-foreground">{t("free")}</div>
       {days.map((day) => {
         const free = freePlacersForDay(day, assignments);
-        const parts = formatDayParts(day);
+        const parts = formatDayParts(day, locale);
         return (
           <div key={day} className="min-w-0 border-l border-[hsl(214_18%_90%)] px-1 py-1 dark:border-[hsl(210_8%_22%)]" data-testid={`planning-free-${day}`}>
             <div className="text-[10px] leading-none text-muted-foreground">{parts.weekday} {parts.day}</div>
             {free.length === 0 ? (
-              <p className="mt-1 text-[10px] text-muted-foreground">Niemand vrij</p>
+              <p className="mt-1 text-[10px] text-muted-foreground">{t("nobodyFree")}</p>
             ) : (
               <div className="mt-1 flex flex-wrap gap-1">
                 {free.map((person) => (

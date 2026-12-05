@@ -178,8 +178,35 @@ export async function loadPlanningBoard(
   const days = weekDays(weekStart);
   const assignmentDays = view === "month" ? monthGridDays(weekStart) : days;
   const scope = visibleWhere(user);
+  const rangeStart = assignmentDays[0] ?? weekStart;
+  const rangeEnd = assignmentDays[assignmentDays.length - 1] ?? weekStart;
+  const from = asDate(rangeStart);
+  const to = asDate(rangeEnd);
+  const overlaps = (start: "chassis_plan_start" | "glass_plan_start" | "office_plan_start", end: "chassis_plan_end" | "glass_plan_end" | "office_plan_end") => ({
+    [start]: { lte: to },
+    [end]: { gte: from },
+  });
   const rows = await prismadb.crm_Opportunities.findMany({
-    where: { is_dossier: true, execution_project_number: { not: null }, ...scope },
+    where: {
+      is_dossier: true,
+      execution_project_number: { not: null },
+      ...scope,
+      OR: [
+        overlaps("chassis_plan_start", "chassis_plan_end"),
+        overlaps("glass_plan_start", "glass_plan_end"),
+        overlaps("office_plan_start", "office_plan_end"),
+        { chassis_work_days: { gt: 0 }, chassis_plan_start: null },
+        { glass_work_days: { gt: 0 }, glass_plan_start: null },
+        {
+          projectleiding_action: true,
+          office_plan_start: null,
+          OR: [
+            { chassis_work_days: null, glass_work_days: null },
+            { chassis_work_days: { lte: 0 }, glass_work_days: { lte: 0 } },
+          ],
+        },
+      ],
+    },
     select: projectSelect,
   });
   const jobs = rows.flatMap(jobsOf).filter((job) => job.board === board);

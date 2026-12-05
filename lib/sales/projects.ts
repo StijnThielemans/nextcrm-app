@@ -5,6 +5,7 @@ import type { AuthzUser } from "@/lib/authz/session";
 import { AuthorizationError } from "@/lib/authz/errors";
 import { assertCanWriteOpportunity, opportunityReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { projectLeaderNameForUser } from "./projectbox";
+import { calendarDate } from "./dashboard-period";
 import { currentDossierStep, type DashboardStep } from "./dossier-step";
 import { SalesError } from "./errors";
 import { deliveryDateFromTags } from "@/lib/projectleiding/order-follow";
@@ -160,7 +161,7 @@ export async function listProjectsForAccount(user: AuthzUser, accountId: string)
       execution_project_number: true,
       name: true,
       dossier_status: true,
-      quote_sends: { select: { sent_at: true }, orderBy: { sent_at: "asc" }, take: 1 },
+      quote_sends: { select: { sent_at: true }, orderBy: { sent_at: "desc" }, take: 1 },
       documents: {
         where: { document: { deletedAt: null } },
         select: { document_id: true },
@@ -236,35 +237,16 @@ export type ProjectDocumentLine = {
   deliveryDate?: string | null;
 };
 
-/** Stored project fields only. Nothing here is calculated into a new price. */
+/** One row on the projectleiding dashboard. Detail stays on the project page. */
 export type ProjectBoardRow = {
   id: string;
   projectNumber: string;
   dossierNumber: string | null;
   name: string | null;
   status: string;
-  seller: string | null;
-  customerId: string | null;
   customer: string | null;
-  email: string | null;
-  phone: string | null;
-  mobile: string | null;
-  vat: string | null;
-  customerAddress: string;
-  projectGroup: string | null;
-  architectName: string | null;
-  architectExternalId: string | null;
-  priceRequestDate: string | null;
-  requestDate: string | null;
-  followUpDate: string | null;
-  siteAddress: string;
-  channel: string | null;
-  nextStep: string | null;
-  notes: string | null;
+  seller: string | null;
   createdAt: string | null;
-  quotes: ProjectQuoteLine[];
-  documents: ProjectDocumentLine[];
-  followUps: ProjectFollowUpLine[];
 };
 
 export type ProjectDashboard = {
@@ -277,7 +259,7 @@ export type ProjectDashboard = {
 
 export async function getProjectDashboard(user: AuthzUser, now = new Date()): Promise<ProjectDashboard> {
   denyPartner(user);
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  const monthKey = calendarDate(now).slice(0, 7);
   const waitingWhere = {
     is_dossier: true,
     dossier_status: "GEWONNEN" as const,
@@ -298,69 +280,14 @@ export async function getProjectDashboard(user: AuthzUser, now = new Date()): Pr
         name: true,
         dossier_status: true,
         seller_name: true,
-        project_group: true,
-        architect_name: true,
-        architect_external_id: true,
-        price_request_date: true,
-        request_date: true,
-        follow_up_date: true,
-        project_street: true,
-        project_postal_code: true,
-        project_city: true,
-        project_country: true,
-        source_channel: true,
-        next_step: true,
-        internal_notes: true,
         project_created_at: true,
-        accepted_quote_id: true,
-        assigned_account: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            office_phone: true,
-            mobile_phone: true,
-            vat: true,
-            billing_street: true,
-            billing_postal_code: true,
-            billing_city: true,
-          },
-        },
+        assigned_account: { select: { name: true } },
         assigned_to_user: { select: { name: true } },
-        quote_sends: { select: { sent_at: true }, orderBy: { sent_at: "asc" }, take: 1 },
-        quote_families: {
-          orderBy: { createdAt: "asc" },
-          select: {
-            quotes: {
-              where: { deletedAt: null },
-              orderBy: { version: "asc" },
-              select: {
-                id: true,
-                quote_date: true,
-                total_bruto: true,
-                won_at: true,
-                pdf: { select: { document_name: true } },
-              },
-            },
-          },
-        },
+        quote_sends: { select: { sent_at: true }, orderBy: { sent_at: "desc" }, take: 1 },
         documents: {
           where: { document: { deletedAt: null } },
-          select: {
-            document: { select: { id: true, document_name: true, filing_category: true, document_system_type: true } },
-          },
-        },
-        channel_events: {
-          orderBy: { occurred_at: "desc" },
-          take: 8,
-          select: {
-            id: true,
-            channel: true,
-            occurred_at: true,
-            note: true,
-            is_original: true,
-            seller: { select: { name: true } },
-          },
+          select: { document_id: true },
+          take: 1,
         },
       },
       orderBy: [{ project_created_at: "desc" }, { createdAt: "desc" }],
@@ -382,67 +309,26 @@ export async function getProjectDashboard(user: AuthzUser, now = new Date()): Pr
   ]);
   const projects = rows.flatMap((row): ProjectBoardRow[] => {
     if (!row.execution_project_number) return [];
-    const documents = row.documents.map((link) => ({
-      id: link.document.id,
-      name: link.document.document_name,
-      category: link.document.filing_category ?? link.document.document_system_type,
-    }));
     return [{
       id: row.id,
       projectNumber: row.execution_project_number,
       dossierNumber: row.dossier_number,
       name: row.name,
       status: currentDossierStep({
-        hasDocuments: documents.length > 0,
+        hasDocuments: row.documents.length > 0,
         sentAt: row.quote_sends[0]?.sent_at.toISOString() ?? null,
         status: row.dossier_status,
         projectCreated: true,
         now,
       }),
       seller: row.seller_name ?? row.assigned_to_user?.name ?? null,
-      customerId: row.assigned_account?.id ?? null,
       customer: row.assigned_account?.name ?? null,
-      email: row.assigned_account?.email ?? null,
-      phone: row.assigned_account?.office_phone ?? null,
-      mobile: row.assigned_account?.mobile_phone ?? null,
-      vat: row.assigned_account?.vat ?? null,
-      customerAddress: joinParts([
-        row.assigned_account?.billing_street,
-        row.assigned_account?.billing_postal_code,
-        row.assigned_account?.billing_city,
-      ]),
-      projectGroup: row.project_group,
-      architectName: row.architect_name,
-      architectExternalId: row.architect_external_id,
-      priceRequestDate: dayString(row.price_request_date),
-      requestDate: dayString(row.request_date),
-      followUpDate: dayString(row.follow_up_date),
-      siteAddress: joinParts([row.project_street, row.project_postal_code, row.project_city, row.project_country]),
-      channel: row.source_channel,
-      nextStep: row.next_step,
-      notes: row.internal_notes,
       createdAt: row.project_created_at?.toISOString() ?? null,
-      quotes: row.quote_families.flatMap((family) => family.quotes.map((quote) => ({
-        id: quote.id,
-        name: quote.pdf.document_name,
-        date: dayString(quote.quote_date),
-        gross: money(quote.total_bruto),
-        won: quote.won_at != null || row.accepted_quote_id === quote.id,
-      }))),
-      documents,
-      followUps: row.channel_events.map((event) => ({
-        id: event.id,
-        at: dayString(event.occurred_at) ?? "",
-        channel: event.channel,
-        seller: event.seller.name,
-        note: event.note,
-        original: event.is_original,
-      })),
     }];
   });
   return {
     projectCount: projects.length,
-    newThisMonth: projects.filter((row) => row.createdAt != null && row.createdAt >= monthStart).length,
+    newThisMonth: projects.filter((row) => row.createdAt != null && calendarDate(new Date(row.createdAt)).startsWith(monthKey)).length,
     wonWithoutProjectCount: waitingCount,
     wonWithoutProject: waiting.map((row) => ({
       id: row.id,
@@ -647,7 +533,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
         },
       },
       assigned_to_user: { select: { name: true } },
-      quote_sends: { select: { sent_at: true }, orderBy: { sent_at: "asc" }, take: 1 },
+      quote_sends: { select: { sent_at: true }, orderBy: { sent_at: "desc" }, take: 1 },
       quote_families: {
         orderBy: { createdAt: "asc" },
         select: {

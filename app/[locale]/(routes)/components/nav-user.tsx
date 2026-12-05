@@ -1,13 +1,12 @@
 "use client"
 
 import { useRouter } from "next/navigation"
+import { useTranslations } from "next-intl"
 import { signOut } from "@/lib/auth-client"
 import {
   ChevronsUpDown,
   LogOut,
   Settings,
-  User,
-  LayoutDashboard,
   BadgeDollarSign,
 } from "lucide-react"
 
@@ -39,9 +38,8 @@ import { useAvatarContext } from "@/context/avatar-context"
  * - User name and email display (when sidebar expanded)
  * - Avatar only display (when sidebar collapsed)
  * - Dropdown menu with user actions:
- *   - Todo Dashboard (navigation to /projects/dashboard)
- *   - Sales Dashboard (navigation to /crm/dashboard/{userId})
- *   - Profile Settings (navigation to /profile)
+ *   - Sales dashboard (navigation to /crm/dashboard)
+ *   - Profile (navigation to /profile)
  *   - Logout (signOut action)
  * - Integrates with Zustand store for avatar state management
  * - Reuses logic from existing AvatarDropdown component
@@ -60,6 +58,7 @@ interface NavUserProps {
 
 export function NavUser({ user }: NavUserProps) {
   const router = useRouter()
+  const t = useTranslations("AccountMenu")
   const { isMobile } = useSidebar()
   const { avatar } = useAvatarContext()
 
@@ -119,25 +118,19 @@ export function NavUser({ user }: NavUserProps) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => router.push("/projects/dashboard")}>
-              <LayoutDashboard className="mr-2 h-4 w-4" />
-              Todo Dashboard
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => router.push(`/crm/dashboard/${user.id}`)}
-            >
+            <DropdownMenuItem onClick={() => router.push("/crm/dashboard")}>
               <BadgeDollarSign className="mr-2 h-4 w-4" />
-              Sales Dashboard
+              {t("salesDashboard")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => router.push("/profile")}>
               <Settings className="mr-2 h-4 w-4" />
-              Profile Settings
+              {t("profile")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={async () => { await signOut(); window.location.href = new URL("/sign-in", window.location.origin).href; }}>
               <LogOut className="mr-2 h-4 w-4" />
-              Logout
+              {t("logout")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/auth-client";
 
-import { LogOut, Settings } from "lucide-react";
+import { LogOut, Settings, BadgeDollarSign } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useAvatarContext } from "@/context/avatar-context";
 
@@ -22,8 +23,9 @@ type Props = {
   email: string;
 };
 
-const AvatarDropdown = ({ avatar, userId, name, email }: Props) => {
+const AvatarDropdown = ({ avatar, name, email }: Props) => {
   const router = useRouter();
+  const t = useTranslations("AccountMenu");
   const { avatar: newAvatar } = useAvatarContext();
 
   //console.log(newAvatar, "newAvatar");
@@ -47,23 +49,19 @@ const AvatarDropdown = ({ avatar, userId, name, email }: Props) => {
         </DropdownMenuLabel>
 
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push("/projects/dashboard")}>
-          Todo dashboard
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => router.push(`/crm/dashboard/${userId}`)}
-        >
-          Sales dashboard
+        <DropdownMenuItem onClick={() => router.push("/crm/dashboard")}>
+          <BadgeDollarSign className="w-4 h-4 inline-block mr-2 stroke-current text-muted-foreground" />
+          <span>{t("salesDashboard")}</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => router.push("/profile")}>
           <Settings className="w-4 h-4 inline-block mr-2 stroke-current text-muted-foreground" />
-          <span>Profile settings</span>
+          <span>{t("profile")}</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={async () => { await signOut(); window.location.href = new URL("/sign-in", window.location.origin).href; }}>
           <LogOut className="w-4 h-4 inline-block mr-2 stroke-current text-muted-foreground" />
-          <span>Sign out</span>
+          <span>{t("logout")}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -20,7 +20,6 @@ import {
   setQuoteWon,
   createAanvraag,
   getDossier,
-  getSalesDashboard,
   listDossiers,
   listOffertes,
   markOfferteKlaar,
@@ -531,13 +530,3 @@ export async function updateFollowUpTaskStatusAction(taskId: string, status: str
   }
 }
 
-export async function loadDashboardAction() {
-  const auth = await userOrError();
-  if ("error" in auth) return { error: auth.error, tiles: null };
-  try {
-    return { tiles: await getSalesDashboard(auth.user) };
-  } catch (error) {
-    const failed = await fail(error);
-    return { ...failed, tiles: null };
-  }
-}

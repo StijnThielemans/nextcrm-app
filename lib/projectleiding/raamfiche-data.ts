@@ -13,7 +13,7 @@ import { prismadb } from "@/lib/prisma";
 import { RAAMSTUDIO_DOCUMENT_DESCRIPTION } from "@/lib/raamstudio/workspace-model";
 import { plansOnDossier } from "@/lib/raamstudio/dossier-plans";
 import { ProjectJsonError, replaceProjectJson } from "@/lib/raamstudio/project-archive";
-import { RaamstudioFileError, readRaamstudioPayload } from "@/lib/raamstudio/read-project";
+import { RaamstudioFileError, raamstudioWorkStarted, readRaamstudioPayload } from "@/lib/raamstudio/read-project";
 import { planPageBox } from "@/lib/raamstudio/render-plan-page";
 import { SalesError } from "@/lib/sales/errors";
 import { systemTypeForFiling } from "@/lib/sales/labels";
@@ -85,6 +85,7 @@ async function projectDocuments(user: AuthzUser, projectId: string) {
     select: {
       id: true,
       dossier_status: true,
+      raamstudio_started: true,
       documents: {
         where: { document: { deletedAt: null } },
         select: {
@@ -161,6 +162,13 @@ export async function getRaamfiches(user: AuthzUser, projectId: string): Promise
   } catch (error) {
     if (error instanceof RaamstudioFileError) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [], materials: [] };
     throw error;
+  }
+  const started = raamstudioWorkStarted(payload);
+  if (row.raamstudio_started !== started) {
+    await prismadb.crm_Opportunities.update({
+      where: { id: projectId },
+      data: { raamstudio_started: started },
+    }).catch(() => undefined);
   }
   const plans = plansOnDossier(documents).filter((plan) => plan.kind === "plan").map((plan) => ({ id: plan.id, name: plan.name }));
   const stored = parseStoredPhotos(row.werffoto_numbering?.photos);

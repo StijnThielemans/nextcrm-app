@@ -36,7 +36,6 @@ import {
   formatDuration,
   interventionAddress,
   isOpenStatus,
-  matchesBucket,
   nationalPhone,
   openCount,
   optionalDay,
@@ -622,26 +621,42 @@ export async function listServiceDossiers(user: AuthzUser, filter: {
       { project: { execution_project_number: { contains: q } } },
     ];
   }
+  const bucket = serviceBucketWhere(filter.bucket ?? "", today);
+  if (bucket) where.AND = [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), bucket];
   const rows = await prismadb.crm_ServiceDossiers.findMany({
     where,
     select: listSelect,
-    orderBy: [{ follow_up_date: "asc" }, { reported_at: "desc" }],
-    take: 200,
+    orderBy: SERVICE_LIST_ORDER,
   });
-  let mapped = rows.map((row) => toServiceRow(row, today));
-  if (filter.bucket === "beoordelen" || filter.bucket === "vandaag" || filter.bucket === "telaat" || filter.bucket === "wacht") {
-    const waitingIds = new Set(rows.filter((row) => row.interventions.some((visit) => visit.status === "WACHTLIJST") || row.status === "WACHT_OP_PLANNING").map((row) => row.id));
-    mapped = mapped.filter((row) => matchesBucket({
-      status: row.status,
-      followUpDate: row.followUpDate,
-      waiting: waitingIds.has(row.id),
-    }, filter.bucket as DashboardBucket, today));
+  return rows.map((row) => toServiceRow(row, today));
+}
+
+const OPEN_SERVICE: Prisma.crm_ServiceDossiersWhereInput = { status: { notIn: ["AFGEROND", "GESLOTEN"] } };
+
+const SERVICE_LIST_ORDER: Prisma.crm_ServiceDossiersOrderByWithRelationInput[] = [
+  { follow_up_date: { sort: "asc", nulls: "last" } },
+  { reported_at: "desc" },
+  { id: "asc" },
+];
+
+/** Bucket filters run in the query, over every dossier, in a stable order. */
+export function serviceBucketWhere(bucket: string, today: string): Prisma.crm_ServiceDossiersWhereInput | null {
+  const day = asDate(today);
+  if (bucket === "beoordelen") return { status: "TE_BEOORDELEN" };
+  if (bucket === "vandaag") return { AND: [OPEN_SERVICE, { follow_up_date: day }] };
+  if (bucket === "telaat") return { AND: [OPEN_SERVICE, { follow_up_date: { lt: day } }] };
+  if (bucket === "wacht") {
+    return {
+      OR: [
+        { status: "WACHT_OP_PLANNING" },
+        { interventions: { some: { status: "WACHTLIJST" } } },
+      ],
+    };
   }
-  if (filter.bucket === "vandaag-interventie") {
-    const todayIds = new Set(rows.filter((row) => row.interventions.some((visit) => dayString(visit.plan_day) === today && (visit.status === "GEPLAND" || visit.status === "IN_UITVOERING"))).map((row) => row.id));
-    mapped = mapped.filter((row) => todayIds.has(row.id));
+  if (bucket === "vandaag-interventie") {
+    return { interventions: { some: { plan_day: day, status: { in: ["GEPLAND", "IN_UITVOERING"] } } } };
   }
-  return mapped;
+  return null;
 }
 
 export async function listOpenMapDossiers(user: AuthzUser): Promise<MapDossierInput[]> {
@@ -740,34 +755,29 @@ export type DashboardModel = {
 
 export async function serviceDashboard(user: AuthzUser, bucket?: string): Promise<DashboardModel> {
   const today = brusselsToday();
-  const rows = await prismadb.crm_ServiceDossiers.findMany({
-    where: serviceWhere(user),
-    select: listSelect,
-    take: 500,
-  });
-  const mapped = rows.map((row) => toServiceRow(row, today));
-  const waiting = new Set(rows.filter((row) => row.status === "WACHT_OP_PLANNING" || row.interventions.some((visit) => visit.status === "WACHTLIJST")).map((row) => row.id));
-  const visitsToday = new Set(rows.filter((row) => row.interventions.some((visit) => dayString(visit.plan_day) === today && (visit.status === "GEPLAND" || visit.status === "IN_UITVOERING"))).map((row) => row.id));
-  const card = (id: DashboardBucket, label: string, count: number) => ({ id, label, count });
-  const cards = [
-    card("beoordelen", "Te beoordelen", mapped.filter((row) => matchesBucket({ status: row.status, followUpDate: row.followUpDate, waiting: waiting.has(row.id) }, "beoordelen", today)).length),
-    card("vandaag", "Vandaag op te volgen", mapped.filter((row) => matchesBucket({ status: row.status, followUpDate: row.followUpDate, waiting: false }, "vandaag", today)).length),
-    card("telaat", "Te laat", mapped.filter((row) => matchesBucket({ status: row.status, followUpDate: row.followUpDate, waiting: false }, "telaat", today)).length),
-    card("wacht", "Wacht op planning", mapped.filter((row) => waiting.has(row.id)).length),
-    card("vandaag-interventie", "Interventies vandaag", mapped.filter((row) => visitsToday.has(row.id)).length),
+  const scope = serviceWhere(user);
+  const cards: { id: DashboardBucket; label: string }[] = [
+    { id: "beoordelen", label: "Te beoordelen" },
+    { id: "vandaag", label: "Vandaag op te volgen" },
+    { id: "telaat", label: "Te laat" },
+    { id: "wacht", label: "Wacht op planning" },
+    { id: "vandaag-interventie", label: "Interventies vandaag" },
   ];
-  let work = mapped.filter((row) => isOpenStatus(row.status));
-  if (bucket === "beoordelen" || bucket === "vandaag" || bucket === "telaat" || bucket === "wacht") {
-    work = mapped.filter((row) => matchesBucket({
-      status: row.status,
-      followUpDate: row.followUpDate,
-      waiting: waiting.has(row.id),
-    }, bucket, today));
-  } else if (bucket === "vandaag-interventie") {
-    work = mapped.filter((row) => visitsToday.has(row.id));
-  }
-  work.sort((a, b) => (a.followUpDate ?? "9999-99-99").localeCompare(b.followUpDate ?? "9999-99-99"));
-  return { today, cards, work: work.slice(0, 40) };
+  const counts = await Promise.all(cards.map((card) => prismadb.crm_ServiceDossiers.count({
+    where: { AND: [scope, serviceBucketWhere(card.id, today) ?? {}] },
+  })));
+  const selected = bucket ? serviceBucketWhere(bucket, today) : null;
+  const rows = await prismadb.crm_ServiceDossiers.findMany({
+    where: { AND: [scope, selected ?? OPEN_SERVICE] },
+    select: listSelect,
+    orderBy: SERVICE_LIST_ORDER,
+    take: 40,
+  });
+  return {
+    today,
+    cards: cards.map((card, index) => ({ ...card, count: counts[index] ?? 0 })),
+    work: rows.map((row) => toServiceRow(row, today)),
+  };
 }
 
 export type ServicePositionView = {

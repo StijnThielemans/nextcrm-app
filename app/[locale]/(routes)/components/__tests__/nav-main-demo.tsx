@@ -23,7 +23,7 @@ export function NavMainDemo() {
       icon: Coins,
       items: [
         { title: "Dashboard", url: "/crm/dashboard" },
-        { title: "My Dashboard", url: "/crm/dashboard/user" },
+        { title: "My Dashboard", url: "/crm/dashboard" },
         { title: "Overview", url: "/crm" },
         { title: "Accounts", url: "/crm/accounts" },
         { title: "Contacts", url: "/crm/contacts" },

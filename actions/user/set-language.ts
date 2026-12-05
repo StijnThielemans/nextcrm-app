@@ -9,16 +9,16 @@ export const setLanguage = async (data: {
   language: string;
 }) => {
   const session = await getSession({ partner: true });
-  if (!session) return { error: "Unauthorized" };
+  if (!session) return { error: "unauthorized" };
 
   const { userId, language } = data;
 
-  if (!userId) return { error: "userId is required" };
-  if (!language) return { error: "language is required" };
+  if (!userId) return { error: "userIdRequired" };
+  if (!language) return { error: "languageRequired" };
 
   // Ensure user can only update their own language unless admin
   if (session.user.id !== userId && session.user.role !== "admin") {
-    return { error: "Forbidden" };
+    return { error: "forbidden" };
   }
 
   try {
@@ -30,6 +30,6 @@ export const setLanguage = async (data: {
     return { language };
   } catch (error) {
     console.log("[SET_LANGUAGE]", error);
-    return { error: "Failed to set language" };
+    return { error: "failed" };
   }
 };

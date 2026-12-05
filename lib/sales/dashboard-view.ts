@@ -6,6 +6,55 @@ import { chartBuckets, instantDate, type DateRange, type PeriodPreset } from "./
 /** Stored total_bruto. Inclusive of VAT. Never a converted sell price. */
 export const DASHBOARD_AMOUNT_LABEL = "Totaal bruto (incl. btw)";
 
+/** Dutch is the default so existing dashboard tests keep their sentences. Screens pass a translation. */
+export type DashboardCopy = {
+  amountLabel: string;
+  noSeller: string;
+  postal: (code: string) => string;
+  withoutPlace: string;
+  rankingEmpty: string;
+  rankingSelf: string;
+  barsNoOthers: string;
+  barsNone: string;
+  regionNoRequests: string;
+  regionNoPlace: string;
+  followLong: string;
+  followMedian: (amount: string) => string;
+  momentumWon: (amount: string, previous: string | null) => string;
+  momentumWonUnpriced: (count: number) => string;
+  momentumWonLost: (won: number, lost: number) => string;
+  momentumConversion: (percent: string, closed: number) => string;
+  momentumOpen: (count: number, amount: string | null) => string;
+  momentumNone: string;
+  recordEmpty: string;
+};
+
+export const DUTCH_DASHBOARD_COPY: DashboardCopy = {
+  amountLabel: DASHBOARD_AMOUNT_LABEL,
+  noSeller: "Geen verkoper",
+  postal: (code) => `Postcode ${code}`,
+  withoutPlace: "Zonder plaats",
+  rankingEmpty: "Geen gewonnen omzet om verkopers te rangschikken.",
+  rankingSelf: "Je ziet alleen je eigen cijfers. Er is geen rangschikking van andere verkopers.",
+  barsNoOthers: "Geen gewonnen omzet in deze periode. Cijfers van andere verkopers staan hier niet.",
+  barsNone: "Geen gewonnen omzet per verkoper in deze periode.",
+  regionNoRequests: "Geen dossiers met een aanvraagdatum in deze periode.",
+  regionNoPlace: "Geen plaats of postcode op de dossiers in deze periode.",
+  followLong: "Langer dan 7 dagen open.",
+  followMedian: (amount) => `Hoger dan de mediaan van deze open offertes (${amount}).`,
+  momentumWon: (amount, previous) => `Gewonnen omzet: ${amount}.${previous ? ` Vorige periode: ${previous}.` : ""}`,
+  momentumWonUnpriced: (count) => `${count} gewonnen ${count === 1 ? "dossier" : "dossiers"} zonder totaal bruto.`,
+  momentumWonLost: (won, lost) => `${won} gewonnen ${won === 1 ? "dossier" : "dossiers"} en ${lost} verloren ${lost === 1 ? "dossier" : "dossiers"}.`,
+  momentumConversion: (percent, closed) => `Conversie ${percent} op ${closed} afgesloten dossiers.`,
+  momentumOpen: (count, amount) => (
+    amount == null
+      ? `${count} open ${count === 1 ? "offerte" : "offertes"} zonder totaal bruto.`
+      : `${count} open ${count === 1 ? "offerte" : "offertes"}, samen ${amount}.`
+  ),
+  momentumNone: "Geen cijfers in deze periode.",
+  recordEmpty: "Te weinig gewonnen dossiers met een totaal bruto om een record te bepalen.",
+};
+
 export type DashQuote = {
   id: string;
   familyId: string;
@@ -56,7 +105,7 @@ export type SalesDashboardModel = {
   previousStart: string;
   previousEnd: string;
   canSeeOthers: boolean;
-  amountLabel: typeof DASHBOARD_AMOUNT_LABEL;
+  amountLabel: string;
   sold: AmountStat;
   open: AmountStat;
   won: CountStat;
@@ -215,16 +264,16 @@ function pct(value: number): string {
   return `${new Intl.NumberFormat("nl-BE", { maximumFractionDigits: 1 }).format(value)} %`;
 }
 
-function sellerLabel(name: string | null): string {
+function sellerLabel(name: string | null, copy: DashboardCopy): string {
   const text = name?.trim() ?? "";
-  return text || "Geen verkoper";
+  return text || copy.noSeller;
 }
 
-function regionLabel(dossier: DashDossier): string | null {
+function regionLabel(dossier: DashDossier, copy: DashboardCopy): string | null {
   const city = dossier.city?.trim() ?? "";
   if (city) return city;
   const postal = dossier.postalCode?.trim() ?? "";
-  if (postal) return `Postcode ${postal}`;
+  if (postal) return copy.postal(postal);
   return null;
 }
 
@@ -244,13 +293,13 @@ function daysBetween(start: string, end: string): number {
 
 type WonRow = { seller: string; amount: number | null; day: string | null; dossier: DashDossier };
 
-function wonRows(dossiers: DashDossier[], range: DateRange): WonRow[] {
+function wonRows(dossiers: DashDossier[], range: DateRange, copy: DashboardCopy): WonRow[] {
   const rows: WonRow[] = [];
   for (const dossier of dossiers) {
     if (!isWon(dossier)) continue;
     const day = instantDate(dossier.wonAt);
     if (!inRange(day, range)) continue;
-    rows.push({ seller: sellerLabel(dossier.seller), amount: wonAmount(dossier), day, dossier });
+    rows.push({ seller: sellerLabel(dossier.seller, copy), amount: wonAmount(dossier), day, dossier });
   }
   return rows;
 }
@@ -327,10 +376,12 @@ export function buildSalesDashboard(input: {
   previous: DateRange;
   today: string;
   canSeeOthers: boolean;
+  copy?: DashboardCopy;
 }): SalesDashboardModel {
   const { dossiers, range, previous, today, canSeeOthers } = input;
-  const won = wonRows(dossiers, range);
-  const wonBefore = wonRows(dossiers, previous);
+  const copy = input.copy ?? DUTCH_DASHBOARD_COPY;
+  const won = wonRows(dossiers, range, copy);
+  const wonBefore = wonRows(dossiers, previous, copy);
   const lost = lostRows(dossiers, range);
   const lostBefore = lostRows(dossiers, previous);
   const sold = amountStat(won, wonBefore);
@@ -360,19 +411,19 @@ export function buildSalesDashboard(input: {
   const ranking = canSeeOthers
     ? {
         rows: ranked.slice(0, 3).map((row) => ({ ...row })),
-        empty: ranked.length === 0 ? "Geen gewonnen omzet om verkopers te rangschikken." : null,
+        empty: ranked.length === 0 ? copy.rankingEmpty : null,
       }
     : {
         rows: [],
-        empty: "Je ziet alleen je eigen cijfers. Er is geen rangschikking van andere verkopers.",
+        empty: copy.rankingSelf,
       };
 
   const bars = !canSeeOthers
     ? ranked.length === 0
-      ? { rows: [], mode: "empty" as const, empty: "Geen gewonnen omzet in deze periode. Cijfers van andere verkopers staan hier niet." }
+      ? { rows: [], mode: "empty" as const, empty: copy.barsNoOthers }
       : { rows: ranked.map((row) => ({ ...row })), mode: "self" as const, empty: null }
     : ranked.length === 0
-      ? { rows: [], mode: "empty" as const, empty: "Geen gewonnen omzet per verkoper in deze periode." }
+      ? { rows: [], mode: "empty" as const, empty: copy.barsNone }
       : { rows: ranked.map((row) => ({ ...row })), mode: "compare" as const, empty: null };
 
   const pricedWins = dossiers
@@ -388,7 +439,7 @@ export function buildSalesDashboard(input: {
   const located = new Map<string, DashDossier[]>();
   let withoutPlace = 0;
   for (const dossier of requested) {
-    const label = regionLabel(dossier);
+    const label = regionLabel(dossier, copy);
     if (!label) {
       withoutPlace += 1;
       continue;
@@ -405,18 +456,18 @@ export function buildSalesDashboard(input: {
   });
   regionRows.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "nl"));
   if (withoutPlace > 0 && regionRows.length > 0) {
-    const blank = requested.filter((dossier) => regionLabel(dossier) == null);
+    const blank = requested.filter((dossier) => regionLabel(dossier, copy) == null);
     regionRows.push({
-      label: "Zonder plaats",
+      label: copy.withoutPlace,
       count: withoutPlace,
       wonAmount: sumMoney(blank.filter(isWon).map((dossier) => ({ amount: wonAmount(dossier) }))).amount,
     });
   }
   const region =
     requested.length === 0
-      ? { rows: [], empty: "Geen dossiers met een aanvraagdatum in deze periode." }
+      ? { rows: [], empty: copy.regionNoRequests }
       : regionRows.length === 0
-        ? { rows: [], empty: "Geen plaats of postcode op de dossiers in deze periode." }
+        ? { rows: [], empty: copy.regionNoPlace }
         : { rows: regionRows, empty: null };
 
   const followSources = dossiers
@@ -433,9 +484,9 @@ export function buildSalesDashboard(input: {
   const openMedian = median(followSources.flatMap((row) => (row.quote.bruto == null ? [] : [row.quote.bruto])));
   const followUp = followSources.map((row) => {
     const notes: string[] = [];
-    if (row.daysOpen > 7) notes.push("Langer dan 7 dagen open.");
+    if (row.daysOpen > 7) notes.push(copy.followLong);
     if (openMedian != null && row.quote.bruto != null && row.quote.bruto > openMedian) {
-      notes.push(`Hoger dan de mediaan van deze open offertes (${euro(openMedian)}).`);
+      notes.push(copy.followMedian(euro(openMedian)));
     }
     return {
       id: row.dossier.id,
@@ -451,27 +502,20 @@ export function buildSalesDashboard(input: {
 
   const momentum: string[] = [];
   if (sold.amount != null) {
-    let line = `Gewonnen omzet: ${euro(sold.amount)}.`;
-    if (sold.previousAmount != null) line += ` Vorige periode: ${euro(sold.previousAmount)}.`;
-    momentum.push(line);
+    momentum.push(copy.momentumWon(euro(sold.amount), sold.previousAmount == null ? null : euro(sold.previousAmount)));
   } else if (sold.count > 0) {
-    momentum.push(`${sold.count} gewonnen ${sold.count === 1 ? "dossier" : "dossiers"} zonder totaal bruto.`);
+    momentum.push(copy.momentumWonUnpriced(sold.count));
   }
   if (won.length > 0 || lost.length > 0) {
-    const word = (count: number) => (count === 1 ? "dossier" : "dossiers");
-    momentum.push(`${won.length} gewonnen ${word(won.length)} en ${lost.length} verloren ${word(lost.length)}.`);
+    momentum.push(copy.momentumWonLost(won.length, lost.length));
   }
   if (conversionPercent != null) {
-    momentum.push(`Conversie ${pct(conversionPercent)} op ${won.length + lost.length} afgesloten dossiers.`);
+    momentum.push(copy.momentumConversion(pct(conversionPercent), won.length + lost.length));
   }
   if (open.count > 0) {
-    momentum.push(
-      open.amount != null
-        ? `${open.count} open ${open.count === 1 ? "offerte" : "offertes"}, samen ${euro(open.amount)}.`
-        : `${open.count} open ${open.count === 1 ? "offerte" : "offertes"} zonder totaal bruto.`,
-    );
+    momentum.push(copy.momentumOpen(open.count, open.amount == null ? null : euro(open.amount)));
   }
-  if (momentum.length === 0) momentum.push("Geen cijfers in deze periode.");
+  if (momentum.length === 0) momentum.push(copy.momentumNone);
 
   return {
     preset: input.preset,
@@ -480,7 +524,7 @@ export function buildSalesDashboard(input: {
     previousStart: previous.start,
     previousEnd: previous.end,
     canSeeOthers,
-    amountLabel: DASHBOARD_AMOUNT_LABEL,
+    amountLabel: copy.amountLabel,
     sold,
     open,
     won: wonCount,
@@ -514,7 +558,7 @@ export function buildSalesDashboard(input: {
     record: record
       ? { amount: record.amount, number: record.dossier.number, date: record.date, customer: record.dossier.customer }
       : null,
-    recordEmpty: record ? null : "Te weinig gewonnen dossiers met een totaal bruto om een record te bepalen.",
+    recordEmpty: record ? null : copy.recordEmpty,
     bars,
     region,
     followUp,

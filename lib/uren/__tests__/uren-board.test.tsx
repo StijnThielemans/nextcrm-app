@@ -5,6 +5,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { UrenBoard as Board } from "@/lib/uren/types";
 import { EMPTY_REGELING } from "@/lib/uren/prestaties";
 
+jest.mock("next-intl", () => ({
+  useTranslations: () => (key: string) => ({
+    "presence.away": "Afwezig",
+    "punch.in": "Inklokken",
+    "punch.out": "Uitklokken",
+    noPunch: "Nog geen stempel.",
+    noWork: "Nog geen prestatie.",
+    notFilled: "Nog niet ingevuld.",
+    allPunches: "Alle stempels",
+    holidayFor: "Vakantie voor",
+  }[key] ?? key),
+}));
+
 jest.mock("@/actions/uren/actions", () => ({
   clockPunch: jest.fn(),
   saveRegeling: jest.fn(),
