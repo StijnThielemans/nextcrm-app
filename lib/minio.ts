@@ -30,6 +30,10 @@ function createClient(endpoint: string) {
       secretAccessKey: process.env.MINIO_SECRET_KEY!,
     },
     forcePathStyle: true, // REQUIRED for MinIO — without this, SDK uses virtual-hosted-style which breaks
+    // SDK 3.729+ adds a CRC32 checksum to every upload. MinIO answers that
+    // with an error, so a dropped mail that has a file never gets stored.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
   });
 }
 

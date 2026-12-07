@@ -74,4 +74,10 @@ describe("minioPresignClient", () => {
     const { minioPresignClient, minioClient } = loadMinio({});
     expect(minioPresignClient).toBe(minioClient);
   });
+
+  it("does not add a checksum MinIO rejects on upload", async () => {
+    const { minioClient } = loadMinio({});
+    expect(await minioClient.config.requestChecksumCalculation()).toBe("WHEN_REQUIRED");
+    expect(await minioClient.config.responseChecksumValidation()).toBe("WHEN_REQUIRED");
+  });
 });
