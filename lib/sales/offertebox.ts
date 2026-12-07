@@ -265,20 +265,23 @@ export async function importOfferteboxMail(user: AuthzUser, fileName: string, by
     const attachments = [];
     for (const attachment of mail.attachments) {
       const key = offerteboxStorageKey(randomUUID());
+      // The parser returns a view into the raw message. Store a copy so the
+      // object length is the attachment itself.
+      const body = Buffer.from(attachment.bytes);
       await minioClient.send(
         new PutObjectCommand({
           Bucket: bucket,
           Key: key,
-          Body: attachment.bytes,
+          Body: body,
           ContentType: "application/octet-stream",
-          ContentLength: attachment.bytes.length,
+          ContentLength: body.length,
         }),
       );
       stored.push(key);
       attachments.push({
         file_name: attachment.fileName,
         content_type: attachment.contentType,
-        size: attachment.bytes.length,
+        size: body.length,
         storage_key: key,
         is_image: attachment.isImage,
         content_id: attachment.contentId || null,
