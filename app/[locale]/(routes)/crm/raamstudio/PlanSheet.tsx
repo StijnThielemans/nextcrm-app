@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { hitFrame, moveNormRect, resizeNormRect, type FrameHandle } from "@/lib/raamstudio/plan-edit";
-import { bucketPlanPixels, planBitmapLongest } from "@/lib/raamstudio/plan-pixels";
+import { bucketPlanPixels, PLAN_PIXEL_RATIO_MIN, planBitmapLongest } from "@/lib/raamstudio/plan-pixels";
 import type { NormRect } from "@/lib/raamstudio/workspace-model";
 
 export type SheetMark = {
@@ -95,11 +95,13 @@ export function PlanSheet({
   const zoomAnchor = useRef<{ fracX: number; fracY: number; clientX: number; clientY: number } | null>(null);
   const requestKey = `${pdf ? "pdf" : "img"}:${planId}:${page}`;
   const knownAspect = aspect?.key === requestKey ? aspect : null;
-  const pixelRatio = Math.max(3, typeof window === "undefined" ? 3 : window.devicePixelRatio || 1);
+  const pixelRatio = typeof window === "undefined"
+    ? PLAN_PIXEL_RATIO_MIN
+    : Math.max(PLAN_PIXEL_RATIO_MIN, window.devicePixelRatio || 1);
   const wanted = bucketPlanPixels(planBitmapLongest({
     sheetCssWidth: Math.max(1, viewportWidth) * zoom,
     pageWidth: knownAspect?.w ?? 1,
-    pageHeight: knownAspect?.h ?? 1.42,
+    pageHeight: knownAspect?.h ?? 1,
     rotation,
     pixelRatio,
   }));
@@ -156,7 +158,6 @@ export function PlanSheet({
     const controller = new AbortController();
     const delay = current?.pageKey === pageKey ? 180 : 0;
     const timer = window.setTimeout(() => {
-      attempts.current.set(attemptKey, (attempts.current.get(attemptKey) ?? 0) + 1);
       void loadPdf(controller.signal, pageKey, px);
     }, delay);
     return () => {
@@ -165,40 +166,48 @@ export function PlanSheet({
     };
 
     async function loadPdf(signal: AbortSignal, key: string, pixels: number) {
-      try {
-        const response = await fetch(
-          `/api/crm/raamstudio/plan-page?documentId=${encodeURIComponent(planId)}&page=${page + 1}&px=${pixels}`,
-          { signal },
-        );
-        if (!response.ok) throw new Error("render");
-        const pages = Number(response.headers.get("X-Plan-Pages") || "1");
-        const bitmap = await createImageBitmap(await response.blob());
-        if (signal.aborted) {
-          bitmap.close();
+      const sizes = [pixels];
+      const smaller = Math.max(512, Math.floor(pixels / 2 / 256) * 256);
+      if (smaller < pixels) sizes.push(smaller);
+      for (const size of sizes) {
+        try {
+          const response = await fetch(
+            `/api/crm/raamstudio/plan-page?documentId=${encodeURIComponent(planId)}&page=${page + 1}&px=${size}`,
+            { signal },
+          );
+          if (!response.ok) throw new Error("render");
+          const pages = Number(response.headers.get("X-Plan-Pages") || "1");
+          const bitmap = await createImageBitmap(await response.blob());
+          if (signal.aborted) {
+            bitmap.close();
+            return;
+          }
+          const previous = bitmapRef.current;
+          bitmapRef.current = bitmap;
+          previous?.close();
+          const longest = Math.max(bitmap.width, bitmap.height);
+          const next: ShownPdf = {
+            pageKey: key,
+            width: bitmap.width,
+            height: bitmap.height,
+            longest,
+            paintId: (shownRef.current?.paintId ?? 0) + 1,
+          };
+          shownRef.current = next;
+          setShown(next);
+          setAspect((known) => {
+            if (known?.key === key && Math.abs(known.w / known.h - bitmap.width / bitmap.height) < 0.002) return known;
+            return { key, w: bitmap.width, h: bitmap.height };
+          });
+          reportPages.current(Number.isFinite(pages) && pages > 0 ? pages : 1);
+          setFailedKey((failed) => (failed === key ? null : failed));
           return;
+        } catch {
+          if (signal.aborted) return;
         }
-        const previous = bitmapRef.current;
-        bitmapRef.current = bitmap;
-        previous?.close();
-        const longest = Math.max(bitmap.width, bitmap.height);
-        const next: ShownPdf = {
-          pageKey: key,
-          width: bitmap.width,
-          height: bitmap.height,
-          longest,
-          paintId: (shownRef.current?.paintId ?? 0) + 1,
-        };
-        shownRef.current = next;
-        setShown(next);
-        setAspect((known) => {
-          if (known?.key === key && Math.abs(known.w / known.h - bitmap.width / bitmap.height) < 0.002) return known;
-          return { key, w: bitmap.width, h: bitmap.height };
-        });
-        reportPages.current(Number.isFinite(pages) && pages > 0 ? pages : 1);
-        setFailedKey((failed) => (failed === key ? null : failed));
-      } catch {
-        if (!signal.aborted && shownRef.current?.pageKey !== key) setFailedKey(key);
       }
+      attempts.current.set(attemptKey, (attempts.current.get(attemptKey) ?? 0) + 1);
+      if (!signal.aborted && shownRef.current?.pageKey !== key) setFailedKey(key);
     }
   }, [pdf, planId, page, requestKey, wanted, viewportWidth]);
 

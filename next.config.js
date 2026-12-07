@@ -9,7 +9,7 @@ const nextConfig = {
   // refuses its dev websocket until the host is listed. Without that, the
   // sign-in page stays on the server HTML and the send button stays disabled.
   allowedDevOrigins: ["*.trycloudflare.com"],
-  serverExternalPackages: ["pdf-parse", "pdfjs-dist", "@huggingface/transformers", "onnxruntime-node", "sharp", "heic-convert", "heic-decode", "libheif-js"],
+  serverExternalPackages: ["pdf-parse", "pdfjs-dist", "@napi-rs/canvas", "@huggingface/transformers", "onnxruntime-node", "sharp", "heic-convert", "heic-decode", "libheif-js"],
   experimental: {
     // Next 16.4 keeps a dev cache that, after the server restarts, answers the
     // first HMR subscribe with "restart". The open tab then reloads forever.

@@ -5,9 +5,33 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { bucketPlanPixels } from "@/lib/raamstudio/plan-pixels";
+import { bucketPlanPixels, PLAN_MIN_PIXELS } from "@/lib/raamstudio/plan-pixels";
 
-const MAX_BYTES = 40 * 1024 * 1024;
+/** Matches the 64MB document import. A stored plan must still open. */
+export const PLAN_PDF_MAX_BYTES = 64 * 1024 * 1024;
+/**
+ * Full-page ceiling. A larger raster of a calculatieplan runs out of time or
+ * memory, and that single failure used to hide the whole drawing.
+ */
+const FULL_PAGE_MAX = 4096;
+
+export function planPdfTooLarge(byteLength: number): boolean {
+  return !Number.isFinite(byteLength) || byteLength < 1 || byteLength > PLAN_PDF_MAX_BYTES;
+}
+
+/** Sizes to try, largest first, so a failed sharp render still opens the page. */
+export function fullPageRenderSizes(requested?: number): number[] {
+  let size = Math.min(FULL_PAGE_MAX, bucketPlanPixels(requested ?? FULL_PAGE_MAX));
+  const sizes: number[] = [];
+  while (size >= PLAN_MIN_PIXELS) {
+    sizes.push(size);
+    if (size === PLAN_MIN_PIXELS) break;
+    const smaller = Math.max(PLAN_MIN_PIXELS, Math.floor(size / 2 / 256) * 256);
+    if (smaller >= size) break;
+    size = smaller;
+  }
+  return sizes;
+}
 
 type PdfDocument = {
   numPages: number;
@@ -57,7 +81,7 @@ export async function renderPlanClip(
   rect: PlanClip,
   longestSide?: number,
 ): Promise<RenderedPlanPage> {
-  if (!bytes.length || bytes.length > MAX_BYTES) throw new Error("Het plan is te groot om te openen.");
+  if (planPdfTooLarge(bytes.length)) throw new Error("Het plan is te groot om te openen.");
   if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 400) throw new Error("Die pagina bestaat niet.");
   if (!(rect.w > 0) || !(rect.h > 0) || rect.x < 0 || rect.y < 0 || rect.x + rect.w > 1.002 || rect.y + rect.h > 1.002) {
     throw new Error("Die selectie valt buiten de pagina.");
@@ -89,9 +113,9 @@ export async function renderPlanClip(
 
 /** Rasterise one PDF page to a PNG whose longest side matches `longestSide` pixels. */
 export async function renderPlanPage(bytes: Buffer, pageNumber: number, longestSide?: number): Promise<RenderedPlanPage> {
-  if (!bytes.length || bytes.length > MAX_BYTES) throw new Error("Het plan is te groot om te openen.");
+  if (planPdfTooLarge(bytes.length)) throw new Error("Het plan is te groot om te openen.");
   if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 400) throw new Error("Die pagina bestaat niet.");
-  const target = bucketPlanPixels(longestSide ?? 4096);
+  const sizes = fullPageRenderSizes(longestSide);
 
   const dir = await mkdtemp(path.join(tmpdir(), "raamstudio-plan-"));
   const pdfPath = path.join(dir, "plan.pdf");
@@ -99,12 +123,26 @@ export async function renderPlanPage(bytes: Buffer, pageNumber: number, longestS
     await writeFile(pdfPath, bytes);
     const pages = await pageCount(pdfPath);
     if (pages > 0 && pageNumber > pages) throw new Error("Die pagina bestaat niet.");
-    try {
-      const png = await renderWithCairo(pdfPath, pageNumber, dir, target);
-      return { png, pages: pages || pageNumber, ...pngSize(png) };
-    } catch {
-      return renderWithPdfjs(bytes, pageNumber, target);
+    let cairoMissing = false;
+    let lastError: unknown = new Error("De tekening kon niet worden geopend.");
+    for (const target of sizes) {
+      if (!cairoMissing) {
+        try {
+          const png = await renderWithCairo(pdfPath, pageNumber, dir, target);
+          return { png, pages: pages || pageNumber, ...pngSize(png) };
+        } catch (error) {
+          lastError = error;
+          if (missingCommand(error)) cairoMissing = true;
+          else if (timedOut(error)) continue;
+        }
+      }
+      try {
+        return await renderWithPdfjs(bytes, pageNumber, target);
+      } catch (error) {
+        lastError = error;
+      }
     }
+    throw lastError instanceof Error ? lastError : new Error("De tekening kon niet worden geopend.");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -161,7 +199,7 @@ async function displayedPageBox(pdfPath: string, pageNumber: number): Promise<{ 
 
 /** Displayed page size in PDF points. Null when the page cannot be measured. */
 export async function planPageBox(bytes: Buffer, pageNumber: number): Promise<{ width: number; height: number } | null> {
-  if (!bytes.length || bytes.length > MAX_BYTES) return null;
+  if (planPdfTooLarge(bytes.length)) return null;
   if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 400) return null;
   const dir = await mkdtemp(path.join(tmpdir(), "raamstudio-box-"));
   const pdfPath = path.join(dir, "plan.pdf");
@@ -207,10 +245,42 @@ async function renderWithCairo(
     args.push("-x", String(crop.x), "-y", String(crop.y), "-W", String(crop.w), "-H", String(crop.h));
   }
   args.push("-singlefile", pdfPath, outBase);
-  await run("pdftocairo", args, 60_000);
-  const png = await readFile(`${outBase}.png`);
+  const pngPath = `${outBase}.png`;
+  await rm(pngPath, { force: true });
+  try {
+    await run("pdftocairo", args, 60_000);
+  } catch (error) {
+    const png = await readOptionalPng(pngPath);
+    if (png) return png;
+    throw error;
+  }
+  const png = await readFile(pngPath);
   pngSize(png);
   return png;
+}
+
+function missingCommand(error: unknown): boolean {
+  return error instanceof Error && "code" in error && (error as NodeJS.ErrnoException).code === "ENOENT";
+}
+
+function timedOut(error: unknown): boolean {
+  return error instanceof Error && error.message.endsWith(" timeout");
+}
+
+async function readOptionalPng(file: string): Promise<Buffer | null> {
+  try {
+    const png = await readFile(file);
+    if (!pngHasEnd(png)) return null;
+    pngSize(png);
+    return png;
+  } catch {
+    return null;
+  }
+}
+
+function pngHasEnd(png: Buffer): boolean {
+  const marker = Buffer.from([0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+  return png.length >= marker.length && png.subarray(png.length - 12).includes(marker);
 }
 
 async function renderWithPdfjs(bytes: Buffer, pageNumber: number, longestSide: number): Promise<RenderedPlanPage> {
