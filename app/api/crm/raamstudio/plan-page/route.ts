@@ -62,7 +62,10 @@ export async function GET(request: NextRequest) {
   const clipKey = clip ? `:${clip.x}:${clip.y}:${clip.w}:${clip.h}` : "";
   const key = `${documentId}:${page}:${px}${clipKey}:${createHash("sha1").update(bytes).digest("hex").slice(0, 16)}`;
   const cached = cache.get(key);
-  const rendered = cached ?? await (clip ? renderPlanClip(bytes, page, clip, px) : renderPlanPage(bytes, page, px)).catch(() => null);
+  const rendered = cached ?? await (clip ? renderPlanClip(bytes, page, clip, px) : renderPlanPage(bytes, page, px)).catch((error: unknown) => {
+    console.error("plan-page render failed", documentId, page, px, error);
+    return null;
+  });
   if (!rendered) return NextResponse.json({ error: "De tekening kon niet worden geopend." }, { status: 422 });
   if (!cached) {
     cache.set(key, rendered);
@@ -114,7 +117,12 @@ async function documentBytes(doc: {
   if (!key || !isDocumentKey(key) || !MINIO_BUCKET) throw new Error("missing");
   const object = await minioClient.send(new GetObjectCommand({ Bucket: MINIO_BUCKET, Key: key }));
   if (!object.Body) throw new Error("missing");
+  const body = object.Body as {
+    transformToByteArray?: () => Promise<Uint8Array>;
+  };
+  if (typeof body.transformToByteArray === "function") return Buffer.from(await body.transformToByteArray());
   const chunks: Buffer[] = [];
   for await (const chunk of object.Body as AsyncIterable<Uint8Array>) chunks.push(Buffer.from(chunk));
+  if (!chunks.length) throw new Error("missing");
   return Buffer.concat(chunks);
 }

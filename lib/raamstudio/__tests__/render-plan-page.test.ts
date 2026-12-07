@@ -1,4 +1,4 @@
-import { renderPlanClip, renderPlanPage } from "../render-plan-page";
+import { fullPageRenderSizes, PLAN_PDF_MAX_BYTES, planPdfTooLarge, renderPlanClip, renderPlanPage } from "../render-plan-page";
 
 function minimalPdf(width: number, height: number): Buffer {
   const stream = "BT /F1 18 Tf 40 80 Td (Scherp) Tj ET\n";
@@ -28,6 +28,15 @@ function minimalPdf(width: number, height: number): Buffer {
 describe("renderPlanPage", () => {
   const pdf = minimalPdf(400, 200);
 
+  it("tries a size the renderer can finish, then a smaller one", () => {
+    expect(fullPageRenderSizes(6144)).toEqual([4096, 2048, 1024, 512]);
+    expect(fullPageRenderSizes(2048)).toEqual([2048, 1024, 512]);
+    expect(fullPageRenderSizes(512)).toEqual([512]);
+    expect(PLAN_PDF_MAX_BYTES).toBe(64 * 1024 * 1024);
+    expect(planPdfTooLarge(40 * 1024 * 1024 + 1)).toBe(false);
+    expect(planPdfTooLarge(PLAN_PDF_MAX_BYTES + 1)).toBe(true);
+  });
+
   it("rasters the page at the requested size instead of a small thumbnail", async () => {
     const small = await renderPlanPage(pdf, 1, 512);
     const large = await renderPlanPage(pdf, 1, 2048);
@@ -38,6 +47,15 @@ describe("renderPlanPage", () => {
     expect(Math.max(large.width, large.height)).toBeGreaterThan(1800);
     expect(large.width).toBeGreaterThan(large.height);
     expect(large.png.length).toBeGreaterThan(small.png.length);
+  }, 20_000);
+
+  it("caps a full page at 4096 pixels instead of failing the open", async () => {
+    const rendered = await renderPlanPage(pdf, 1, 8192);
+    const longest = Math.max(rendered.width, rendered.height);
+    expect(rendered.png.readUInt32BE(0)).toBe(0x89504e47);
+    expect(longest).toBeGreaterThanOrEqual(4000);
+    expect(longest).toBeLessThanOrEqual(4096);
+    expect(rendered.width).toBeGreaterThan(rendered.height);
   }, 20_000);
 
   it("draws a clip at the requested size instead of a slice of a small page", async () => {
