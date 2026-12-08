@@ -252,6 +252,12 @@ describe("project dossier blocks", () => {
       "project-section-positieoverzicht",
     ]));
     expect(textOf(find(tree, (props) => props.id === "project-heading-materiaallijst"))).toBe("Materiaallijst");
+    let materiaal: El | undefined;
+    walk(tree, (el) => {
+      if (!materiaal && typeof el.type === "function" && (el.type as { name?: string }).name === "Materiaallijst") materiaal = el;
+    });
+    expect(materiaal?.props.locked).toBe(false);
+    expect(materiaal?.props.status).toBeUndefined();
     expect(textOf(find(tree, (props) => props.id === "project-heading-raamfiches"))).toBe("Raamfiches · Checklist na plaatsing · Vordering");
     expect(textOf(find(tree, (props) => props.id === "project-heading-positieoverzicht"))).toBe("Positieoverzicht");
     expect(textOf(find(tree, (props) => props.id === "project-heading-bestellingen"))).toBe("Bestellingen");
@@ -283,6 +289,31 @@ describe("project dossier blocks", () => {
     expect(textOf(remark)).toContain("—");
     expect(find(tree, (props) => props["data-testid"] === "facturatie-flow")).toBeUndefined();
     expect(sectionIds).not.toContain("project-section-notities");
+  });
+
+  it("locks only a lost project and still passes the saved material rows", async () => {
+    const lost = project();
+    lost.status = "VERLOREN";
+    const tree = expand(await ProjectScreen({
+      project: lost,
+      tasks: [],
+      assignees: [],
+      currentUserId: "user-1",
+      raamfiches: {
+        status: "missing-file",
+        documentId: null,
+        layout: "nieuwbouw",
+        fiches: [],
+        checklist: [],
+        materials: [],
+      },
+    }));
+    let materiaal: El | undefined;
+    walk(tree, (el) => {
+      if (!materiaal && typeof el.type === "function" && (el.type as { name?: string }).name === "Materiaallijst") materiaal = el;
+    });
+    expect(materiaal?.props.locked).toBe(true);
+    expect(materiaal?.props.rows).toEqual([]);
   });
 
   it("shows project notes on the left when they exist", async () => {

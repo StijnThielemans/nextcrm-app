@@ -305,6 +305,9 @@ model crm_Opportunities {
   projectbox_saved     Boolean?
   /// Null until the dossier page has looked once. True when a .tc-raam holds RaamStudio work.
   raamstudio_started   Boolean?
+  /// Materiaallijst van het project. Leeg tot iemand invult.
+  /// Geldt ook zonder .tc-raam. Ingevulde rijen in dat bestand blijven staan.
+  material_rows        Json?
   /// Geschatte werkdagen chassis. Leeg mag.
   chassis_work_days    Int?
   /// Geschatte werkdagen glas. Leeg mag.

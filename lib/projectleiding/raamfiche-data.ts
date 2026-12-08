@@ -1,6 +1,8 @@
 import { randomUUID } from "crypto";
 import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 
+import { Prisma } from "@prisma/client";
+
 import { writeAuditLog } from "@/lib/audit-log";
 import type { AuthzUser } from "@/lib/authz";
 import { AuthorizationError } from "@/lib/authz/errors";
@@ -19,7 +21,7 @@ import { SalesError } from "@/lib/sales/errors";
 import { systemTypeForFiling } from "@/lib/sales/labels";
 import { inngest } from "@/inngest/client";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
-import { materialRowsFromPayload, withMaterialRows, type MaterialRow } from "./material-list";
+import { materialRowsFromPayload, materialRowsFromStored, mergeMaterialRows, withMaterialRows, type MaterialRow } from "./material-list";
 import { checklistForWindows, postInstallRows, withPostInstallChecklist, type PostInstallRow } from "./post-install-checklist";
 import {
   planPagesToMeasure,
@@ -86,6 +88,7 @@ async function projectDocuments(user: AuthzUser, projectId: string) {
       id: true,
       dossier_status: true,
       raamstudio_started: true,
+      material_rows: true,
       documents: {
         where: { document: { deletedAt: null } },
         select: {
@@ -146,21 +149,22 @@ async function pageBoxes(
   return boxes;
 }
 
-/** Windows from the linked dossier's .tc-raam. An empty board when that file is absent. */
+/** Windows from the linked dossier's .tc-raam. Fiches stay empty when that file is absent. The material list still loads. */
 export async function getRaamfiches(user: AuthzUser, projectId: string): Promise<RaamficheBoard> {
   if (user.role === "partner") return EMPTY_BOARD;
   const row = await projectDocuments(user, projectId);
   if (!row) return EMPTY_BOARD;
+  const storedMaterials = materialRowsFromStored(row.material_rows);
   const documents = storedDocuments(row);
   const file = tcRaamFile(documents);
-  if (!file) return EMPTY_BOARD;
+  if (!file) return { ...EMPTY_BOARD, materials: storedMaterials };
   const bytes = await readDocumentBytesById(file.id).catch(() => null);
-  if (!bytes) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [], materials: [] };
+  if (!bytes) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [], materials: storedMaterials };
   let payload: Record<string, unknown>;
   try {
     payload = await readRaamstudioPayload(bytes);
   } catch (error) {
-    if (error instanceof RaamstudioFileError) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [], materials: [] };
+    if (error instanceof RaamstudioFileError) return { status: "unreadable", documentId: file.id, layout: "nieuwbouw", fiches: [], checklist: [], materials: storedMaterials };
     throw error;
   }
   const started = raamstudioWorkStarted(payload);
@@ -201,7 +205,7 @@ export async function getRaamfiches(user: AuthzUser, projectId: string): Promise
     layout: raamficheLayout(payload),
     fiches,
     checklist: checklistForWindows(fiches.map((fiche) => fiche.number), postInstallRows(payload)),
-    materials: materialRowsFromPayload(payload),
+    materials: mergeMaterialRows(materialRowsFromPayload(payload), storedMaterials),
   };
 }
 
@@ -362,7 +366,7 @@ export async function savePostInstallChecklist(
   });
 }
 
-/** Store the material list in the .tc-raam. The fifteen fixed rows stay in order. */
+/** Store the material list on the project. A readable .tc-raam keeps the same rows. The fifteen labels stay in order. */
 export async function saveMaterialList(
   user: AuthzUser,
   projectId: string,
@@ -371,54 +375,65 @@ export async function saveMaterialList(
   denyPartner(user);
   await guardProjectWrite(user, projectId);
   if (!Array.isArray(rows)) throw new SalesError("invalidMaterial");
+  const normalized = withMaterialRows({}, rows);
+  if (!normalized) throw new SalesError("invalidMaterial");
+  const saved = materialRowsFromPayload(normalized);
   const row = await projectDocuments(user, projectId);
   if (!row) throw new SalesError("notFound");
   if (row.dossier_status === "VERLOREN") throw new SalesError("terminal");
   const documents = storedDocuments(row);
   const file = tcRaamFile(documents);
-  if (!file) throw new SalesError("missingFile");
-  const bytes = await readDocumentBytesById(file.id);
-  if (!bytes) throw new SalesError("missingFile");
-  let payload: Record<string, unknown>;
-  try {
-    payload = await readRaamstudioPayload(bytes);
-  } catch {
-    throw new SalesError("unreadable");
+  if (file) {
+    const bytes = await readDocumentBytesById(file.id).catch(() => null);
+    if (bytes) {
+      let payload: Record<string, unknown> | null = null;
+      try {
+        payload = await readRaamstudioPayload(bytes);
+      } catch (error) {
+        if (!(error instanceof RaamstudioFileError)) throw error;
+      }
+      if (payload) {
+        const next = withMaterialRows(payload, saved);
+        if (!next) throw new SalesError("invalidMaterial");
+        let archive: Buffer;
+        try {
+          archive = replaceProjectJson(bytes, next);
+        } catch (error) {
+          if (error instanceof ProjectJsonError) throw new SalesError("file");
+          throw error;
+        }
+        if (!MINIO_BUCKET) throw new SalesError("file");
+        const key = `documents/${randomUUID()}.tc-raam`;
+        const stored = await newDocumentFile(key);
+        await minioClient.send(new PutObjectCommand({
+          Bucket: MINIO_BUCKET,
+          Key: key,
+          Body: archive,
+          ContentType: RAAMSTUDIO_MIME,
+        }));
+        await prismadb.documents.update({
+          where: { id: file.id },
+          data: {
+            ...stored,
+            size: archive.length,
+            document_file_mimeType: RAAMSTUDIO_MIME,
+          },
+        });
+        if (file.key && file.key !== key) {
+          await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: file.key })).catch(() => undefined);
+        }
+      }
+    }
   }
-  const next = withMaterialRows(payload, rows);
-  if (!next) throw new SalesError("invalidMaterial");
-  let archive: Buffer;
-  try {
-    archive = replaceProjectJson(bytes, next);
-  } catch (error) {
-    if (error instanceof ProjectJsonError) throw new SalesError("file");
-    throw error;
-  }
-  if (!MINIO_BUCKET) throw new SalesError("file");
-  const key = `documents/${randomUUID()}.tc-raam`;
-  const stored = await newDocumentFile(key);
-  await minioClient.send(new PutObjectCommand({
-    Bucket: MINIO_BUCKET,
-    Key: key,
-    Body: archive,
-    ContentType: RAAMSTUDIO_MIME,
-  }));
-  await prismadb.documents.update({
-    where: { id: file.id },
-    data: {
-      ...stored,
-      size: archive.length,
-      document_file_mimeType: RAAMSTUDIO_MIME,
-    },
+  await prismadb.crm_Opportunities.update({
+    where: { id: projectId },
+    data: { material_rows: saved as Prisma.InputJsonValue },
   });
-  if (file.key && file.key !== key) {
-    await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: file.key })).catch(() => undefined);
-  }
   await writeAuditLog({
     entityType: "opportunity",
     entityId: projectId,
     action: "updated",
-    changes: [{ field: "material_rows", old: null, new: String(rows.length) }],
+    changes: [{ field: "material_rows", old: null, new: String(saved.length) }],
     userId: user.id,
   });
 }
