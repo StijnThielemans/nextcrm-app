@@ -13,8 +13,8 @@ describe("bestelling and order confirmation on a project", () => {
       { id: "p", name: "gevel.pdf", category: "PLANNEN", followStatus: "PAID" },
       { id: "o", name: "bevestiging.pdf", category: "ORDERBEVESTIGING", deliveryDate: "2026-05-04" },
     ])).toEqual([
-      { id: "b", name: "bestelling.pdf", kind: "Bestelling", status: "SENT", deliveryDate: null },
-      { id: "o", name: "bevestiging.pdf", kind: "Orderbevestiging", status: null, deliveryDate: "2026-05-04" },
+      { id: "b", name: "bestelling.pdf", kind: "Bestelling", status: "SENT", deliveryDate: null, supplier: null, orderLink: null, pdfDate: null, pdfPrice: null },
+      { id: "o", name: "bevestiging.pdf", kind: "Orderbevestiging", status: null, deliveryDate: "2026-05-04", supplier: null, orderLink: null, pdfDate: null, pdfPrice: null },
     ]);
     expect(statusWhenFilingBestelling(null)).toBe("SENT");
     expect(statusWhenFilingBestelling("SENT")).toBeNull();

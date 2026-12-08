@@ -19,6 +19,14 @@ import { OpenStoredFile } from "@/components/files/OpenStoredFile";
 import { ASSIGNABLE_DOCUMENT_CATEGORIES, type DossierDocumentCategory } from "@/lib/sales/labels";
 import { groupDocumentsIntoFolders, type DocumentFolder } from "@/lib/sales/document-folders";
 import {
+  LOS_BESTELD,
+  LOS_BESTELD_LABEL,
+  ORDER_SUPPLIERS,
+  documentOrderPrefix,
+  orderUploadDecision,
+  orderUploadMessage,
+} from "@/lib/projectleiding/order-suppliers";
+import {
   attachDossierDocumentAction,
   changeDossierDocumentCategoryAction,
   deleteDossierDocumentAction,
@@ -32,6 +40,8 @@ type DossierFile = {
   id: string;
   name: string;
   category: string | null;
+  supplier?: string | null;
+  orderLink?: string | null;
 };
 
 function folderTitle(label: string, category: string | null | undefined, t: ReturnType<typeof useTranslations>) {
@@ -49,34 +59,69 @@ function isFilingCategory(value: string | null | undefined): value is DossierDoc
 
 function DocumentFileLine({
   doc,
+  documents,
   dossierId,
   locked,
   busy,
   onDelete,
   onCategory,
 }: {
-  doc: DocumentFolder["files"][number];
+  doc: DocumentFolder["files"][number] & { supplier?: string | null; orderLink?: string | null };
+  documents: DossierFile[];
   dossierId: string;
   locked: boolean;
   busy: boolean;
   onDelete: (file: { id: string; name: string }) => void;
-  onCategory: (documentId: string, category: DossierDocumentCategory) => void;
+  onCategory: (
+    documentId: string,
+    category: DossierDocumentCategory,
+    filing?: { supplier?: string; orderLink?: string },
+  ) => void;
 }) {
   const t = useTranslations("Sales");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pendingCategory, setPendingCategory] = useState<DossierDocumentCategory | "">("");
+  const [supplier, setSupplier] = useState("");
+  const [orderLink, setOrderLink] = useState("");
+  const prefix = documentOrderPrefix(doc, documents);
+  const bestellingen = documents.filter((file) => file.category === "BESTELLINGEN");
+  const filingDecision = orderUploadDecision({
+    category: pendingCategory,
+    supplier,
+    orderLink,
+    bestellingIds: bestellingen.map((file) => file.id),
+  });
 
   return (
     <li data-file={doc.name} className="flex items-start gap-1">
       <FileText className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-      {isRaamstudioProject(doc.name) ? (
-        <Link href={raamstudioDossierHref(dossierId)} className="min-w-0 flex-1 underline break-all" data-testid="open-raamstudio">
-          {doc.name}
-        </Link>
-      ) : (
-        <OpenStoredFile kind="document" id={doc.id} name={doc.name} className="min-w-0 flex-1 underline break-all">{doc.name}</OpenStoredFile>
-      )}
+      <span className="min-w-0 flex-1 break-all">
+        {prefix ? (
+          <span
+            className="font-medium"
+            data-order-supplier={doc.category === "BESTELLINGEN" ? prefix : undefined}
+            data-order-link={doc.category === "ORDERBEVESTIGING" ? (doc.orderLink ?? "") : undefined}
+          >
+            {prefix}{" "}
+          </span>
+        ) : null}
+        {isRaamstudioProject(doc.name) ? (
+          <Link href={raamstudioDossierHref(dossierId)} className="underline" data-testid="open-raamstudio">
+            {doc.name}
+          </Link>
+        ) : (
+          <OpenStoredFile kind="document" id={doc.id} name={doc.name} className="underline">{doc.name}</OpenStoredFile>
+        )}
+      </span>
       {!locked && (
-        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+          <Popover open={menuOpen} onOpenChange={(open) => {
+            setMenuOpen(open);
+            if (!open) {
+              setPendingCategory("");
+              setSupplier("");
+              setOrderLink("");
+            }
+          }}>
           <PopoverTrigger asChild>
             <Button
               type="button"
@@ -97,11 +142,20 @@ function DocumentFileLine({
                 aria-label={t("category")}
                 data-document-category={doc.name}
                 className="flex h-8 w-full rounded-md border bg-transparent px-2 text-xs"
-                value={isFilingCategory(doc.category) ? doc.category : ""}
+                value={pendingCategory || (isFilingCategory(doc.category) ? doc.category : "")}
                 disabled={busy}
                 onChange={(event) => {
                   const next = event.target.value as DossierDocumentCategory;
-                  if (!isFilingCategory(next) || next === doc.category) return;
+                  if (!isFilingCategory(next) || next === doc.category) {
+                    setPendingCategory("");
+                    return;
+                  }
+                  if (next === "BESTELLINGEN" || next === "ORDERBEVESTIGING") {
+                    setPendingCategory(next);
+                    setSupplier("");
+                    setOrderLink("");
+                    return;
+                  }
                   setMenuOpen(false);
                   onCategory(doc.id, next);
                 }}
@@ -112,6 +166,61 @@ function DocumentFileLine({
                 ))}
               </select>
             </label>
+            {pendingCategory === "BESTELLINGEN" ? (
+              <label className="block space-y-1 text-sm">
+                <span>Leverancier</span>
+                <select
+                  aria-label="Leverancier"
+                  data-testid="order-supplier"
+                  className="flex h-8 w-full rounded-md border bg-transparent px-2 text-xs"
+                  value={supplier}
+                  disabled={busy}
+                  onChange={(event) => setSupplier(event.target.value)}
+                >
+                  <option value="">Kies een leverancier</option>
+                  {ORDER_SUPPLIERS.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {pendingCategory === "ORDERBEVESTIGING" ? (
+              <label className="block space-y-1 text-sm">
+                <span>Bestelling</span>
+                <select
+                  aria-label="Bestelling"
+                  data-testid="order-link"
+                  className="flex h-8 w-full rounded-md border bg-transparent px-2 text-xs"
+                  value={orderLink}
+                  disabled={busy}
+                  onChange={(event) => setOrderLink(event.target.value)}
+                >
+                  <option value="">Koppel aan een bestelling</option>
+                  {bestellingen.map((order) => (
+                    <option key={order.id} value={order.id}>{[order.supplier, order.name].filter(Boolean).join(" ")}</option>
+                  ))}
+                  <option value={LOS_BESTELD}>{LOS_BESTELD_LABEL}</option>
+                </select>
+              </label>
+            ) : null}
+            {pendingCategory ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 w-full text-xs"
+                disabled={busy || !filingDecision.upload}
+                onClick={() => {
+                  if (!filingDecision.upload || !pendingCategory) return;
+                  setMenuOpen(false);
+                  onCategory(doc.id, pendingCategory, {
+                    ...(filingDecision.supplier ? { supplier: filingDecision.supplier } : {}),
+                    ...(filingDecision.orderLink ? { orderLink: filingDecision.orderLink } : {}),
+                  });
+                }}
+              >
+                {t("save")}
+              </Button>
+            ) : null}
             <Button
               type="button"
               size="sm"
@@ -135,6 +244,7 @@ function DocumentFileLine({
 
 function DocumentFolderRow({
   folder,
+  documents,
   dossierId,
   locked,
   busy,
@@ -142,11 +252,16 @@ function DocumentFolderRow({
   onCategory,
 }: {
   folder: DocumentFolder;
+  documents: DossierFile[];
   dossierId: string;
   locked: boolean;
   busy: boolean;
   onDelete: (file: { id: string; name: string }) => void;
-  onCategory: (documentId: string, category: DossierDocumentCategory) => void;
+  onCategory: (
+    documentId: string,
+    category: DossierDocumentCategory,
+    filing?: { supplier?: string; orderLink?: string },
+  ) => void;
 }) {
   const t = useTranslations("Sales");
   const title = folderTitle(folder.label, folder.files[0]?.category, t);
@@ -176,6 +291,7 @@ function DocumentFolderRow({
             <DocumentFileLine
               key={doc.id}
               doc={doc}
+              documents={documents}
               dossierId={dossierId}
               locked={locked}
               busy={busy}
@@ -216,12 +332,13 @@ function DocumentFolders({
           <DocumentFolderRow
             key={folder.key}
             folder={folder}
+            documents={documents}
             dossierId={dossierId}
             locked={locked}
             busy={busy}
             onDelete={setFileToDelete}
-            onCategory={(documentId, category) => {
-              void run(() => changeDossierDocumentCategoryAction(dossierId, documentId, category));
+            onCategory={(documentId, category, filing) => {
+              void run(() => changeDossierDocumentCategoryAction(dossierId, documentId, category, filing));
             }}
           />
         ))}
@@ -285,6 +402,8 @@ export function DossierFiles({
   const [busy, setBusy] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [category, setCategory] = useState<DossierDocumentCategory | "">("");
+  const [supplier, setSupplier] = useState("");
+  const [orderLink, setOrderLink] = useState("");
   const [dragging, setDragging] = useState(false);
   const [filingOpen, setFilingOpen] = useState(promptAttachments && pendingAttachments.length > 0);
 
@@ -301,12 +420,31 @@ export function DossierFiles({
     const files = Array.from(list ?? []);
     if (files.length === 0) return;
     setCategory("");
+    setSupplier("");
+    setOrderLink("");
     setPendingFiles(files);
   }
 
+  const bestellingen = documents.filter((file) => file.category === "BESTELLINGEN");
+  const uploadDecision = orderUploadDecision({
+    category,
+    supplier,
+    orderLink,
+    bestellingIds: bestellingen.map((file) => file.id),
+  });
+
   async function storeQueued() {
     const files = pendingFiles;
-    if (files.length === 0 || !category) return;
+    const decision = orderUploadDecision({
+      category,
+      supplier,
+      orderLink,
+      bestellingIds: documents.filter((file) => file.category === "BESTELLINGEN").map((file) => file.id),
+    });
+    if (files.length === 0 || !category || !decision.upload) {
+      if (category && !decision.upload) setError(orderUploadMessage(decision.reason));
+      return;
+    }
     const chosen = category;
     setPendingFiles([]);
     setBusy(true);
@@ -319,7 +457,12 @@ export function DossierFiles({
         rejected.push(`${file.name}: ${uploaded.error}`);
         continue;
       }
-      const attached = await attachDossierDocumentAction(dossierId, { ...uploaded, category: chosen });
+      const attached = await attachDossierDocumentAction(dossierId, {
+        ...uploaded,
+        category: chosen,
+        ...(decision.supplier ? { supplier: decision.supplier } : {}),
+        ...(decision.orderLink ? { orderLink: decision.orderLink } : {}),
+      });
       if (attached.error) {
         rejected.push(`${file.name}: ${attached.error}`);
         continue;
@@ -384,7 +527,11 @@ export function DossierFiles({
             <select
               className="flex h-9 w-full rounded-md border bg-transparent px-2"
               value={category}
-              onChange={(event) => setCategory(event.target.value as DossierDocumentCategory)}
+              onChange={(event) => {
+                setCategory(event.target.value as DossierDocumentCategory);
+                setSupplier("");
+                setOrderLink("");
+              }}
             >
               <option value="">{t("chooseCategory")}</option>
               {ASSIGNABLE_DOCUMENT_CATEGORIES.map((item) => (
@@ -392,9 +539,44 @@ export function DossierFiles({
               ))}
             </select>
           </label>
+          {category === "BESTELLINGEN" ? (
+            <label className="block space-y-1 text-sm">
+              <span>Leverancier</span>
+              <select
+                aria-label="Leverancier"
+                data-testid="order-supplier"
+                className="flex h-9 w-full rounded-md border bg-transparent px-2"
+                value={supplier}
+                onChange={(event) => setSupplier(event.target.value)}
+              >
+                <option value="">Kies een leverancier</option>
+                {ORDER_SUPPLIERS.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {category === "ORDERBEVESTIGING" ? (
+            <label className="block space-y-1 text-sm">
+              <span>Bestelling</span>
+              <select
+                aria-label="Bestelling"
+                data-testid="order-link"
+                className="flex h-9 w-full rounded-md border bg-transparent px-2"
+                value={orderLink}
+                onChange={(event) => setOrderLink(event.target.value)}
+              >
+                <option value="">Koppel aan een bestelling</option>
+                {bestellingen.map((order) => (
+                  <option key={order.id} value={order.id}>{[order.supplier, order.name].filter(Boolean).join(" ")}</option>
+                ))}
+                <option value={LOS_BESTELD}>{LOS_BESTELD_LABEL}</option>
+              </select>
+            </label>
+          ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setPendingFiles([])}>{t("cancel")}</Button>
-            <Button type="button" disabled={!category || busy} onClick={() => void storeQueued()}>{t("save")}</Button>
+            <Button type="button" disabled={!category || !uploadDecision.upload || busy} data-testid="order-upload-save" onClick={() => void storeQueued()}>{t("save")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

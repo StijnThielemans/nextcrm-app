@@ -8,7 +8,7 @@ import { projectLeaderNameForUser } from "./projectbox";
 import { calendarDate } from "./dashboard-period";
 import { buildDossierStepper, currentDossierStep, type DashboardStep } from "./dossier-step";
 import { SalesError } from "./errors";
-import { deliveryDateFromTags } from "@/lib/projectleiding/order-follow";
+import { orderMetaFromTags } from "@/lib/projectleiding/order-follow";
 import { scopeNumbered } from "@/lib/projectleiding/werffoto-numbering";
 import { formatProjectNumber, projectCreationAllowed, projectNumberYear } from "./project-number";
 import { asDate, dateKey, workDaySpanUpdate } from "./planning";
@@ -328,6 +328,10 @@ export type ProjectDocumentLine = {
   /** Set only for a bestelling or orderbevestiging that already has a follow status. */
   followStatus?: string | null;
   deliveryDate?: string | null;
+  supplier?: string | null;
+  orderLink?: string | null;
+  pdfDate?: string | null;
+  pdfPrice?: string | null;
 };
 
 /** One row on the projectleiding dashboard. Detail stays on the project page. */
@@ -689,13 +693,20 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
     vatChoice: account?.vat_choice ?? null,
     role: account?.account_role ?? null,
   };
-  const documents = row.documents.map((link) => ({
-    id: link.document.id,
-    name: link.document.document_name,
-    category: link.document.filing_category ?? link.document.document_system_type,
-    followStatus: link.document.status,
-    deliveryDate: deliveryDateFromTags(link.document.tags),
-  }));
+  const documents = row.documents.map((link) => {
+    const meta = orderMetaFromTags(link.document.tags);
+    return {
+      id: link.document.id,
+      name: link.document.document_name,
+      category: link.document.filing_category ?? link.document.document_system_type,
+      followStatus: link.document.status,
+      deliveryDate: meta.deliveryDate,
+      supplier: meta.supplier,
+      orderLink: meta.orderLink,
+      pdfDate: meta.pdfDate,
+      pdfPrice: meta.pdfPrice,
+    };
+  });
   return {
     id: row.id,
     projectNumber: row.execution_project_number,

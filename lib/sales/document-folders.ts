@@ -8,6 +8,8 @@ export type FolderDocument = {
   id: string;
   name: string;
   category: string | null;
+  supplier?: string | null;
+  orderLink?: string | null;
 };
 
 export type DocumentFolder = {
