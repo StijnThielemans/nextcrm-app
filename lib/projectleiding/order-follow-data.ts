@@ -16,6 +16,7 @@ import {
   confirmationFactsFromText,
   deliveryHintsFromText,
   deliveryNoteDateFromText,
+  deliveryUndoData,
   isDeliveryDate,
   joinPdfTextLines,
   tagsWithConfirmationFacts,
@@ -277,6 +278,26 @@ export async function markOrderDelivered(user: AuthzUser, projectId: string, doc
     entityId: projectId,
     action: "updated",
     changes: [{ field: `orderFollowStatus:${document.document_name}`, old: document.status, new: ORDER_DELIVERED_STATUS }],
+    userId: user.id,
+  });
+}
+
+/** Clears Geleverd on this leverbon only. Tags, including every stored date, are left as they are. */
+export async function unmarkOrderDelivered(user: AuthzUser, projectId: string, documentId: string) {
+  await openProject(user, projectId);
+  const document = await confirmationOnProject(projectId, documentId, "LEVERBONNEN");
+  const data = deliveryUndoData(document.status);
+  if (!data) return;
+  const saved = await prismadb.documents.updateMany({
+    where: { id: document.id, status: ORDER_DELIVERED_STATUS },
+    data,
+  });
+  if (saved.count === 0) throw new SalesError("changed");
+  await writeAuditLog({
+    entityType: "opportunity",
+    entityId: projectId,
+    action: "updated",
+    changes: [{ field: `orderFollowStatus:${document.document_name}`, old: ORDER_DELIVERED_STATUS, new: null }],
     userId: user.id,
   });
 }

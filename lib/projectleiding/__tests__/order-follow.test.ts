@@ -1,11 +1,15 @@
 import {
   bestellingSentDate,
+  canMarkOrderDelivered,
   confirmationFactsFromText,
   deliveryDateFromTags,
   deliveryHintsFromText,
   deliveryNoteDateFromText,
+  deliveryUndoData,
+  documentAfterDeliveryUndo,
   joinPdfTextLines,
   orderFollowRows,
+  orderMetaFromTags,
   statusWhenFilingBestelling,
   tagsWithDeliveryDate,
   tagsWithSentDate,
@@ -100,5 +104,42 @@ describe("bestelling and order confirmation on a project", () => {
     expect(orderFollowRows([
       { id: "o", name: "bevestiging.pdf", category: "ORDERBEVESTIGING", followStatus: "DELIVERED", deliveryDate: "2026-06-01" },
     ])[0]?.status).toBe("DELIVERED");
+  });
+
+  it("undoes a confirmed delivery and leaves every stored order date in place", () => {
+    const otherDates = {
+      orderPdfDate: "2026-05-04",
+      orderSentDate: "2026-12-08",
+      orderPdfPrice: "1250.00",
+      orderLink: "22222222-2222-4222-8222-222222222222",
+      orderSupplier: "Reynaers",
+      offerteboxAttachmentId: "a1",
+    };
+    const confirmed = {
+      status: "DELIVERED" as string | null,
+      tags: tagsWithDeliveryDate(otherDates, "2026-05-06"),
+    };
+    expect(confirmed.tags).toMatchObject({ ...otherDates, orderDeliveryDate: "2026-05-06" });
+    expect(canMarkOrderDelivered("2026-05-06", true)).toBe(false);
+    expect(deliveryUndoData("DELIVERED")).toEqual({ status: null });
+    expect(Object.keys(deliveryUndoData("DELIVERED") ?? {})).toEqual(["status"]);
+
+    const undone = documentAfterDeliveryUndo(confirmed);
+    expect(undone.status).toBeNull();
+    expect(undone.tags).toBe(confirmed.tags);
+    expect(deliveryDateFromTags(undone.tags)).toBe("2026-05-06");
+    expect(orderMetaFromTags(undone.tags)).toMatchObject({
+      pdfDate: "2026-05-04",
+      sentDate: "2026-12-08",
+      pdfPrice: "1250.00",
+      deliveryDate: "2026-05-06",
+      orderLink: "22222222-2222-4222-8222-222222222222",
+      supplier: "Reynaers",
+    });
+    expect(canMarkOrderDelivered(deliveryDateFromTags(undone.tags), undone.status === "DELIVERED")).toBe(true);
+    expect(deliveryUndoData(null)).toBeNull();
+    expect(deliveryUndoData("SENT")).toBeNull();
+    const untouched = { status: null, tags: { orderDeliveryDate: "2026-04-01", orderPdfDate: "2026-03-01" } };
+    expect(documentAfterDeliveryUndo(untouched)).toBe(untouched);
   });
 });
