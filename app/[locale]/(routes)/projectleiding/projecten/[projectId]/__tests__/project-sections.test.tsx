@@ -127,6 +127,13 @@ function sectionIdsUnder(node: unknown) {
   return ids;
 }
 
+function elementChildren(node: El | undefined): El[] {
+  if (!node) return [];
+  const raw = node.props.children;
+  const list = Array.isArray(raw) ? raw : raw == null ? [] : [raw];
+  return list.filter((child): child is El => Boolean(child) && typeof child === "object" && "props" in (child as object));
+}
+
 function textOf(node: unknown): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(textOf).join("");
@@ -316,6 +323,30 @@ describe("project dossier blocks", () => {
     expect(find(tree, (props) => props["data-testid"] === "facturatie-flow")).toBeUndefined();
     expect(sectionIds).not.toContain("project-section-notities");
     expect(textOf(find(tree, (props) => props["data-testid"] === "project-uren"))).toContain("Nog geen uren.");
+  });
+
+  it("zet de nacalculatie onderaan het projectdossier", async () => {
+    const tree = expand(await ProjectScreen({
+      project: project(),
+      tasks: [],
+      assignees: [],
+      currentUserId: "user-1",
+    }));
+    const screen = find(tree, (props) => props["data-testid"] === "project-screen");
+    const names = elementChildren(screen).map((child) => {
+      if (typeof child.type === "function") return (child.type as { name?: string }).name ?? "";
+      return String(child.props["data-testid"] ?? "");
+    });
+    expect(names.at(-1)).toBe("NacalculatieBlok");
+    expect(names.indexOf("project-sections")).toBeGreaterThan(-1);
+    expect(names.indexOf("project-sections")).toBeLessThan(names.indexOf("NacalculatieBlok"));
+    expect(names.indexOf("project-header")).toBeLessThan(names.indexOf("NacalculatieBlok"));
+    const sections = find(tree, (props) => props["data-testid"] === "project-sections");
+    let insideSections = false;
+    walk(sections, (el) => {
+      if (typeof el.type === "function" && (el.type as { name?: string }).name === "NacalculatieBlok") insideSections = true;
+    });
+    expect(insideSections).toBe(false);
   });
 
   it("toont geklokte uren op het project", async () => {

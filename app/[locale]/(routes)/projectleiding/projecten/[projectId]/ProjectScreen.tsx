@@ -423,13 +423,6 @@ export async function ProjectScreen({
         </div>
       </header>
 
-      <NacalculatieBlok
-        dossierId={project.id}
-        locked={project.status === "VERLOREN"}
-        view={berekening}
-        modus="project"
-      />
-
       <section className="tilo-frame overflow-hidden" data-testid="project-parties">
         <ProjectOverviewBar project={project} group={group} customerName={customerName} t={t} p={p} />
         <div data-testid="project-address-row" className="tilo-cells grid-cols-1 border-t border-[hsl(215_14%_84%)] md:grid-cols-2 xl:grid-cols-4 dark:border-[hsl(210_8%_26%)]">
@@ -630,6 +623,13 @@ export async function ProjectScreen({
             content: <EmptyBlock title={p("tabs.subprojects")} testId="project-subprojects" />,
           },
         ]}
+      />
+
+      <NacalculatieBlok
+        dossierId={project.id}
+        locked={project.status === "VERLOREN"}
+        view={berekening}
+        modus="project"
       />
     </div>
   );

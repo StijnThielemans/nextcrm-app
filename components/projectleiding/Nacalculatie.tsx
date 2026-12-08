@@ -46,6 +46,8 @@ function UurRij({ uur, testId }: { uur: CalculatieUur; testId: string }) {
   );
 }
 
+const KOLOM = "min-w-0 space-y-2 rounded-lg bg-[hsl(var(--tilo-wash))] p-3";
+
 export function NacalculatieBlok({
   dossierId,
   locked,
@@ -60,6 +62,7 @@ export function NacalculatieBlok({
   const overzicht = view.overzicht;
   const status = modus === "project" ? view.rendabel : "onbekend";
   const statusTekst = status === "ja" ? "Rendabel" : status === "nee" ? "Niet rendabel" : modus === "project" ? "Nog geen calculatieoverzicht" : "Raming";
+  const offerte = <Offerte overzicht={overzicht} />;
   return (
     <section className="tilo-frame space-y-3 p-3 text-sm" data-testid={modus === "project" ? "project-nacalculatie" : "dossier-nacalculatie"} data-rendabel={status}>
       <h2 className="flex flex-wrap items-center gap-2 text-xs font-medium">
@@ -72,11 +75,29 @@ export function NacalculatieBlok({
         ) : null}
       </h2>
       <CalculatieUpload dossierId={dossierId} locked={locked} />
+      {modus === "project" ? (
+        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2" data-testid="nacalculatie-kolommen" data-layout="naast-elkaar">
+          {offerte}
+          <Uitvoering view={view} />
+        </div>
+      ) : (
+        <>
+          {offerte}
+          <p className="text-muted-foreground">Of het project rendabel is, staat op het projectdossier.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Offerte({ overzicht }: { overzicht: NacalculatieView["overzicht"] }) {
+  return (
+    <div className={KOLOM} data-testid="nacalculatie-offerte">
+      <h3 className="text-xs font-semibold">Offerte</h3>
       {!overzicht ? (
         <p data-testid="nacalculatie-leeg">Nog geen calculatieoverzicht. Upload het Word-bestand (.docx) hier of op het offertedossier.</p>
       ) : (
-        <div className="space-y-2" data-testid="nacalculatie-offerte">
-          <h3 className="text-xs font-medium">Offerte</h3>
+        <>
           {overzicht.bestand ? <p data-testid="nacalculatie-bestand">{overzicht.bestand}</p> : null}
           {overzicht.projectnaam ? <p>Projectnaam: {overzicht.projectnaam}</p> : null}
           {overzicht.bron ? <p>Calculatie: {overzicht.bron}</p> : null}
@@ -112,12 +133,9 @@ export function NacalculatieBlok({
               Verkoop {overzicht.verkoopTotaal.tekst}
             </p>
           ) : null}
-        </div>
+        </>
       )}
-      {modus === "project" ? <Uitvoering view={view} /> : (
-        <p className="text-muted-foreground">Of het project rendabel is, staat op het projectdossier.</p>
-      )}
-    </section>
+    </div>
   );
 }
 
@@ -125,8 +143,8 @@ function Uitvoering({ view }: { view: NacalculatieView }) {
   const raming = view.overzicht;
   const urenVerschil = verschilUren(view.urenHonderdsten, raming?.urenHonderdsten ?? null);
   return (
-    <div className="space-y-2 border-t border-[hsl(215_14%_90%)] pt-2" data-testid="nacalculatie-uitvoering">
-      <h3 className="text-xs font-medium">Uitvoering</h3>
+    <div className={KOLOM} data-testid="nacalculatie-uitvoering">
+      <h3 className="text-xs font-semibold">Uitvoering</h3>
       <div data-testid="nacalculatie-materiaal-uitvoering">
         <p className="font-medium">Materiaal, orderbevestigingen excl. btw</p>
         {view.bevestigingen.length === 0 ? <p>Nog geen orderbevestiging.</p> : null}

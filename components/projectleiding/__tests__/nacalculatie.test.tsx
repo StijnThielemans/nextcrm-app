@@ -61,5 +61,47 @@ describe("nacalculatie op het project", () => {
     expect(html).toContain("1 u 30");
     expect(html).toContain("Geen uurprijs");
     expect(html).not.toContain("26 €/h · verkoop");
+    const kolommen = openingTag(html, "nacalculatie-kolommen");
+    expect(kolommen).toContain("grid");
+    expect(kolommen).toContain("grid-cols-1");
+    expect(kolommen).toContain("md:grid-cols-2");
+    expect(html.indexOf('data-testid="nacalculatie-offerte"')).toBeGreaterThan(html.indexOf('data-testid="nacalculatie-kolommen"'));
+    expect(html.indexOf('data-testid="nacalculatie-uitvoering"')).toBeGreaterThan(html.indexOf('data-testid="nacalculatie-offerte"'));
+    expect(html).toContain('data-testid="calculatie-upload"');
+  });
+
+  it("zet offerte en uitvoering naast elkaar vanaf het md-breekpunt", () => {
+    const view = bouwNacalculatie({
+      overzicht: null,
+      bevestigingen: [{ id: "o1", name: "bevestiging.pdf", pdfPrice: "1000.00" }],
+      minuten: 90,
+      openInklok: false,
+    });
+    const html = renderToStaticMarkup(
+      <NacalculatieBlok dossierId="p1" locked={false} modus="project" view={view} />,
+    );
+    const kolommen = openingTag(html, "nacalculatie-kolommen");
+    expect(kolommen).toContain('data-layout="naast-elkaar"');
+    expect(kolommen).toContain("grid-cols-1");
+    expect(kolommen).toContain("md:grid-cols-2");
+    expect(kolommen).not.toContain("flex-col");
+    const gridAt = html.indexOf('data-testid="nacalculatie-kolommen"');
+    const offerteAt = html.indexOf('data-testid="nacalculatie-offerte"');
+    const uitvoeringAt = html.indexOf('data-testid="nacalculatie-uitvoering"');
+    expect(gridAt).toBeGreaterThan(-1);
+    expect(offerteAt).toBeGreaterThan(gridAt);
+    expect(uitvoeringAt).toBeGreaterThan(offerteAt);
+    expect(html).toContain('data-testid="calculatie-upload"');
+    expect(html).toContain("€ 1.000,00");
+    expect(html).toContain("1 u 30");
+    expect(html).toContain('data-testid="nacalculatie-leeg"');
   });
 });
+
+function openingTag(html: string, testId: string) {
+  const marker = `data-testid="${testId}"`;
+  const at = html.indexOf(marker);
+  const start = html.lastIndexOf("<", at);
+  const end = html.indexOf(">", at);
+  return html.slice(start, end + 1);
+}
