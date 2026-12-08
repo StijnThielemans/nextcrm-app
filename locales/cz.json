@@ -1192,6 +1192,7 @@
     "customerAndDossier": "Customer and dossier",
     "gsm": "Mobile",
     "status": "Status",
+    "remark": "Remark",
     "lostReasonLine": "Loss reason: {reason}",
     "addQuote": "Add quote",
     "date": "Date",

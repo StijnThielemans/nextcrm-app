@@ -230,6 +230,11 @@ function ProjectIdentity({ project, group, customerName, t, p }: { project: Proj
       <ReadRow label={t("seller")} field="seller" value={project.seller} testId="project-seller" />
       <ReadRow label={p("type")} field="type" value={group} />
       <ReadRow label={t("priceRequestDate")} field="price-request-date" value={project.priceRequestDate} />
+      <ReadRow label={t("remark")} field="remark" value={project.projectRemark} testId="project-remark">
+        {text(project.projectRemark) ? (
+          <span className="whitespace-pre-wrap break-words">{project.projectRemark}</span>
+        ) : undefined}
+      </ReadRow>
       <CheckInField projectId={project.id} value={project.checkIn} />
     </CollapsibleBlock>
   );

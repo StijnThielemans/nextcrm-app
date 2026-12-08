@@ -1189,6 +1189,7 @@
     "customerAndDossier": "Client et dossier",
     "gsm": "GSM",
     "status": "Statut",
+    "remark": "Remarque",
     "lostReasonLine": "Motif de perte : {reason}",
     "addQuote": "Ajouter une offre",
     "date": "Date",

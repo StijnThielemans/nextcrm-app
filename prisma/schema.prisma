@@ -284,6 +284,12 @@ model crm_Opportunities {
   source_channel       crm_Request_Channel?
   follow_up_date       DateTime?               @db.Date
   internal_notes       String?
+  /// Vrije opmerking op het offertedossier. Leeg mag.
+  /// Een latere wijziging hier kopieert niet opnieuw naar het project.
+  dossier_remark       String?
+  /// Kopie van de dossieropmerking op het moment dat het projectnummer ontstaat.
+  /// Bestaande projecten blijven leeg. Het dossier overschrijft dit daarna niet.
+  project_remark       String?
   lost_reason          String?
   won_at               DateTime?
   lost_at              DateTime?
