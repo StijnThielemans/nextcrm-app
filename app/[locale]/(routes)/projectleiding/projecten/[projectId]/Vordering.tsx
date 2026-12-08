@@ -22,6 +22,8 @@ import {
 
 const veld =
   "h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-white px-2 text-base outline-none focus:border-[hsl(var(--tilo))] md:h-8 md:text-sm";
+const veldKlein =
+  "h-8 w-14 rounded-md border border-[hsl(215_16%_76%)] bg-white px-1 text-xs outline-none focus:border-[hsl(var(--tilo))]";
 
 function euroVanCent(cent: number) {
   return euro(cent / 100);
@@ -35,6 +37,7 @@ function prijsTekst(bedrag: number | null) {
 export function VorderingWerkblad({
   view,
   samen,
+  kleinFiguur = false,
 }: {
   view: VorderingView;
   samen?: (parts: {
@@ -44,6 +47,7 @@ export function VorderingWerkblad({
     meerwerk: ReactNode;
     voet: ReactNode;
   }) => ReactNode;
+  kleinFiguur?: boolean;
 }) {
   const t = useTranslations("Sales.projectScreen.vordering");
   const router = useRouter();
@@ -134,12 +138,27 @@ export function VorderingWerkblad({
   function lijn(line: StaatLijn) {
     const open = openKey === line.key;
     const raw = procentTekst[line.key] ?? "";
+    const foto = line.positionId && line.pdfId && !kapot[line.key] ? (
+      // De figuur is een uitsnede van de offerte-pdf die al op het dossier staat.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={`/api/crm/dossiers/${view.projectId}/quotes/${line.pdfId}/positions/${line.positionId}/image`}
+        alt={t("figure")}
+        data-figuur={kleinFiguur ? "klein" : undefined}
+        className={kleinFiguur
+          ? "block h-12 w-auto max-h-12 max-w-16 shrink-0 rounded border bg-white object-contain"
+          : "h-auto w-auto max-w-full rounded border bg-white"}
+        onError={() => setKapot((current) => ({ ...current, [line.key]: true }))}
+      />
+    ) : null;
     return (
-      <div key={line.key} className="rounded-md border border-[hsl(215_14%_84%)] p-2" data-testid="vordering-lijn" data-line={line.key}>
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+      <div key={line.key} className={kleinFiguur ? "rounded-md border border-[hsl(215_14%_84%)] px-1.5 py-1" : "rounded-md border border-[hsl(215_14%_84%)] p-2"} data-testid="vordering-lijn" data-line={line.key}>
+        <div className={kleinFiguur ? "flex flex-wrap items-center gap-1.5 xl:flex-nowrap" : "flex flex-col gap-2 md:flex-row md:items-center"}>
           <button
             type="button"
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-base md:text-sm"
+            className={kleinFiguur
+              ? "flex min-h-8 min-w-0 flex-1 items-center gap-1.5 text-left text-xs"
+              : "flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-base md:text-sm"}
             aria-expanded={open}
             onClick={() => setOpenKey(open ? null : line.key)}
           >
@@ -151,10 +170,11 @@ export function VorderingWerkblad({
             </span>
             <span aria-hidden className={`inline-block size-2 shrink-0 border-b border-r border-current ${open ? "translate-y-[-1px] rotate-45" : "-translate-y-px -rotate-45"}`} />
           </button>
-          <label className="grid gap-1 text-sm md:w-28">
-            <span className="text-xs text-muted-foreground">{t("percent")}</span>
+          {kleinFiguur ? foto : null}
+          <label className={kleinFiguur ? "flex shrink-0 items-center gap-1 text-xs" : "grid gap-1 text-sm md:w-28"}>
+            <span className={kleinFiguur ? "text-[10px] text-muted-foreground" : "text-xs text-muted-foreground"}>{t("percent")}</span>
             <input
-              className={veld}
+              className={kleinFiguur ? veldKlein : veld}
               type="number"
               inputMode="numeric"
               min={0}
@@ -179,16 +199,8 @@ export function VorderingWerkblad({
           </p>
         )}
         <div hidden={!open} className="mt-2 space-y-2" data-testid="vordering-detail">
-          {line.positionId && line.pdfId && !kapot[line.key] ? (
-            // De figuur is een uitsnede van de offerte-pdf die al op het dossier staat.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={`/api/crm/dossiers/${view.projectId}/quotes/${line.pdfId}/positions/${line.positionId}/image`}
-              alt={t("figure")}
-              className="h-auto w-auto max-w-full rounded border bg-white"
-              onError={() => setKapot((current) => ({ ...current, [line.key]: true }))}
-            />
-          ) : (
+          {kleinFiguur ? null : foto}
+          {!foto && (
             <p className="text-base font-medium tabular-nums md:text-sm" data-testid="vordering-figuur">
               {t("figure")}: {line.bronEuro == null ? t("noPrice") : euro(line.bronEuro)}
             </p>
