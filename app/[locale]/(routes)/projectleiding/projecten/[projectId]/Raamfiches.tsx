@@ -614,13 +614,14 @@ export function Raamfiches({
         <VorderingWerkblad
           view={vordering}
           kleinFiguur
-          samen={({ lijn, contract, leeg, meerwerk, voet }) => {
+          samen={({ lijn, contract, leeg, meerwerk, voet, kop }) => {
             const numbers = ramenNummers(board.fiches, checklist, contract);
             const ficheLabel = "Raamfiches";
             const checkLabel = "Checklist na plaatsing";
             const vordLabel = "Vordering";
             return (
               <div className="space-y-0 overflow-x-auto" data-testid="ramen-samen">
+                {kop}
                 {numbers.length === 0 ? (
                   <p className="text-[13px] text-muted-foreground" data-testid="raamfiches-empty">{message ?? "Nog geen raamnummers op dit project."}</p>
                 ) : numbers.map((number) => {

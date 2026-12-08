@@ -1603,6 +1603,8 @@
         "empty": "Nog geen gewonnen offerte. Alleen een offerte die gewonnen is, komt op deze staat.",
         "locked": "Dit project is verloren. Er komt geen vordering op.",
         "percent": "Procent",
+        "allPercent": "Procent voor alle lijnen",
+        "setAll": "Zet alle procenten",
         "claimed": "Gevorderd",
         "figure": "Figuur",
         "text": "Tekst",
