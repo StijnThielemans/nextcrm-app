@@ -1,3 +1,5 @@
+import { isKostcategorie, type Kostcategorie } from "./kostcategorie";
+
 /** Leveranciers die Stijn op 8 december 2026 vastlegde. De spelling blijft exact zo. */
 export const ORDER_SUPPLIERS = [
   "Alu coating",
@@ -39,11 +41,11 @@ export function isOrderSupplier(value: string | null | undefined): value is Orde
 }
 
 export type OrderUploadDecision =
-  | { upload: false; reason: "supplier" | "link" | "note" }
-  | { upload: true; supplier: OrderSupplier | null; orderLink: string | null };
+  | { upload: false; reason: "supplier" | "category" | "link" | "note" }
+  | { upload: true; supplier: OrderSupplier | null; orderLink: string | null; costCategory: Kostcategorie | null };
 
 /**
- * A bestelling is not stored until a supplier from the list is chosen.
+ * A bestelling is not stored until a supplier from the list and a cost category are chosen.
  * An order confirmation is not stored until it points at a bestelling on this
  * dossier, or at LOS besteld. A leverbon is not stored until it points at an
  * order confirmation on this dossier. Other files stay as they were.
@@ -51,32 +53,36 @@ export type OrderUploadDecision =
 export function orderUploadDecision(input: {
   category: string;
   supplier?: string | null;
+  costCategory?: string | null;
   orderLink?: string | null;
   bestellingIds: readonly string[];
   confirmationIds?: readonly string[];
 }): OrderUploadDecision {
   if (input.category === "BESTELLINGEN") {
     if (!isOrderSupplier(input.supplier)) return { upload: false, reason: "supplier" };
-    return { upload: true, supplier: input.supplier, orderLink: null };
+    const costCategory = input.costCategory?.trim();
+    if (!isKostcategorie(costCategory)) return { upload: false, reason: "category" };
+    return { upload: true, supplier: input.supplier, orderLink: null, costCategory };
   }
   if (input.category === "ORDERBEVESTIGING") {
     const link = input.orderLink?.trim() ?? "";
-    if (link === LOS_BESTELD) return { upload: true, supplier: null, orderLink: LOS_BESTELD };
-    if (link && input.bestellingIds.includes(link)) return { upload: true, supplier: null, orderLink: link };
+    if (link === LOS_BESTELD) return { upload: true, supplier: null, orderLink: LOS_BESTELD, costCategory: null };
+    if (link && input.bestellingIds.includes(link)) return { upload: true, supplier: null, orderLink: link, costCategory: null };
     return { upload: false, reason: "link" };
   }
   if (input.category === "LEVERBONNEN") {
     const link = input.orderLink?.trim() ?? "";
     if (link && link !== LOS_BESTELD && (input.confirmationIds ?? []).includes(link)) {
-      return { upload: true, supplier: null, orderLink: link };
+      return { upload: true, supplier: null, orderLink: link, costCategory: null };
     }
     return { upload: false, reason: "note" };
   }
-  return { upload: true, supplier: null, orderLink: null };
+  return { upload: true, supplier: null, orderLink: null, costCategory: null };
 }
 
-export function orderUploadMessage(reason: "supplier" | "link" | "note"): string {
+export function orderUploadMessage(reason: "supplier" | "category" | "link" | "note"): string {
   if (reason === "supplier") return "Kies eerst een leverancier.";
+  if (reason === "category") return "Kies een kostcategorie.";
   if (reason === "note") return "Koppel de leverbon aan een orderbevestiging.";
   return "Koppel de orderbevestiging aan een bestelling, of duid LOS besteld aan.";
 }

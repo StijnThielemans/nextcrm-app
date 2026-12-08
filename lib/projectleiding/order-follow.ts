@@ -1,4 +1,5 @@
 import { euro } from "@/lib/sales/labels";
+import { isKostcategorie, type Kostcategorie } from "./kostcategorie";
 import { isOrderSupplier, LOS_BESTELD, type OrderSupplier } from "./order-suppliers";
 
 /** A bestelling file is Verstuurd. Geleverd is the last step, after the order confirmation. */
@@ -114,9 +115,10 @@ export function bestellingSentDate(stored: string | null | undefined, createdAt?
   return isDeliveryDate(day) ? day : null;
 }
 
-/** Supplier, link, PDF date and PDF price stored on the document. Nothing is filled in when a key is absent. */
+/** Supplier, cost category, link, PDF date and PDF price stored on the document. Nothing is filled in when a key is absent. */
 export function orderMetaFromTags(tags: unknown): {
   supplier: OrderSupplier | null;
+  costCategory: Kostcategorie | null;
   orderLink: string | null;
   pdfDate: string | null;
   pdfPrice: string | null;
@@ -124,12 +126,14 @@ export function orderMetaFromTags(tags: unknown): {
   sentDate: string | null;
 } {
   const supplier = tagString(tags, "orderSupplier");
+  const costCategory = tagString(tags, "orderCostCategory")?.trim() ?? null;
   const link = tagString(tags, "orderLink");
   const price = tagString(tags, "orderPdfPrice");
   const pdfDate = tagString(tags, "orderPdfDate");
   const sent = tagString(tags, "orderSentDate");
   return {
     supplier: isOrderSupplier(supplier) ? supplier : null,
+    costCategory: isKostcategorie(costCategory) ? costCategory : null,
     orderLink: link === LOS_BESTELD || (link != null && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(link)) ? link : null,
     pdfDate: isDeliveryDate(pdfDate) ? pdfDate : null,
     pdfPrice: price && /^\d+\.\d{2}$/.test(price) ? price : null,
@@ -150,6 +154,17 @@ export function tagsWithDeliveryDate(tags: unknown, date: string): Record<string
 
 export function tagsWithSupplier(tags: unknown, supplier: OrderSupplier): Record<string, unknown> {
   return { ...copyTags(tags), orderSupplier: supplier };
+}
+
+export function tagsWithCostCategory(tags: unknown, category: Kostcategorie): Record<string, unknown> {
+  return { ...copyTags(tags), orderCostCategory: category };
+}
+
+/** Writes a price excl. btw only when the PDF stated one. Other tag keys stay. */
+export function tagsWithOrderPrice(tags: unknown, price: string): Record<string, unknown> {
+  const base = copyTags(tags);
+  if (/^\d+\.\d{2}$/.test(price)) base.orderPdfPrice = price;
+  return base;
 }
 
 export function tagsWithOrderLink(tags: unknown, orderLink: string): Record<string, unknown> {

@@ -1,5 +1,5 @@
-import { bevestigingenUitDocumenten, bouwNacalculatie, prijsCenten } from "../nacalculatie";
-import type { CalculatieOverzicht } from "../calculatie-overzicht";
+import { bestellingenUitDocumenten, bevestigingenUitDocumenten, bouwNacalculatie, prijsCenten } from "../nacalculatie";
+import type { CalculatieMateriaal, CalculatieOverzicht } from "../calculatie-overzicht";
 
 const overzicht: CalculatieOverzicht = {
   projectnaam: "Brehmen-Claes-Vernieuwbouw",
@@ -85,5 +85,67 @@ describe("nacalculatie", () => {
       uurprijsCenten: 4500,
     });
     expect(view.uurprijsCenten).toBe(4500);
+  });
+
+  it("zet per categorie de offerte naast de som van bestellingen, en laat een bestelling zonder categorie staan", () => {
+    const materiaal = (naam: string, centen: number, teltMee: boolean): CalculatieMateriaal => ({
+      naam,
+      toelichting: null,
+      netto: { tekst: String(centen), centen },
+      verkoop: null,
+      teltMee,
+    });
+    const view = bouwNacalculatie({
+      overzicht: {
+        ...overzicht,
+        materiaal: [
+          materiaal("Profielen", 3056505, false),
+          materiaal("Totaal Profielen", 3690641, true),
+          materiaal("Beslag", 830591, true),
+          materiaal("Toebehoren", 764734, true),
+          materiaal("Rubbers", 138569, true),
+          materiaal("Glas", 5714985, true),
+          materiaal("zonder winst", 37503, true),
+        ],
+      },
+      bevestigingen: [],
+      bestellingen: [
+        { id: "p", name: "profiel.pdf", pdfPrice: "100.00", costCategory: "profielen" },
+        { id: "p2", name: "nog-een.pdf", pdfPrice: "25.50", costCategory: "profielen" },
+        { id: "leeg", name: "geen-prijs.pdf", pdfPrice: null, costCategory: "profielen" },
+        { id: "oud", name: "oud.pdf", pdfPrice: "9.00", costCategory: null },
+        { id: "fout", name: "verkeerd.pdf", pdfPrice: "4.00", costCategory: "verf" },
+      ],
+      minuten: null,
+      openInklok: false,
+    });
+    expect(view.categorieen.map((rij) => rij.categorie)).toEqual([
+      "profielen",
+      "beslag",
+      "toebehoren",
+      "rubbers",
+      "glas",
+      "zonder winst",
+    ]);
+    expect(view.categorieen.find((rij) => rij.categorie === "profielen")).toEqual({
+      categorie: "profielen",
+      offerteCenten: 3690641,
+      uitvoeringCenten: 12550,
+      zonderPrijs: 1,
+    });
+    expect(view.categorieen.find((rij) => rij.categorie === "beslag")?.offerteCenten).toBe(830591);
+    expect(view.categorieen.find((rij) => rij.categorie === "beslag")?.uitvoeringCenten).toBeNull();
+    expect(view.categorieen.find((rij) => rij.categorie === "glas")?.offerteCenten).toBe(5714985);
+    expect(view.categorieen.find((rij) => rij.categorie === "zonder winst")?.offerteCenten).toBe(37503);
+    expect(view.zonderCategorie).toEqual([
+      { id: "oud", naam: "oud.pdf", centen: 900 },
+      { id: "fout", naam: "verkeerd.pdf", centen: 400 },
+    ]);
+    const gekozen = bestellingenUitDocumenten([
+      { id: "b", name: "bestelling.pdf", category: "BESTELLINGEN", pdfPrice: "10.00", costCategory: "glas" },
+      { id: "o", name: "bevestiging.pdf", category: "ORDERBEVESTIGING", pdfPrice: "80.00", costCategory: "glas" },
+      { id: "oud", name: "oud.pdf", category: "BESTELLINGEN" },
+    ]);
+    expect(gekozen.map((rij) => rij.costCategory)).toEqual(["glas", null]);
   });
 });

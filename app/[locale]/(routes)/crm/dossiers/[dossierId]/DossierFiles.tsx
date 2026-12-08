@@ -18,6 +18,7 @@ import {
 import { OpenStoredFile } from "@/components/files/OpenStoredFile";
 import { ASSIGNABLE_DOCUMENT_CATEGORIES, type DossierDocumentCategory } from "@/lib/sales/labels";
 import { groupDocumentsIntoFolders, type DocumentFolder } from "@/lib/sales/document-folders";
+import { KOSTCATEGORIEEN } from "@/lib/projectleiding/kostcategorie";
 import {
   LOS_BESTELD,
   LOS_BESTELD_LABEL,
@@ -75,13 +76,14 @@ function DocumentFileLine({
   onCategory: (
     documentId: string,
     category: DossierDocumentCategory,
-    filing?: { supplier?: string; orderLink?: string },
+    filing?: { supplier?: string; orderLink?: string; costCategory?: string },
   ) => void;
 }) {
   const t = useTranslations("Sales");
   const [menuOpen, setMenuOpen] = useState(false);
   const [pendingCategory, setPendingCategory] = useState<DossierDocumentCategory | "">("");
   const [supplier, setSupplier] = useState("");
+  const [costCategory, setCostCategory] = useState("");
   const [orderLink, setOrderLink] = useState("");
   const prefix = documentOrderPrefix(doc, documents);
   const bestellingen = documents.filter((file) => file.category === "BESTELLINGEN");
@@ -89,6 +91,7 @@ function DocumentFileLine({
   const filingDecision = orderUploadDecision({
     category: pendingCategory,
     supplier,
+    costCategory,
     orderLink,
     bestellingIds: bestellingen.map((file) => file.id),
     confirmationIds: bevestigingen.map((file) => file.id),
@@ -121,6 +124,7 @@ function DocumentFileLine({
             if (!open) {
               setPendingCategory("");
               setSupplier("");
+              setCostCategory("");
               setOrderLink("");
             }
           }}>
@@ -137,7 +141,7 @@ function DocumentFileLine({
               <Pencil className="size-3.5" aria-hidden />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-56 space-y-2 p-3">
+          <PopoverContent align="end" className={`${pendingCategory === "BESTELLINGEN" ? "w-80" : "w-56"} space-y-2 p-3`}>
             <label className="block space-y-1 text-sm">
               <span>{t("category")}</span>
               <select
@@ -155,6 +159,7 @@ function DocumentFileLine({
                   if (next === "BESTELLINGEN" || next === "ORDERBEVESTIGING" || next === "LEVERBONNEN") {
                     setPendingCategory(next);
                     setSupplier("");
+                    setCostCategory("");
                     setOrderLink("");
                     return;
                   }
@@ -169,22 +174,40 @@ function DocumentFileLine({
               </select>
             </label>
             {pendingCategory === "BESTELLINGEN" ? (
-              <label className="block space-y-1 text-sm">
-                <span>Leverancier</span>
-                <select
-                  aria-label="Leverancier"
-                  data-testid="order-supplier"
-                  className="flex h-8 w-full rounded-md border bg-transparent px-2 text-xs"
-                  value={supplier}
-                  disabled={busy}
-                  onChange={(event) => setSupplier(event.target.value)}
-                >
-                  <option value="">Kies een leverancier</option>
-                  {ORDER_SUPPLIERS.map((name) => (
-                    <option key={name} value={name}>{name}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="grid grid-cols-2 gap-2" data-testid="order-cost-fields">
+                <label className="block space-y-1 text-sm">
+                  <span>Leverancier</span>
+                  <select
+                    aria-label="Leverancier"
+                    data-testid="order-supplier"
+                    className="flex h-8 w-full rounded-md border bg-transparent px-2 text-xs"
+                    value={supplier}
+                    disabled={busy}
+                    onChange={(event) => setSupplier(event.target.value)}
+                  >
+                    <option value="">Kies een leverancier</option>
+                    {ORDER_SUPPLIERS.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block space-y-1 text-sm">
+                  <span>Kostcategorie</span>
+                  <select
+                    aria-label="Kostcategorie"
+                    data-testid="order-cost-category"
+                    className="flex h-8 w-full rounded-md border bg-transparent px-2 text-xs"
+                    value={costCategory}
+                    disabled={busy}
+                    onChange={(event) => setCostCategory(event.target.value)}
+                  >
+                    <option value="">Kies een kostcategorie</option>
+                    {KOSTCATEGORIEEN.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             ) : null}
             {pendingCategory === "ORDERBEVESTIGING" ? (
               <label className="block space-y-1 text-sm">
@@ -234,6 +257,7 @@ function DocumentFileLine({
                   setMenuOpen(false);
                   onCategory(doc.id, pendingCategory, {
                     ...(filingDecision.supplier ? { supplier: filingDecision.supplier } : {}),
+                    ...(filingDecision.costCategory ? { costCategory: filingDecision.costCategory } : {}),
                     ...(filingDecision.orderLink ? { orderLink: filingDecision.orderLink } : {}),
                   });
                 }}
@@ -280,7 +304,7 @@ function DocumentFolderRow({
   onCategory: (
     documentId: string,
     category: DossierDocumentCategory,
-    filing?: { supplier?: string; orderLink?: string },
+    filing?: { supplier?: string; orderLink?: string; costCategory?: string },
   ) => void;
 }) {
   const t = useTranslations("Sales");
@@ -423,6 +447,7 @@ export function DossierFiles({
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [category, setCategory] = useState<DossierDocumentCategory | "">("");
   const [supplier, setSupplier] = useState("");
+  const [costCategory, setCostCategory] = useState("");
   const [orderLink, setOrderLink] = useState("");
   const [dragging, setDragging] = useState(false);
   const [filingOpen, setFilingOpen] = useState(promptAttachments && pendingAttachments.length > 0);
@@ -441,6 +466,7 @@ export function DossierFiles({
     if (files.length === 0) return;
     setCategory("");
     setSupplier("");
+    setCostCategory("");
     setOrderLink("");
     setPendingFiles(files);
   }
@@ -450,6 +476,7 @@ export function DossierFiles({
   const uploadDecision = orderUploadDecision({
     category,
     supplier,
+    costCategory,
     orderLink,
     bestellingIds: bestellingen.map((file) => file.id),
     confirmationIds: bevestigingen.map((file) => file.id),
@@ -460,6 +487,7 @@ export function DossierFiles({
     const decision = orderUploadDecision({
       category,
       supplier,
+      costCategory,
       orderLink,
       bestellingIds: documents.filter((file) => file.category === "BESTELLINGEN").map((file) => file.id),
       confirmationIds: documents.filter((file) => file.category === "ORDERBEVESTIGING").map((file) => file.id),
@@ -484,6 +512,7 @@ export function DossierFiles({
         ...uploaded,
         category: chosen,
         ...(decision.supplier ? { supplier: decision.supplier } : {}),
+        ...(decision.costCategory ? { costCategory: decision.costCategory } : {}),
         ...(decision.orderLink ? { orderLink: decision.orderLink } : {}),
       });
       if (attached.error) {
@@ -553,6 +582,7 @@ export function DossierFiles({
               onChange={(event) => {
                 setCategory(event.target.value as DossierDocumentCategory);
                 setSupplier("");
+                setCostCategory("");
                 setOrderLink("");
               }}
             >
@@ -563,21 +593,38 @@ export function DossierFiles({
             </select>
           </label>
           {category === "BESTELLINGEN" ? (
-            <label className="block space-y-1 text-sm">
-              <span>Leverancier</span>
-              <select
-                aria-label="Leverancier"
-                data-testid="order-supplier"
-                className="flex h-9 w-full rounded-md border bg-transparent px-2"
-                value={supplier}
-                onChange={(event) => setSupplier(event.target.value)}
-              >
-                <option value="">Kies een leverancier</option>
-                {ORDER_SUPPLIERS.map((name) => (
-                  <option key={name} value={name}>{name}</option>
-                ))}
-              </select>
-            </label>
+            <div className="grid grid-cols-2 gap-2" data-testid="order-cost-fields">
+              <label className="block space-y-1 text-sm">
+                <span>Leverancier</span>
+                <select
+                  aria-label="Leverancier"
+                  data-testid="order-supplier"
+                  className="flex h-9 w-full rounded-md border bg-transparent px-2"
+                  value={supplier}
+                  onChange={(event) => setSupplier(event.target.value)}
+                >
+                  <option value="">Kies een leverancier</option>
+                  {ORDER_SUPPLIERS.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span>Kostcategorie</span>
+                <select
+                  aria-label="Kostcategorie"
+                  data-testid="order-cost-category"
+                  className="flex h-9 w-full rounded-md border bg-transparent px-2"
+                  value={costCategory}
+                  onChange={(event) => setCostCategory(event.target.value)}
+                >
+                  <option value="">Kies een kostcategorie</option>
+                  {KOSTCATEGORIEEN.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
           ) : null}
           {category === "ORDERBEVESTIGING" ? (
             <label className="block space-y-1 text-sm">

@@ -9,7 +9,7 @@ import { serviceBlockForProject } from "@/lib/service/data";
 import { getVordering } from "@/lib/projectleiding/vordering-data";
 import { urenOpProject } from "@/lib/uren/data";
 import { laatsteCalculatieOverzicht } from "@/lib/projectleiding/calculatie-data";
-import { bevestigingenUitDocumenten, bouwNacalculatie } from "@/lib/projectleiding/nacalculatie";
+import { bestellingenUitDocumenten, bevestigingenUitDocumenten, bouwNacalculatie } from "@/lib/projectleiding/nacalculatie";
 import { legeVordering } from "@/lib/projectleiding/vordering";
 import { ProjectScreen } from "./ProjectScreen";
 
@@ -48,6 +48,7 @@ export default async function ProjectPage(props: { params: Promise<{ projectId: 
         nacalculatie={bouwNacalculatie({
           overzicht: calculatie,
           bevestigingen: bevestigingenUitDocumenten(project.documents),
+          bestellingen: bestellingenUitDocumenten(project.documents),
           minuten: uren.totalMinutes,
           openInklok: uren.open.length > 0,
         })}

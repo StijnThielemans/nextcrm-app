@@ -45,7 +45,7 @@ import {
 import { uploadPdf } from "../../sales/upload-pdf";
 import type { PendingOfferteboxAttachment } from "@/lib/sales/offertebox-filing";
 import { NacalculatieBlok } from "@/components/projectleiding/Nacalculatie";
-import { bouwNacalculatie, type CalculatieMetBestand } from "@/lib/projectleiding/nacalculatie";
+import { bestellingenUitDocumenten, bouwNacalculatie, type CalculatieMetBestand } from "@/lib/projectleiding/nacalculatie";
 import { DossierFiles } from "./DossierFiles";
 import { QuotePositionsSection } from "./QuotePositionsSection";
 import { DossierProjectDialog } from "./DossierProjectDialog";
@@ -1059,6 +1059,7 @@ export function DossierPanel({
             view={bouwNacalculatie({
               overzicht: calculatie,
               bevestigingen: [],
+              bestellingen: bestellingenUitDocumenten(dossier.documents),
               minuten: null,
               openInklok: false,
             })}

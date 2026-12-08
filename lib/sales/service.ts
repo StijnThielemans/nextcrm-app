@@ -33,8 +33,8 @@ import { dossierTaskKind, type DossierTaskKind } from "./task-lists";
 import { distributedMailsToMake, mergeDistributedIntoToMake, type DistributedMail } from "./distributed-requests";
 import { readDocumentBytesById } from "@/lib/documents/read-bytes";
 import { rememberCalculatieOverzicht } from "@/lib/projectleiding/calculatie-data";
-import { BESTELLING_FILE_STATUS, filingDay, orderMetaFromTags, statusWhenFilingBestelling, tagsWithOrderLink, tagsWithSentDate, tagsWithSupplier } from "@/lib/projectleiding/order-follow";
-import { orderUploadDecision } from "@/lib/projectleiding/order-suppliers";
+import { BESTELLING_FILE_STATUS, filingDay, orderMetaFromTags, statusWhenFilingBestelling, tagsWithCostCategory, tagsWithOrderLink, tagsWithSentDate, tagsWithSupplier } from "@/lib/projectleiding/order-follow";
+import { orderUploadDecision, type OrderUploadDecision } from "@/lib/projectleiding/order-suppliers";
 import { scopeNumbered } from "@/lib/projectleiding/werffoto-numbering";
 import { raamstudioWorkStarted, readZipProjectJson } from "@/lib/raamstudio/read-project";
 import { DOSSIER_STATUSES, DOSSIER_DOCUMENT_CATEGORIES, systemTypeForFiling, type DossierDocumentCategory, type DossierStatus, type RequestChannel, CHANNELS } from "./labels";
@@ -637,7 +637,9 @@ export type DossierDetail = {
     name: string;
     category: string | null;
     supplier?: string | null;
+    costCategory?: string | null;
     orderLink?: string | null;
+    pdfPrice?: string | null;
   }[];
   seller: string | null;
   channels: { id: string; channel: string; at: string; note: string | null; original: boolean; seller: string | null }[];
@@ -724,7 +726,9 @@ export async function getDossier(user: AuthzUser, dossierId: string): Promise<Do
         name: link.document.document_name,
         category: link.document.filing_category ?? link.document.document_system_type,
         supplier: meta.supplier,
+        costCategory: meta.costCategory,
         orderLink: meta.orderLink,
+        pdfPrice: meta.pdfPrice,
       };
     });
   const quotesById = new Map<string, string>();
@@ -1503,16 +1507,27 @@ async function idsInCategory(dossierId: string, category: string) {
   })).map((document) => document.id);
 }
 
+type OrderFiling = { supplier?: string | null; orderLink?: string | null; costCategory?: string | null };
+
+function tagsFromDecision(tags: unknown, decision: Extract<OrderUploadDecision, { upload: true }>) {
+  if (decision.supplier && decision.costCategory) {
+    return tagsWithCostCategory(tagsWithSupplier(tags, decision.supplier), decision.costCategory);
+  }
+  if (decision.orderLink) return tagsWithOrderLink(tags, decision.orderLink);
+  return null;
+}
+
 async function orderFilingFor(
   dossierId: string,
   category: DossierDocumentCategory,
-  filing: { supplier?: string | null; orderLink?: string | null },
+  filing: OrderFiling,
 ) {
   const bestellingIds = category === "ORDERBEVESTIGING" ? await idsInCategory(dossierId, "BESTELLINGEN") : [];
   const confirmationIds = category === "LEVERBONNEN" ? await idsInCategory(dossierId, "ORDERBEVESTIGING") : [];
   const decision = orderUploadDecision({
     category,
     supplier: filing.supplier,
+    costCategory: filing.costCategory,
     orderLink: filing.orderLink,
     bestellingIds,
     confirmationIds,
@@ -1520,9 +1535,11 @@ async function orderFilingFor(
   if (!decision.upload) {
     const code = decision.reason === "supplier"
       ? "supplierRequired"
-      : decision.reason === "note"
-        ? "deliveryNoteLinkRequired"
-        : "orderLinkRequired";
+      : decision.reason === "category"
+        ? "costCategoryRequired"
+        : decision.reason === "note"
+          ? "deliveryNoteLinkRequired"
+          : "orderLinkRequired";
     throw new SalesError(code);
   }
   return decision;
@@ -1534,6 +1551,15 @@ async function readStoredConfirmation(documentId: string) {
     await rememberConfirmationFacts(documentId);
   } catch (error) {
     console.error("[sales] order confirmation read failed", error);
+  }
+}
+
+async function readStoredBestelling(documentId: string) {
+  try {
+    const { rememberBestellingPrice } = await import("@/lib/projectleiding/order-follow-data");
+    await rememberBestellingPrice(documentId);
+  } catch (error) {
+    console.error("[sales] bestelling price read failed", error);
   }
 }
 
@@ -1552,7 +1578,7 @@ export async function changeDossierDocumentCategory(
   dossierId: string,
   documentId: string,
   category: DossierDocumentCategory,
-  filing: { supplier?: string | null; orderLink?: string | null } = {},
+  filing: OrderFiling = {},
 ) {
   const dossier = await loadWritableDossier(user, dossierId);
   assertOpen(dossier.dossier_status);
@@ -1575,11 +1601,7 @@ export async function changeDossierDocumentCategory(
     ? await orderFilingFor(dossierId, category, filing)
     : null;
   const filed = category === "BESTELLINGEN" ? statusWhenFilingBestelling(document.status) : null;
-  const linked = decision?.supplier
-    ? tagsWithSupplier(document.tags, decision.supplier)
-    : decision?.orderLink
-      ? tagsWithOrderLink(document.tags, decision.orderLink)
-      : null;
+  const linked = decision ? tagsFromDecision(document.tags, decision) : null;
   const tags = category === "BESTELLINGEN" ? tagsWithSentDate(linked ?? document.tags, filingDay()) : linked;
 
   await prismadb.documents.update({
@@ -1590,6 +1612,7 @@ export async function changeDossierDocumentCategory(
       ...(tags ? { tags: tags as Prisma.InputJsonValue } : {}),
     },
   });
+  if (category === "BESTELLINGEN") await readStoredBestelling(document.id);
   if (category === "ORDERBEVESTIGING") await readStoredConfirmation(document.id);
   if (category === "LEVERBONNEN") await readStoredDeliveryNote(document.id);
   if (category === "CALCULATIE") await rememberCalculatieOverzicht(document.id);
@@ -1605,7 +1628,7 @@ export async function changeDossierDocumentCategory(
 export async function attachDossierDocument(
   user: AuthzUser,
   dossierId: string,
-  file: QuoteFile & { category: DossierDocumentCategory; supplier?: string | null; orderLink?: string | null },
+  file: QuoteFile & { category: DossierDocumentCategory; supplier?: string | null; orderLink?: string | null; costCategory?: string | null },
 ) {
   const dossier = await loadWritableDossier(user, dossierId);
   assertOpen(dossier.dossier_status);
@@ -1614,11 +1637,7 @@ export async function attachDossierDocument(
   }
   if (!uploadExtension(file.mimeType)) throw new SalesError("fileType");
   const decision = await orderFilingFor(dossierId, file.category, file);
-  const linked = decision.supplier
-    ? tagsWithSupplier(null, decision.supplier)
-    : decision.orderLink
-      ? tagsWithOrderLink(null, decision.orderLink)
-      : null;
+  const linked = tagsFromDecision(null, decision);
   const tags = file.category === "BESTELLINGEN" ? tagsWithSentDate(linked, filingDay()) : linked;
   const stored = await newDocumentFile(file.key);
   const doc = await prismadb.documents.create({
@@ -1640,6 +1659,7 @@ export async function attachDossierDocument(
     },
     select: { id: true },
   });
+  if (file.category === "BESTELLINGEN") await readStoredBestelling(doc.id);
   if (file.category === "ORDERBEVESTIGING") await readStoredConfirmation(doc.id);
   if (file.category === "LEVERBONNEN") await readStoredDeliveryNote(doc.id);
   if (file.category === "CALCULATIE") await rememberCalculatieOverzicht(doc.id);

@@ -28,7 +28,7 @@ import { Materiaallijst } from "./Materiaallijst";
 import { Raamfiches } from "./Raamfiches";
 import { bedrag, toonDatum } from "@/lib/facturatie/voorbeelden";
 import { NacalculatieBlok } from "@/components/projectleiding/Nacalculatie";
-import { bouwNacalculatie, bevestigingenUitDocumenten, type NacalculatieView } from "@/lib/projectleiding/nacalculatie";
+import { bouwNacalculatie, bestellingenUitDocumenten, bevestigingenUitDocumenten, type NacalculatieView } from "@/lib/projectleiding/nacalculatie";
 import { legeVordering, type VorderingView } from "@/lib/projectleiding/vordering";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
@@ -377,6 +377,7 @@ export async function ProjectScreen({
   const berekening = nacalculatie ?? bouwNacalculatie({
     overzicht: null,
     bevestigingen: bevestigingenUitDocumenten(project.documents),
+    bestellingen: bestellingenUitDocumenten(project.documents),
     minuten: uren.totalMinutes,
     openInklok: uren.open.length > 0,
   });

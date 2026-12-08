@@ -96,7 +96,53 @@ describe("nacalculatie op het project", () => {
     expect(html).toContain("1 u 30");
     expect(html).toContain('data-testid="nacalculatie-leeg"');
   });
+
+  it("toont het bedrag van een bestelling in de rij van haar kostcategorie", () => {
+    const view = bouwNacalculatie({
+      overzicht: {
+        projectnaam: null,
+        bron: null,
+        materiaal: [
+          { naam: "Profielen", toelichting: null, netto: { tekst: "10,00", centen: 1000 }, verkoop: null, teltMee: false },
+          { naam: "Totaal Profielen", toelichting: null, netto: { tekst: "36.906,41", centen: 3690641 }, verkoop: null, teltMee: true },
+          { naam: "Beslag", toelichting: null, netto: { tekst: "8.305,91", centen: 830591 }, verkoop: null, teltMee: true },
+        ],
+        materiaalNettoCenten: 3690641 + 830591,
+        uren: { productie: null, montage: null, werf: null },
+        urenHonderdsten: null,
+        verkoopTotaal: null,
+      },
+      bevestigingen: [],
+      bestellingen: [
+        { id: "b", name: "beslag.pdf", pdfPrice: "1250.00", costCategory: "beslag" },
+        { id: "oud", name: "oud.pdf", pdfPrice: "9.00", costCategory: null },
+      ],
+      minuten: null,
+      openInklok: false,
+    });
+    const html = renderToStaticMarkup(
+      <NacalculatieBlok dossierId="p1" locked={false} modus="project" view={view} />,
+    );
+    const beslag = categoryRow(html, "beslag");
+    const profielen = categoryRow(html, "profielen");
+    expect(beslag).toContain("€ 1.250,00");
+    expect(beslag).toContain("€ 8.305,91");
+    expect(beslag).toContain('data-layout="naast-elkaar"');
+    expect(profielen).toContain("€ 36.906,41");
+    expect(profielen).not.toContain("€ 1.250,00");
+    expect(profielen).toContain("geen bestelling");
+    expect(html).toContain('data-testid="nacalculatie-zonder-categorie"');
+    expect(html).toContain("oud.pdf");
+    expect(html.indexOf('data-testid="nacalculatie-vergelijk"')).toBeGreaterThan(html.indexOf('data-testid="nacalculatie-uitvoering"'));
+  });
 });
+
+function categoryRow(html: string, categorie: string) {
+  const marker = `data-categorie="${categorie}"`;
+  const start = html.indexOf(marker);
+  const next = html.indexOf('data-testid="nacalculatie-categorie"', start + marker.length);
+  return html.slice(start, next === -1 ? undefined : next);
+}
 
 function openingTag(html: string, testId: string) {
   const marker = `data-testid="${testId}"`;

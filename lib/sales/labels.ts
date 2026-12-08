@@ -241,6 +241,7 @@ export const SALES_ERROR_TEXT: Record<string, string> = {
   vatChoiceRequired: "Kies BTW: Excl 21%, Excl 6% of Medecontractant.",
   categoryRequired: "Kies een documentcategorie.",
   supplierRequired: "Kies eerst een leverancier.",
+  costCategoryRequired: "Kies een kostcategorie.",
   orderLinkRequired: "Koppel de orderbevestiging aan een bestelling, of duid LOS besteld aan.",
   deliveryNoteLinkRequired: "Koppel de leverbon aan een orderbevestiging.",
   fileType: "Dit bestandstype is niet toegestaan.",
