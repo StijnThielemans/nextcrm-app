@@ -1684,6 +1684,18 @@
     "dashFollowHint": "Dossiers ouverts avec une offre envoyée. Pas limité à la période choisie.",
     "dashFollowEmpty": "Aucune offre envoyée encore ouverte."
   },
+  "OffertePhotos": {
+    "preview": "D'abord voir le PDF",
+    "previewTitle": "Aperçu des photos numérotées",
+    "previewLead": "Voici les photos de chantier numérotées de cette offre. Vous pouvez ensuite enregistrer le PDF avec les photos.",
+    "savePdf": "Enregistrer le PDF avec les photos",
+    "saved": "PDF enregistré avec les photos de l'offre.",
+    "openSaved": "Ouvrir le PDF enregistré",
+    "noNumbers": "Numérotez d'abord au moins une fenêtre sur une photo.",
+    "previewFailed": "L'aperçu du PDF n'a pas pu être créé.",
+    "close": "Fermer",
+    "making": "Création du PDF…"
+  },
   "AccountMenu": {
     "salesDashboard": "Tableau des ventes",
     "profile": "Profil",

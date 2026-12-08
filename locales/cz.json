@@ -1687,6 +1687,18 @@
     "dashFollowHint": "Open dossiers with a sent quote. Not limited to the chosen period.",
     "dashFollowEmpty": "No open sent quotes."
   },
+  "OffertePhotos": {
+    "preview": "Nejprve zobrazit PDF",
+    "previewTitle": "Náhled očíslovaných fotek",
+    "previewLead": "Toto jsou očíslované fotky stavby této nabídky. Potom můžete PDF uložit k fotkám.",
+    "savePdf": "Uložit PDF k fotkám",
+    "saved": "PDF je uloženo u fotek nabídky.",
+    "openSaved": "Otevřít uložené PDF",
+    "noNumbers": "Nejprve očíslujte alespoň jedno okno na fotce.",
+    "previewFailed": "Náhled PDF se nepodařilo vytvořit.",
+    "close": "Zavřít",
+    "making": "PDF se vytváří…"
+  },
   "AccountMenu": {
     "salesDashboard": "Sales dashboard",
     "profile": "Profile",
