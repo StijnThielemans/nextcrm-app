@@ -1,0 +1,145 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+(global as unknown as { React: typeof React }).React = React;
+
+import { Raamfiches } from "@/app/[locale]/(routes)/projectleiding/projecten/[projectId]/Raamfiches";
+import type { Raamfiche, RaamficheBoard } from "../raamfiches";
+import type { VorderingView } from "../vordering";
+
+jest.mock("@prisma/client", () => ({
+  Prisma: {
+    Decimal: class Decimal {
+      n: number;
+      constructor(value: unknown) {
+        this.n = Number(value);
+      }
+      gt(other: { n?: number }) {
+        return this.n > Number(other?.n ?? other);
+      }
+      toFixed(digits: number) {
+        return this.n.toFixed(digits);
+      }
+    },
+  },
+}));
+jest.mock("next-intl", () => ({
+  useTranslations: () => (key: string) => key,
+}));
+jest.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ refresh: jest.fn() }),
+  Link: ({ href, children, ...rest }: { href: string; children?: React.ReactNode }) =>
+    React.createElement("a", { href, ...rest }, children),
+}));
+jest.mock("@/actions/crm/projectleiding/vordering", () => ({
+  saveVorderingPercentAction: jest.fn(),
+  saveVorderingMeerwerkAction: jest.fn(),
+  createVorderingFactuurAction: jest.fn(),
+}));
+jest.mock("@/actions/crm/projectleiding/raamfiches", () => ({
+  previewWerfficheAction: jest.fn(),
+  savePostInstallChecklistAction: jest.fn(),
+  saveRaamficheNoteAction: jest.fn(),
+  saveRaamfichePdfAction: jest.fn(),
+}));
+
+function fiche(number: string, withPhoto: boolean): Raamfiche {
+  return {
+    id: number,
+    number,
+    place: "keuken",
+    note: "dorpel",
+    situering: null,
+    detail: null,
+    facade: null,
+    photo: withPhoto ? { documentId: "foto-1", url: "/werf.jpg", name: "werf.jpg", marks: [] } : null,
+    calculatiePhoto: null,
+    projectPhoto: null,
+    ok: false,
+  };
+}
+
+function board(fiches: Raamfiche[]): RaamficheBoard {
+  return {
+    status: fiches.length ? "ready" : "empty",
+    documentId: "tc-1",
+    layout: "nieuwbouw",
+    fiches,
+    checklist: fiches.map((item) => ({ number: item.number, ok: item.number === "11", notes: item.number === "11" ? "nakijken" : "" })),
+    materials: [],
+  };
+}
+
+function view(): VorderingView {
+  return {
+    projectId: "project-1",
+    projectNumber: "1000000126",
+    customerName: "Ramenshop",
+    status: "GEWONNEN",
+    locked: false,
+    quotes: [{
+      id: "quote-1",
+      pdfId: "pdf-1",
+      name: "offerte.pdf",
+      won: true,
+      gross: 4000,
+      vatRate: 21,
+      positions: [
+        { id: "0", number: "11", title: "Raamelement 660mm x 350mm", text: "vast raam", quantity: "1,00 stuk(s)", price: 1160.09 },
+        { id: "2", number: "ROL.12", title: "Rol", text: "rolluik", quantity: "1,00 stuk(s)", price: 1024.78 },
+      ],
+    }],
+    percents: {},
+    meerwerk: [],
+    factuur: null,
+  };
+}
+
+function html(fiches: Raamfiche[]) {
+  return renderToStaticMarkup(React.createElement(Raamfiches, {
+    projectId: "project-1",
+    projectName: "Woning",
+    projectNumber: "1000000126",
+    board: board(fiches),
+    locked: false,
+    vordering: view(),
+  }));
+}
+
+function part(markup: string, number: string, name: string): string {
+  const line = markup.split(`data-testid="raam-lijn" data-number="${number}"`)[1] ?? "";
+  const next = line.split('data-testid="raam-lijn"')[0] ?? line;
+  const chunk = next.split(`data-part="${name}"`)[1] ?? "";
+  return chunk.split('data-part="')[0] ?? "";
+}
+
+describe("samengevoegde raamlijn", () => {
+  it("toont de programmafoto, het aantikvak en de opmerking op hetzelfde nummer", () => {
+    const markup = html([fiche("11", true)]);
+    const fichePart = part(markup, "11", "fiche");
+    const checkPart = part(markup, "11", "checklist");
+    expect(fichePart).toContain('data-testid="raamfiche-photo"');
+    expect(fichePart).toContain("/werf.jpg");
+    expect(fichePart).toContain('data-testid="raamfiche-note"');
+    expect(fichePart).not.toContain(">—<");
+    expect(checkPart).toContain('data-testid="checklist-ok"');
+    expect(checkPart).toContain("checked");
+    expect(checkPart).toContain('data-testid="checklist-note"');
+    expect(checkPart).toContain("nakijken");
+    expect(checkPart).not.toContain(">—<");
+  });
+
+  it("toont het knipsel van de offerte en het aantikvak als het programma geen foto heeft", () => {
+    const markup = html([fiche("11", false)]);
+    const rol = part(markup, "ROL.12", "fiche");
+    const check = part(markup, "ROL.12", "checklist");
+    expect(rol).toContain('data-testid="raam-knipsel"');
+    expect(rol).toContain("/api/crm/dossiers/project-1/quotes/pdf-1/positions/2/image");
+    expect(rol).not.toContain(">—<");
+    expect(check).toContain('data-testid="checklist-ok"');
+    expect(check).toContain('placeholder="Opmerking"');
+    const zonderFoto = part(markup, "11", "fiche");
+    expect(zonderFoto).toContain('data-testid="raam-knipsel"');
+    expect(zonderFoto).toContain('data-testid="raamfiche-note"');
+  });
+});

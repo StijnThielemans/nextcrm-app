@@ -63,14 +63,19 @@ export function checklistForWindows(
   return rows;
 }
 
-/** Write the checklist into the .tc-raam. Unknown window numbers are refused. */
+/**
+ * Write the checklist into the .tc-raam.
+ * A number must already be a window, a saved checklist row, or a position on the won quote.
+ */
 export function withPostInstallChecklist(
   payload: Record<string, unknown>,
   rows: readonly PostInstallRow[],
+  quoteNumbers: readonly string[] = [],
 ): Record<string, unknown> | null {
   const known = new Set([
     ...calculationWindowNumbers(payload),
     ...postInstallRows(payload).map((row) => row.number),
+    ...quoteNumbers.map((number) => number.trim()).filter(Boolean),
   ]);
   const next: PostInstallRow[] = [];
   const seen = new Set<string>();
