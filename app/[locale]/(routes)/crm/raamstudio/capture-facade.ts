@@ -59,6 +59,7 @@ function paintLabel(
   colors: { fill: string; line: string; text: string },
   radius: number,
   scale: number,
+  cssPx = 11,
 ) {
   const box = node.getBoundingClientRect();
   const x = (box.left - sheet.left) * scale;
@@ -72,7 +73,8 @@ function paintLabel(
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = colors.text;
-  ctx.font = `${Math.max(11, Math.round(11 * scale))}px sans-serif`;
+  const fitted = Math.min(Math.round(cssPx * scale), Math.floor(height * 0.85));
+  ctx.font = `${Math.max(7, fitted)}px sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText((node.textContent ?? "").trim(), x + width / 2, y + height / 2);
@@ -150,7 +152,7 @@ export async function captureFacadeBoard(root: ParentNode): Promise<SheetJpeg[]>
       paintNumber(ctx, sheetBox, node, scale, fit);
     }
     for (const node of sheet.querySelectorAll<HTMLElement>("[data-testid='raamstudio-facade-width'], [data-testid='raamstudio-facade-height']")) {
-      paintLabel(ctx, sheetBox, node, MEASURE, 2, scale);
+      paintLabel(ctx, sheetBox, node, MEASURE, 1, scale, 9);
     }
     for (const node of sheet.querySelectorAll<HTMLElement>("[data-testid='raamstudio-sill']")) {
       paintLabel(ctx, sheetBox, node, {
