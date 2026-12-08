@@ -38,5 +38,16 @@ describe("checklist na plaatsing", () => {
       ],
     });
     expect(withPostInstallChecklist(payload, [{ number: "9.9", ok: true, notes: "" }])).toBeNull();
+    const fromQuote = withPostInstallChecklist(payload, [
+      { number: "11", ok: true, notes: "dorpel" },
+      { number: "ROL.12", ok: false, notes: "" },
+    ], ["11", "12", "ROL.12"]);
+    expect(fromQuote?.placement_bundle).toMatchObject({
+      post_install_checklist: [
+        { number: "11", ok: true, notes: "dorpel" },
+        { number: "ROL.12", ok: false, notes: "" },
+      ],
+    });
+    expect(fromQuote?.window_markers).toEqual(payload.window_markers);
   });
 });

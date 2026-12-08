@@ -10,7 +10,7 @@ import { PhotoWithNumbers } from "@/app/[locale]/(routes)/projectleiding/werffot
 import type { PostInstallRow } from "@/lib/projectleiding/post-install-checklist";
 import { ramenNummers, type FichePhoto, type FichePicture, type Raamfiche, type RaamficheBoard } from "@/lib/projectleiding/raamfiches";
 import { VorderingWerkblad } from "./Vordering";
-import type { VorderingView } from "@/lib/projectleiding/vordering";
+import type { StaatLijn, VorderingView } from "@/lib/projectleiding/vordering";
 
 const column = "flex min-w-0 flex-col gap-1";
 const heading = "text-[11px] font-medium text-muted-foreground";
@@ -205,32 +205,62 @@ function PartTitle({ children }: { children: string }) {
   );
 }
 
+function heeftProgrammaBeeld(fiche: Raamfiche): boolean {
+  return Boolean(
+    fiche.situering || fiche.detail || fiche.facade || fiche.photo || fiche.calculatiePhoto || fiche.projectPhoto,
+  );
+}
+
+function PositieKnipsel({ projectId, line }: { projectId: string; line: StaatLijn }) {
+  const [failed, setFailed] = useState(false);
+  if (!line.pdfId || !line.positionId) return null;
+  return (
+    <div className={column} data-testid="raam-knipsel" data-number={line.nummer}>
+      <h3 className={heading}>Foto of knipsel</h3>
+      {failed ? (
+        <p className="whitespace-pre-wrap text-[13px] text-muted-foreground">{line.tekst || "De tekening kon niet worden getoond."}</p>
+      ) : (
+        // The crop is the window drawing already on the won quote.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/api/crm/dossiers/${projectId}/quotes/${line.pdfId}/positions/${line.positionId}/image`}
+          alt={line.titel || line.nummer}
+          className="block h-auto max-h-72 w-auto max-w-full rounded border bg-white"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
+}
+
 function FicheVelden({
   fiche,
   renovation,
   projectId,
   locked,
+  beelden = true,
 }: {
   fiche: Raamfiche;
   renovation: boolean;
   projectId: string;
   locked: boolean;
+  beelden?: boolean;
 }) {
   return (
-    <div className={`grid w-full grid-cols-1 gap-3 ${renovation ? "xl:grid-cols-4" : "xl:grid-cols-6"}`}>
-      {renovation ? (
+    <div className={`grid w-full grid-cols-1 gap-3 ${beelden ? (renovation ? "xl:grid-cols-4" : "xl:grid-cols-6") : ""}`}>
+      {beelden && renovation ? (
         <>
           <PhotoColumn title="Foto calculatie" testId="raamfiche-calculatie" photo={fiche.calculatiePhoto} empty="Geen foto calculatie" />
           <PhotoColumn title="Foto projectleiding" testId="raamfiche-project" photo={fiche.projectPhoto} empty="Geen foto projectleiding" />
         </>
-      ) : (
+      ) : beelden ? (
         <>
           <PlanColumn title="Situering op het grondplan" testId="raamfiche-situering" picture={fiche.situering} empty="Geen grondplan" />
           <PlanColumn title="Detail op het grondplan" testId="raamfiche-detail" picture={fiche.detail} empty="Geen detail" />
           <PlanColumn title="Gevel/snede" testId="raamfiche-facade" picture={fiche.facade} empty="Geen gevel of snede" />
           <PhotoColumn title="Werffoto met nummer" testId="raamfiche-photo" photo={fiche.photo} empty="Geen werffoto met dit nummer" />
         </>
-      )}
+      ) : null}
       <NoteColumn fiche={fiche} projectId={projectId} locked={locked} />
     </div>
   );
@@ -434,6 +464,17 @@ export function Raamfiches({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checklistKey]);
 
+  function zetChecklistRij(number: string, patch: Partial<Pick<PostInstallRow, "ok" | "notes">>) {
+    setChecklist((current) => {
+      const index = current.findIndex((itemRow) => itemRow.number.trim() === number);
+      const base = index >= 0 ? current[index] : { number, ok: false, notes: "" };
+      if (!base) return current;
+      const updated = { ...base, ...patch, number: base.number };
+      if (index < 0) return [...current, updated];
+      return current.map((itemRow, itemIndex) => itemIndex === index ? updated : itemRow);
+    });
+  }
+
   async function saveChecklist() {
     setChecklistBusy(true);
     setChecklistError(null);
@@ -597,48 +638,54 @@ export function Raamfiches({
                   <p className="text-[13px] text-muted-foreground" data-testid="raamfiches-empty">{message ?? "Nog geen raamnummers op dit project."}</p>
                 ) : numbers.map((number) => {
                   const item = board.fiches.find((fiche) => fiche.number.trim() === number) ?? null;
-                  const rowIndex = checklist.findIndex((row) => row.number.trim() === number);
-                  const row = rowIndex >= 0 ? checklist[rowIndex] : null;
+                  const row = checklist.find((itemRow) => itemRow.number.trim() === number) ?? null;
+                  const shown = row ?? { number, ok: false, notes: "" };
                   const lines = contract.filter((line) => line.nummer.trim() === number);
+                  const programma = item ? heeftProgrammaBeeld(item) : false;
+                  const knipsels = lines.filter((line) => line.pdfId && line.positionId);
                   return (
                     <article key={number} className="space-y-3 border-t border-[hsl(215_14%_88%)] pt-3" data-testid="raam-lijn" data-number={number}>
                       <h3 className="text-sm font-medium">{number}</h3>
                       <div data-part="fiche">
                         <PartTitle>{ficheLabel}</PartTitle>
-                        {item ? <FicheVelden fiche={item} renovation={renovation} projectId={projectId} locked={locked} /> : <p className="text-[13px] text-muted-foreground">—</p>}
+                        {programma && item ? (
+                          <FicheVelden fiche={item} renovation={renovation} projectId={projectId} locked={locked} />
+                        ) : (
+                          <>
+                            {knipsels.length > 0 ? (
+                              <div className="mb-3 flex flex-wrap gap-3">
+                                {knipsels.map((line) => <PositieKnipsel key={line.key} projectId={projectId} line={line} />)}
+                              </div>
+                            ) : null}
+                            {item ? <FicheVelden fiche={item} renovation={renovation} projectId={projectId} locked={locked} beelden={false} /> : null}
+                            {!item && knipsels.length === 0 ? <p className="text-[13px] text-muted-foreground">—</p> : null}
+                          </>
+                        )}
                       </div>
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div data-part="checklist">
                           <PartTitle>{checkLabel}</PartTitle>
-                          {row ? (
-                            <div className="grid items-center gap-2 md:grid-cols-[4.5rem_minmax(0,1fr)]" data-testid="checklist-row" data-number={row.number}>
-                              <label className="flex items-center gap-1.5 text-sm">
-                                <input
-                                  type="checkbox"
-                                  checked={row.ok}
-                                  disabled={locked || checklistBusy}
-                                  data-testid="checklist-ok"
-                                  onChange={(event) => {
-                                    const ok = event.target.checked;
-                                    setChecklist((current) => current.map((itemRow, index) => index === rowIndex ? { ...itemRow, ok } : itemRow));
-                                  }}
-                                />
-                                OK
-                              </label>
+                          <div className="grid items-center gap-2 md:grid-cols-[4.5rem_minmax(0,1fr)]" data-testid="checklist-row" data-number={number}>
+                            <label className="flex items-center gap-1.5 text-sm">
                               <input
-                                value={row.notes}
-                                maxLength={2000}
+                                type="checkbox"
+                                checked={shown.ok}
                                 disabled={locked || checklistBusy}
-                                placeholder="Opmerking"
-                                data-testid="checklist-note"
-                                className="h-8 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60"
-                                onChange={(event) => {
-                                  const notes = event.target.value;
-                                  setChecklist((current) => current.map((itemRow, index) => index === rowIndex ? { ...itemRow, notes } : itemRow));
-                                }}
+                                data-testid="checklist-ok"
+                                onChange={(event) => zetChecklistRij(number, { ok: event.target.checked })}
                               />
-                            </div>
-                          ) : <p className="text-[13px] text-muted-foreground">—</p>}
+                              OK
+                            </label>
+                            <input
+                              value={shown.notes}
+                              maxLength={2000}
+                              disabled={locked || checklistBusy}
+                              placeholder="Opmerking"
+                              data-testid="checklist-note"
+                              className="h-8 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60"
+                              onChange={(event) => zetChecklistRij(number, { notes: event.target.value })}
+                            />
+                          </div>
                         </div>
                         <div data-part="vordering">
                           <PartTitle>{vordLabel}</PartTitle>
@@ -648,7 +695,7 @@ export function Raamfiches({
                     </article>
                   );
                 })}
-                {checklist.length > 0 && (
+                {numbers.length > 0 && (
                   <button
                     type="button"
                     disabled={locked || checklistBusy || !checklistDirty}

@@ -262,6 +262,45 @@ export async function saveRaamficheNote(user: AuthzUser, projectId: string, numb
   });
 }
 
+/** Position numbers on the won quotes. A checklist row may use one of these. */
+async function positienummers(user: AuthzUser, projectId: string): Promise<string[]> {
+  const row = await prismadb.crm_Opportunities.findFirst({
+    where: { id: projectId, deletedAt: null },
+    select: {
+      accepted_quote_id: true,
+      quote_families: {
+        select: {
+          quotes: {
+            where: { deletedAt: null },
+            select: { id: true, pdf_document_id: true, won_at: true },
+          },
+        },
+      },
+    },
+  });
+  if (!row) return [];
+  const pdfIds = new Set<string>();
+  for (const family of row.quote_families) {
+    for (const quote of family.quotes) {
+      if (quote.won_at != null || row.accepted_quote_id === quote.id) pdfIds.add(quote.pdf_document_id);
+    }
+  }
+  const { listQuotePositions } = await import("@/lib/sales/quote-position-service");
+  const numbers: string[] = [];
+  for (const pdfId of pdfIds) {
+    try {
+      const positions = await listQuotePositions(user, projectId, pdfId);
+      for (const position of positions) {
+        const number = position.number.trim();
+        if (number) numbers.push(number);
+      }
+    } catch {
+      // A quote that cannot be read does not remove the windows already stored.
+    }
+  }
+  return numbers;
+}
+
 /** Store the checklist na plaatsing in the .tc-raam. Unknown window numbers are refused. */
 export async function savePostInstallChecklist(
   user: AuthzUser,
@@ -285,7 +324,7 @@ export async function savePostInstallChecklist(
   } catch {
     throw new SalesError("unreadable");
   }
-  const next = withPostInstallChecklist(payload, rows);
+  const next = withPostInstallChecklist(payload, rows, await positienummers(user, projectId));
   if (!next) throw new SalesError("invalidNumber");
   let archive: Buffer;
   try {
