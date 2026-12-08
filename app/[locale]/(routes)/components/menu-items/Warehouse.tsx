@@ -1,7 +1,7 @@
 import { Warehouse } from "lucide-react";
 import { NavItem } from "../nav-main";
 
-/** Warehouse sits after Uren and before Broodjes. The three entries stay open with the other groups. */
+/** Warehouse sits after Planning and before Facturatie. The three entries stay open with the other groups. */
 export const getWarehouseMenuItem = (): NavItem => {
   return {
     title: "Warehouse",

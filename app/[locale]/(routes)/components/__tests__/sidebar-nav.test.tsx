@@ -37,16 +37,16 @@ function urlsOf(items: ReturnType<typeof buildSidebarNavItems>) {
 }
 
 describe("TILO navigatiebalk", () => {
-  it("zet Stijns volgorde, met Broodjes na Uren, en schrapt geen item of route", () => {
+  it("zet Stijns volgorde, met Warehouse boven Facturatie, en schrapt geen item of route", () => {
     const items = staffItems("admin");
     expect(items.map((item) => item.title)).toEqual([
       "Verkoop",
       "Projectleiding",
       "Dienst na verkoop",
       "Planning",
+      "Warehouse",
       "Facturatie",
       "Uren",
-      "Warehouse",
       "Broodjes",
       "E-mails",
       "Documenten",
@@ -69,6 +69,9 @@ describe("TILO navigatiebalk", () => {
       "/planning/binnendienst",
       "/planning/buitendienst",
       "/planning/dienst-na-verkoop",
+      "/warehouse",
+      "/warehouse/bestellingen",
+      "/warehouse/pakbonnen",
       "/facturatie",
       "/facturatie/aanmaken",
       "/facturatie/afdrukken",
@@ -76,9 +79,6 @@ describe("TILO navigatiebalk", () => {
       "/facturatie/openstaand",
       "/facturatie/ouderdom",
       "/uren",
-      "/warehouse",
-      "/warehouse/bestellingen",
-      "/warehouse/pakbonnen",
       "/broodjes",
       "/emails",
       "/documents",
@@ -92,9 +92,9 @@ describe("TILO navigatiebalk", () => {
       "Projectleiding",
       "Dienst na verkoop",
       "Planning",
+      "Warehouse",
       "Facturatie",
       "Uren",
-      "Warehouse",
       "Broodjes",
       "E-mails",
       "Documenten",

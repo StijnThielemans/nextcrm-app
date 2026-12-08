@@ -13,7 +13,7 @@ import getWarehouseMenuItem from "./menu-items/Warehouse";
 
 /**
  * TILO sidebar, in the order Stijn set on 8 Dec 2026.
- * Warehouse sits after Uren and before Broodjes. Nothing else is dropped.
+ * Warehouse sits after Planning and before Facturatie. Nothing else is dropped.
  */
 export function buildSidebarNavItems(input: {
   dict: {
@@ -44,12 +44,12 @@ export function buildSidebarNavItems(input: {
     getProjectleidingMenuItem(dict.projectleiding),
     getDienstNaVerkoopMenuItem(dict.service),
     getPlanningMenuItem(dict.planning),
+    getWarehouseMenuItem(),
     getFacturatieMenuItem({
       title: dict.billing?.title,
       screens: dict.billing,
     }),
     getUrenMenuItem(dict.hours),
-    getWarehouseMenuItem(),
     { title: "Broodjes", url: "/broodjes", icon: Sandwich },
     getEmailsMenuItem({ title: dict.emails || "E-mails" }),
     getDocumentsMenuItem({ title: dict.documents || "Documenten" }),
