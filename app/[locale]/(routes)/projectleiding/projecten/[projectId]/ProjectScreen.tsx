@@ -543,8 +543,7 @@ export async function ProjectScreen({
               <Materiaallijst
                 projectId={project.id}
                 rows={raamfiches.materials}
-                locked={project.status === "VERLOREN" || raamfiches.status === "missing-file" || raamfiches.status === "unreadable"}
-                status={raamfiches.status}
+                locked={project.status === "VERLOREN"}
               />
             ),
           },

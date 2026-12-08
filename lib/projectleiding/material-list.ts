@@ -96,6 +96,40 @@ function matchLabel(value: string, index: number): { label: MaterialLabel; bring
   return { label: fallback, bring: value };
 }
 
+/** Fifteen fixed rows from the project column. Unknown fields, including a price, are ignored. */
+export function materialRowsFromStored(value: unknown): MaterialRow[] {
+  if (!Array.isArray(value)) return emptyMaterialList();
+  return materialRowsFromPayload({ placement_bundle: { material_rows: value } });
+}
+
+/**
+ * Keep a filled line from the .tc-raam.
+ * A blank cell there can still show what was saved on the project.
+ * Nothing is invented: an empty cell stays empty.
+ */
+export function mergeMaterialRows(
+  fileRows: readonly MaterialRow[],
+  storedRows: readonly MaterialRow[],
+): MaterialRow[] {
+  return MATERIAL_LABELS.map((label, index) => {
+    const fromFile = fileRows[index]?.label === label ? fileRows[index] : null;
+    const fromStore = storedRows[index]?.label === label ? storedRows[index] : null;
+    const blank: MaterialRow = { label, bring: "", quantity: "", loose: false, stock: "", ready: false, place: "" };
+    if (!fromFile || !materialRowFilled(fromFile)) {
+      return fromStore && materialRowFilled(fromStore) ? { ...fromStore, label } : blank;
+    }
+    return {
+      label,
+      bring: fromFile.bring || fromStore?.bring || "",
+      quantity: fromFile.quantity || fromStore?.quantity || "",
+      loose: fromFile.loose,
+      stock: fromFile.stock || fromStore?.stock || "",
+      ready: fromFile.ready,
+      place: fromFile.place || fromStore?.place || "",
+    };
+  });
+}
+
 /** Fifteen fixed rows. Saved text is kept. An unknown extra row is not added. */
 export function materialRowsFromPayload(payload: unknown): MaterialRow[] {
   const rows = emptyMaterialList();
