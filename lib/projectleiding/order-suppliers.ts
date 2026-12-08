@@ -39,19 +39,21 @@ export function isOrderSupplier(value: string | null | undefined): value is Orde
 }
 
 export type OrderUploadDecision =
-  | { upload: false; reason: "supplier" | "link" }
+  | { upload: false; reason: "supplier" | "link" | "note" }
   | { upload: true; supplier: OrderSupplier | null; orderLink: string | null };
 
 /**
  * A bestelling is not stored until a supplier from the list is chosen.
  * An order confirmation is not stored until it points at a bestelling on this
- * dossier, or at LOS besteld. Other files (pdf, excel, mail) stay as they were.
+ * dossier, or at LOS besteld. A leverbon is not stored until it points at an
+ * order confirmation on this dossier. Other files stay as they were.
  */
 export function orderUploadDecision(input: {
   category: string;
   supplier?: string | null;
   orderLink?: string | null;
   bestellingIds: readonly string[];
+  confirmationIds?: readonly string[];
 }): OrderUploadDecision {
   if (input.category === "BESTELLINGEN") {
     if (!isOrderSupplier(input.supplier)) return { upload: false, reason: "supplier" };
@@ -63,11 +65,19 @@ export function orderUploadDecision(input: {
     if (link && input.bestellingIds.includes(link)) return { upload: true, supplier: null, orderLink: link };
     return { upload: false, reason: "link" };
   }
+  if (input.category === "LEVERBONNEN") {
+    const link = input.orderLink?.trim() ?? "";
+    if (link && link !== LOS_BESTELD && (input.confirmationIds ?? []).includes(link)) {
+      return { upload: true, supplier: null, orderLink: link };
+    }
+    return { upload: false, reason: "note" };
+  }
   return { upload: true, supplier: null, orderLink: null };
 }
 
-export function orderUploadMessage(reason: "supplier" | "link"): string {
+export function orderUploadMessage(reason: "supplier" | "link" | "note"): string {
   if (reason === "supplier") return "Kies eerst een leverancier.";
+  if (reason === "note") return "Koppel de leverbon aan een orderbevestiging.";
   return "Koppel de orderbevestiging aan een bestelling, of duid LOS besteld aan.";
 }
 
@@ -79,9 +89,16 @@ type PrefixedFile = {
   orderLink?: string | null;
 };
 
-/** Supplier before a bestelling. Linked bestelling, or LOS besteld, before a confirmation. */
+/** Supplier before a bestelling. Linked bestelling, or LOS besteld, before a confirmation. Confirmation before a leverbon. */
 export function documentOrderPrefix(doc: PrefixedFile, documents: readonly PrefixedFile[]): string | null {
   if (doc.category === "BESTELLINGEN") return isOrderSupplier(doc.supplier) ? doc.supplier : null;
+  if (doc.category === "LEVERBONNEN") {
+    if (!doc.orderLink) return null;
+    const confirmation = documents.find((item) => item.id === doc.orderLink && item.category === "ORDERBEVESTIGING");
+    if (!confirmation) return null;
+    const prefix = documentOrderPrefix(confirmation, documents);
+    return [prefix, confirmation.name].filter(Boolean).join(" ");
+  }
   if (doc.category !== "ORDERBEVESTIGING") return null;
   if (doc.orderLink === LOS_BESTELD) return LOS_BESTELD_LABEL;
   if (!doc.orderLink) return null;

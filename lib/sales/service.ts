@@ -32,7 +32,7 @@ import { dossierOpenLabel } from "./recent-opens";
 import { dossierTaskKind, type DossierTaskKind } from "./task-lists";
 import { distributedMailsToMake, mergeDistributedIntoToMake, type DistributedMail } from "./distributed-requests";
 import { readDocumentBytesById } from "@/lib/documents/read-bytes";
-import { BESTELLING_FILE_STATUS, orderMetaFromTags, statusWhenFilingBestelling, tagsWithOrderLink, tagsWithSupplier } from "@/lib/projectleiding/order-follow";
+import { BESTELLING_FILE_STATUS, filingDay, orderMetaFromTags, statusWhenFilingBestelling, tagsWithOrderLink, tagsWithSentDate, tagsWithSupplier } from "@/lib/projectleiding/order-follow";
 import { orderUploadDecision } from "@/lib/projectleiding/order-suppliers";
 import { scopeNumbered } from "@/lib/projectleiding/werffoto-numbering";
 import { raamstudioWorkStarted, readZipProjectJson } from "@/lib/raamstudio/read-project";
@@ -1491,29 +1491,38 @@ export async function deleteDossierDocument(user: AuthzUser, dossierId: string, 
   });
 }
 
+async function idsInCategory(dossierId: string, category: string) {
+  return (await prismadb.documents.findMany({
+    where: {
+      deletedAt: null,
+      filing_category: category,
+      opportunities: { some: { opportunity_id: dossierId } },
+    },
+    select: { id: true },
+  })).map((document) => document.id);
+}
+
 async function orderFilingFor(
   dossierId: string,
   category: DossierDocumentCategory,
   filing: { supplier?: string | null; orderLink?: string | null },
 ) {
-  const bestellingIds = category === "ORDERBEVESTIGING"
-    ? (await prismadb.documents.findMany({
-      where: {
-        deletedAt: null,
-        filing_category: "BESTELLINGEN",
-        opportunities: { some: { opportunity_id: dossierId } },
-      },
-      select: { id: true },
-    })).map((document) => document.id)
-    : [];
+  const bestellingIds = category === "ORDERBEVESTIGING" ? await idsInCategory(dossierId, "BESTELLINGEN") : [];
+  const confirmationIds = category === "LEVERBONNEN" ? await idsInCategory(dossierId, "ORDERBEVESTIGING") : [];
   const decision = orderUploadDecision({
     category,
     supplier: filing.supplier,
     orderLink: filing.orderLink,
     bestellingIds,
+    confirmationIds,
   });
   if (!decision.upload) {
-    throw new SalesError(decision.reason === "supplier" ? "supplierRequired" : "orderLinkRequired");
+    const code = decision.reason === "supplier"
+      ? "supplierRequired"
+      : decision.reason === "note"
+        ? "deliveryNoteLinkRequired"
+        : "orderLinkRequired";
+    throw new SalesError(code);
   }
   return decision;
 }
@@ -1552,15 +1561,16 @@ export async function changeDossierDocumentCategory(
   });
   if (!document) throw new SalesError("notFound");
   if (document.filing_category === category) return;
-  const decision = category === "BESTELLINGEN" || category === "ORDERBEVESTIGING"
+  const decision = category === "BESTELLINGEN" || category === "ORDERBEVESTIGING" || category === "LEVERBONNEN"
     ? await orderFilingFor(dossierId, category, filing)
     : null;
   const filed = category === "BESTELLINGEN" ? statusWhenFilingBestelling(document.status) : null;
-  const tags = decision?.supplier
+  const linked = decision?.supplier
     ? tagsWithSupplier(document.tags, decision.supplier)
     : decision?.orderLink
       ? tagsWithOrderLink(document.tags, decision.orderLink)
       : null;
+  const tags = category === "BESTELLINGEN" ? tagsWithSentDate(linked ?? document.tags, filingDay()) : linked;
 
   await prismadb.documents.update({
     where: { id: document.id },
@@ -1592,11 +1602,12 @@ export async function attachDossierDocument(
   }
   if (!uploadExtension(file.mimeType)) throw new SalesError("fileType");
   const decision = await orderFilingFor(dossierId, file.category, file);
-  const tags = decision.supplier
+  const linked = decision.supplier
     ? tagsWithSupplier(null, decision.supplier)
     : decision.orderLink
       ? tagsWithOrderLink(null, decision.orderLink)
       : null;
+  const tags = file.category === "BESTELLINGEN" ? tagsWithSentDate(linked, filingDay()) : linked;
   const stored = await newDocumentFile(file.key);
   const doc = await prismadb.documents.create({
     data: {

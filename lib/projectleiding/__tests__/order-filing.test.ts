@@ -4,6 +4,7 @@ import {
   ORDER_SUPPLIERS,
   documentOrderPrefix,
   orderUploadDecision,
+  orderUploadMessage,
 } from "../order-suppliers";
 import {
   canMarkOrderDelivered,
@@ -99,6 +100,35 @@ describe("leverancier en orderbevestiging", () => {
     })).toEqual({ upload: true, supplier: null, orderLink: LOS_BESTELD });
   });
 
+  it("does not upload a leverbon until it points at an order confirmation", () => {
+    const confirmationId = "22222222-2222-4222-8222-222222222222";
+    expect(orderUploadDecision({
+      category: "LEVERBONNEN",
+      orderLink: "",
+      bestellingIds: [bestellingId],
+      confirmationIds: [confirmationId],
+    })).toEqual({ upload: false, reason: "note" });
+    expect(orderUploadDecision({
+      category: "LEVERBONNEN",
+      orderLink: bestellingId,
+      bestellingIds: [bestellingId],
+      confirmationIds: [confirmationId],
+    }).upload).toBe(false);
+    expect(orderUploadDecision({
+      category: "LEVERBONNEN",
+      orderLink: LOS_BESTELD,
+      bestellingIds: [],
+      confirmationIds: [confirmationId],
+    }).upload).toBe(false);
+    expect(orderUploadMessage("note")).toBe("Koppel de leverbon aan een orderbevestiging.");
+    expect(orderUploadDecision({
+      category: "LEVERBONNEN",
+      orderLink: confirmationId,
+      bestellingIds: [bestellingId],
+      confirmationIds: [confirmationId],
+    })).toEqual({ upload: true, supplier: null, orderLink: confirmationId });
+  });
+
   it("still uploads pdf, excel and mail without a supplier", () => {
     for (const category of ["PLANNEN", "MAILS", "CALCULATIE", "OFFERTE"]) {
       expect(orderUploadDecision({ category, supplier: "", orderLink: "", bestellingIds: [] })).toEqual({
@@ -120,27 +150,49 @@ describe("leverancier en orderbevestiging", () => {
     expect(documentOrderPrefix(documents[1]!, documents)).toBe("Reynaers bestelling.pdf");
     expect(documentOrderPrefix(documents[2]!, documents)).toBe(LOS_BESTELD_LABEL);
     expect(documentOrderPrefix(documents[3]!, documents)).toBeNull();
+    const withNote = [
+      ...documents,
+      { id: "66666666-6666-4666-8666-666666666666", name: "bon.pdf", category: "LEVERBONNEN", orderLink: "22222222-2222-4222-8222-222222222222" },
+    ];
+    expect(documentOrderPrefix(withNote[4]!, withNote)).toBe("Reynaers bestelling.pdf bevestiging.pdf");
     expect(documentOrderPrefix(
       { id: "55555555-5555-4555-8555-555555555555", name: "oud.pdf", category: "BESTELLINGEN" },
       documents,
     )).toBeNull();
   });
 
-  it("reads a date and a price only when the order confirmation states them", () => {
-    expect(confirmationFactsFromText("Orderdatum: 08-12-2026\nTotaal € 1.250,00")).toEqual({
+  it("reads totaal excl. btw and verwachte or voorziene leverdatum from the confirmation", () => {
+    expect(confirmationFactsFromText(
+      "Orderdatum: 01-01-2026\nVerwachte leverdatum: 08-12-2026\nArtikel 4 stuks à 40,00\nTotaal incl. BTW 1.210,00\nTotaal excl. BTW 1.000,00",
+    )).toEqual({
       date: "2026-12-08",
-      price: "1250.00",
+      price: "1000.00",
     });
-    expect(confirmationFactsFromText("Datum: 8 december 2026\nTotaal incl. BTW\n€ 2.400,50")).toEqual({
+    expect(confirmationFactsFromText(
+      "Voorziene leverdatum\n8 december 2026\nTotaal exclusief btw\n€ 2.400,50\nTotaal incl. BTW € 2.904,61",
+    )).toEqual({
       date: "2026-12-08",
       price: "2400.50",
     });
-    expect(confirmationFactsFromText("Totaal excl. BTW 1.000,00\nTotaal incl. BTW 1.210,00")).toEqual({
-      date: null,
-      price: "1210.00",
-    });
-    expect(confirmationFactsFromText("Orderdatum: 15/03/2026\nArtikel 4 stuks à 40,00")).toEqual({
+    expect(confirmationFactsFromText("Totaal excl BTW\n1.250,00\nVerwachte leverdatum: 15/03/2026")).toEqual({
       date: "2026-03-15",
+      price: "1250.00",
+    });
+    expect(confirmationFactsFromText("excl. btw 800,00\nVoorziene leverdatum 1.4.2026")).toEqual({
+      date: "2026-04-01",
+      price: "800.00",
+    });
+    expect(confirmationFactsFromText("Raam excl. btw 40,00\nTotaal excl. BTW 1.000,00")).toEqual({
+      date: null,
+      price: "1000.00",
+    });
+  });
+
+  it("does not invent a price or a date when those labels are missing", () => {
+    expect(confirmationFactsFromText(
+      "Orderdatum: 08-12-2026\nLeverdatum: 15-03-2026\nDatum: 8 december 2026\nTotaal € 1.250,00\nTotaal incl. BTW\n€ 2.400,50\nArtikel 4 stuks à 40,00",
+    )).toEqual({
+      date: null,
       price: null,
     });
     expect(confirmationFactsFromText("Artikel 4 stuks à 40,00\nReferentie 12.50")).toEqual({
@@ -148,6 +200,7 @@ describe("leverancier en orderbevestiging", () => {
       price: null,
     });
     expect(confirmationFactsFromText("Totaal\nPrijs op aanvraag")).toEqual({ date: null, price: null });
+    expect(confirmationFactsFromText("Gewenste levering\n4 mei 2026")).toEqual({ date: null, price: null });
     expect(confirmationFactsFromText("")).toEqual({ date: null, price: null });
     expect(shownOrderPrice("1250.00")).toContain("1.250,00");
     expect(shownOrderPrice(null)).toBeNull();
@@ -173,16 +226,24 @@ describe("leverancier en orderbevestiging", () => {
     )).toEqual({ offerteboxAttachmentId: "a1", orderPdfDate: "2026-12-08" });
   });
 
-  it("shows the link in Bestellingen and allows a delivery date afterwards", () => {
+  it("shows the chain in Bestellingen and allows a delivery date afterwards", () => {
+    const confirmationId = "22222222-2222-4222-8222-222222222222";
     const groups = orderFollowGroups([
-      { id: bestellingId, name: "bestelling.pdf", category: "BESTELLINGEN", supplier: "Reynaers" },
+      { id: bestellingId, name: "bestelling.pdf", category: "BESTELLINGEN", supplier: "Reynaers", sentDate: "2026-12-08" },
       {
-        id: "22222222-2222-4222-8222-222222222222",
+        id: confirmationId,
         name: "bevestiging.pdf",
         category: "ORDERBEVESTIGING",
         orderLink: bestellingId,
         pdfDate: "2026-12-08",
         pdfPrice: "1250.00",
+      },
+      {
+        id: "66666666-6666-4666-8666-666666666666",
+        name: "bon.pdf",
+        category: "LEVERBONNEN",
+        orderLink: confirmationId,
+        deliveryDate: "2026-12-18",
       },
       {
         id: "33333333-3333-4333-8333-333333333333",
@@ -197,13 +258,16 @@ describe("leverancier en orderbevestiging", () => {
     expect(groups[0]).toMatchObject({
       supplier: "Reynaers",
       loose: false,
-      order: { name: "bestelling.pdf", supplier: "Reynaers", kind: "Bestelling", status: "SENT" },
-      confirmations: [{ name: "bevestiging.pdf", pdfDate: "2026-12-08", pdfPrice: "1250.00", orderLink: bestellingId }],
+      order: { name: "bestelling.pdf", supplier: "Reynaers", kind: "Bestelling", status: "SENT", sentDate: "2026-12-08" },
+      confirmations: [{
+        row: { name: "bevestiging.pdf", pdfDate: "2026-12-08", pdfPrice: "1250.00", orderLink: bestellingId },
+        notes: [{ name: "bon.pdf", kind: "Leverbon", orderLink: confirmationId, deliveryDate: "2026-12-18", pdfDate: null, pdfPrice: null }],
+      }],
     });
     expect(groups[1]).toMatchObject({
       loose: true,
       order: null,
-      confirmations: [{ name: "los.pdf", pdfPrice: null, pdfDate: "2026-04-01" }],
+      confirmations: [{ row: { name: "los.pdf", pdfPrice: null, pdfDate: "2026-04-01" }, notes: [] }],
     });
     expect(canMarkOrderDelivered("", false)).toBe(false);
     expect(canMarkOrderDelivered("morgen", false)).toBe(false);

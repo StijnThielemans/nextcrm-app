@@ -8,7 +8,7 @@ import { projectLeaderNameForUser } from "./projectbox";
 import { calendarDate } from "./dashboard-period";
 import { buildDossierStepper, currentDossierStep, type DashboardStep } from "./dossier-step";
 import { SalesError } from "./errors";
-import { orderMetaFromTags } from "@/lib/projectleiding/order-follow";
+import { bestellingSentDate, orderMetaFromTags } from "@/lib/projectleiding/order-follow";
 import { scopeNumbered } from "@/lib/projectleiding/werffoto-numbering";
 import { formatProjectNumber, projectCreationAllowed, projectNumberYear } from "./project-number";
 import { asDate, dateKey, workDaySpanUpdate } from "./planning";
@@ -332,6 +332,7 @@ export type ProjectDocumentLine = {
   orderLink?: string | null;
   pdfDate?: string | null;
   pdfPrice?: string | null;
+  sentDate?: string | null;
 };
 
 /** One row on the projectleiding dashboard. Detail stays on the project page. */
@@ -660,7 +661,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       documents: {
         where: { document: { deletedAt: null } },
         select: {
-          document: { select: { id: true, document_name: true, filing_category: true, document_system_type: true, status: true, tags: true } },
+          document: { select: { id: true, document_name: true, filing_category: true, document_system_type: true, status: true, tags: true, createdAt: true } },
         },
       },
       werffoto_numbering: { select: { photos: true } },
@@ -705,6 +706,9 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       orderLink: meta.orderLink,
       pdfDate: meta.pdfDate,
       pdfPrice: meta.pdfPrice,
+      sentDate: link.document.filing_category === "BESTELLINGEN"
+        ? bestellingSentDate(meta.sentDate, link.document.createdAt)
+        : null,
     };
   });
   return {
