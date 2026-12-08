@@ -260,3 +260,19 @@ export function buildPrestaties(input: {
   }
   return rows;
 }
+
+/** Gesloten stukken en een open inklok. Een open inklok krijgt geen einduur en geen minuten. */
+export function workedSpans(points: readonly { kind: PunchKind; at: Date }[]): {
+  spans: Array<PrestatieSpan & { day: string; dayLabel: string }>;
+  openSince: Date | null;
+} {
+  const work = closedWork(points);
+  const byDay = new Map<string, { minutes: number; spans: PrestatieSpan[] }>();
+  for (const span of work.spans) addDayMinutes(byDay, span, work.breaks);
+  const spans: Array<PrestatieSpan & { day: string; dayLabel: string }> = [];
+  for (const [day, row] of byDay) {
+    for (const span of row.spans) spans.push({ ...span, day, dayLabel: formatDayLabel(day) });
+  }
+  spans.sort((left, right) => (left.day === right.day ? left.from.localeCompare(right.from) : left.day < right.day ? -1 : 1));
+  return { spans, openSince: work.openSince };
+}

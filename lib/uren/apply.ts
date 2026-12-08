@@ -1,6 +1,7 @@
 import type { ClockPlace } from "@/lib/uren/address";
 import { bookingTime } from "@/lib/uren/protocol";
 import { allowedKinds, KIND_LABELS, PRESENCE_LABELS, statusFromPunches } from "@/lib/uren/state";
+import type { ClockTarget } from "@/lib/uren/doel";
 import type { PunchKind, PunchSource, PunchUser, StoredPunch } from "@/lib/uren/types";
 
 export type BookingOutcome = "unknown" | "invalid" | "conflict" | "stored" | "duplicate";
@@ -37,9 +38,21 @@ export async function applyBooking(
     source: PunchSource;
     note?: string | null;
     location?: ClockPlace | null;
+    target?: ClockTarget | null;
     now: Date;
   },
 ): Promise<BookingResult> {
+  const projectId = input.target?.projectId ?? null;
+  const serviceDossierId = input.target?.serviceDossierId ?? null;
+  if (projectId && serviceDossierId) {
+    return {
+      outcome: "invalid",
+      detail: "Kies een project of een dienstdossier.",
+      user: null,
+      punchId: null,
+      kind: input.kind,
+    };
+  }
   if (!input.kind || !input.userId) {
     return { outcome: "invalid", detail: "Ongeldige boeking", user: null, punchId: null, kind: input.kind };
   }
@@ -88,6 +101,8 @@ export async function applyBooking(
       latitude: located?.latitude ?? null,
       longitude: located?.longitude ?? null,
       address: located?.address?.trim() ? located.address.trim() : null,
+      projectId,
+      serviceDossierId,
     });
     return { outcome: "stored", detail: label, user, punchId: punch.id, kind: input.kind };
   } catch (error) {

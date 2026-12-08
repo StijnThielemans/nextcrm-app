@@ -18,6 +18,9 @@ import { CheckInField, ProjectNotesField, ProjectSpecFields } from "./ProjectOve
 import { PlanningWorkDays } from "./PlanningWorkDays";
 import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
 import { ServiceDossierBlock } from "@/components/service/ServiceDossierBlock";
+import { DoelUrenBlok } from "@/components/uren/DoelUren";
+import { EMPTY_DOEL_UREN } from "@/lib/uren/doel";
+import type { DoelUren } from "@/lib/uren/types";
 import type { ServiceBlock } from "@/lib/service/data";
 import { OrderFollow } from "./OrderFollow";
 import { Positieoverzicht } from "./Positieoverzicht";
@@ -332,6 +335,7 @@ export async function ProjectScreen({
   serviceDossiers,
   appointments = [],
   vordering,
+  uren = EMPTY_DOEL_UREN,
 }: {
   project: ProjectScreenData;
   tasks: FollowUpTaskRow[];
@@ -341,6 +345,7 @@ export async function ProjectScreen({
   serviceDossiers?: ServiceBlock;
   appointments?: DossierPlanningAppointment[];
   vordering?: VorderingView;
+  uren?: DoelUren;
 }) {
   const t = await getTranslations("Sales");
   const p = await getTranslations("Sales.projectScreen");
@@ -456,6 +461,8 @@ export async function ProjectScreen({
           />
         </div>
       </section>
+
+      <DoelUrenBlok uren={uren} testId="project-uren" />
 
       <ProjectSections
         before={(

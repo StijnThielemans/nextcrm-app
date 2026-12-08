@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
 import { prismadb } from "@/lib/prisma";
 import { placeForClockIn } from "@/lib/uren/address";
+import { parseDoelKey } from "@/lib/uren/doel";
 import { loadBoard, punchForUser, addVakantie as writeVakantie, removeVakantie as dropVakantie, saveRegeling as writeRegeling } from "@/lib/uren/data";
 import { parseUrenInput } from "@/lib/uren/prestaties";
 import { sourceFromUserAgent } from "@/lib/uren/protocol";
@@ -31,6 +32,8 @@ async function viewer(): Promise<PunchUser & { role: string }> {
 
 function refresh() {
   revalidatePath("/[locale]/(routes)/uren", "page");
+  revalidatePath("/[locale]/(routes)/projectleiding/projecten/[projectId]", "page");
+  revalidatePath("/[locale]/(routes)/dienst-na-verkoop/dossiers/[dossierId]", "page");
 }
 
 async function currentBoard(user: PunchUser & { role: string }, query?: ViewQuery) {
@@ -43,6 +46,7 @@ export async function clockPunch(
   periode?: string,
   dag?: string,
   location?: { latitude: number; longitude: number } | null,
+  doel?: { kind: string; id: string } | null,
 ): Promise<UrenActionResult> {
   let user: PunchUser & { role: string };
   try {
@@ -57,6 +61,10 @@ export async function clockPunch(
   if (!validKind || !validId) {
     return { ok: false, message: "Ongeldige boeking", board: await currentBoard(user, query) };
   }
+  const parsedDoel = doel == null ? null : parseDoelKey(`${doel.kind}:${doel.id}`);
+  if (doel != null && !parsedDoel) {
+    return { ok: false, message: "Kies een project of dienstdossier.", board: await currentBoard(user, query) };
+  }
   const agent = (await headers()).get("user-agent") || "";
   const place = await placeForClockIn(kind as PunchKind, location, null);
   const result = await punchForUser({
@@ -65,6 +73,7 @@ export async function clockPunch(
     eventId: `web-${eventId}`,
     source: sourceFromUserAgent(agent),
     location: place,
+    doel: kind === "in" ? parsedDoel : null,
   });
   const board = await currentBoard(user, query);
   refresh();
