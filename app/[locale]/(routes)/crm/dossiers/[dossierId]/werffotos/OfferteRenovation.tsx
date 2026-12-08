@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "@/i18n/navigation";
+import { QuoteDossierLink } from "@/components/crm/QuoteDossierLink";
 import { WerffotoNumbering } from "@/app/[locale]/(routes)/projectleiding/werffotos/[projectId]/WerffotoNumbering";
 import { PhotoWithNumbers, type PhotoInfoLabel, type PhotoNumberMark } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
 import { saveRenovationCalculatieAction } from "@/actions/crm/projectleiding/werffotos";
@@ -92,6 +93,12 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
 
   return (
     <div className="space-y-3" data-testid="offerte-renovation">
+      <QuoteDossierLink
+        dossierId={workspace.id}
+        number={workspace.dossierNumber}
+        testId="werffoto-dossier-link"
+        pin
+      />
       <div className="flex flex-wrap gap-2">
         {steps.map((item, index) => (
           <button
@@ -110,6 +117,7 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
           workspace={workspace}
           returnHref={`/crm/dossiers/${workspace.id}`}
           returnLabel="Offertedossier"
+          showDossierLink={false}
         />
       ) : numbers.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nummer eerst de ramen en sla die nummering op.</p>

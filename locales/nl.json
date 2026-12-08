@@ -1061,6 +1061,7 @@
     "customer": "Klant",
     "dossiers": "Offertedossiers",
     "dossier": "Offertedossier",
+    "backToDossier": "Naar het offertedossier",
     "quotes": "Offertes",
     "offertebox": {
       "title": "Offertebox",
