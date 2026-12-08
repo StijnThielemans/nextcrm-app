@@ -6,29 +6,15 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   SidebarRail,
-  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
 import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Puzzle, Sandwich, X } from "lucide-react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
-import getCrmMenuItem from "./menu-items/Crm";
-import getProjectleidingMenuItem from "./menu-items/Projectleiding";
-import getPlanningMenuItem from "./menu-items/Planning";
-import getUrenMenuItem from "./menu-items/Uren";
-import getDienstNaVerkoopMenuItem from "./menu-items/DienstNaVerkoop";
-import getFacturatieMenuItem from "./menu-items/Facturatie";
-import getEmailsMenuItem from "./menu-items/Emails";
-import getDocumentsMenuItem from "./menu-items/Documents";
-import getAdministrationMenuItem from "./menu-items/Administration";
+import { buildSidebarNavItems } from "./sidebar-nav";
 import { partnerNavItems } from "@/lib/partner-routes";
 
 /**
@@ -99,34 +85,12 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const isExpanded = isMobile || state === "expanded";
-  const pathname = usePathname();
-  const barePath = pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "") || "/";
-  const broodjesActive = barePath === "/broodjes" || barePath.startsWith("/broodjes/");
 
-  const navItems = [
-    getCrmMenuItem({ localizations: dict.crm, role: session?.user?.role ?? undefined }),
-    getProjectleidingMenuItem(dict.projectleiding),
-    getPlanningMenuItem(dict.planning),
-    getUrenMenuItem(dict.hours),
-    getDienstNaVerkoopMenuItem(dict.service),
-    getFacturatieMenuItem({
-      title: dict.billing?.title,
-      screens: dict.billing,
-    }),
-    getEmailsMenuItem({ title: dict?.emails || "E-mails" }),
-    getDocumentsMenuItem({ title: dict?.documents || "Documenten" }),
-  ];
-
-  if (pluginNav?.length) {
-    navItems.push({ title: dict?.plugins || "Plugins", icon: Puzzle, items: pluginNav });
-  }
-
-  // Administration: admin users only
-  if (session?.user?.role === "admin") {
-    navItems.push(
-      getAdministrationMenuItem({ title: dict?.settings || "Administration" }),
-    );
-  }
+  const navItems = buildSidebarNavItems({
+    dict,
+    role: session?.user?.role,
+    pluginNav,
+  });
 
   // Prepare user data for NavUser component
   const userData = {
@@ -188,22 +152,6 @@ export function AppSidebar({
 
       {/* Footer with NavUser and Build Version */}
       <SidebarFooter>
-        {session?.user?.role === "partner" ? null : (
-          <>
-            <SidebarSeparator />
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Broodjes" isActive={broodjesActive}>
-                  <Link href="/broodjes">
-                    <Sandwich />
-                    <span>Broodjes</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </>
-        )}
-        {/* Task 3.1: NavUser component with user profile and actions */}
         <NavUser user={userData} />
       </SidebarFooter>
 

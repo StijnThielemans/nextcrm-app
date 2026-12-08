@@ -11,7 +11,7 @@ const DUTCH: Labels = {
   waiting: "Wachtlijst planning",
 };
 
-/** Dienst na verkoop sits directly under Planning, on the same level as Verkoop and Projectleiding. */
+/** Dienst na verkoop sits with Verkoop and Projectleiding, ahead of Planning. */
 export const getDienstNaVerkoopMenuItem = (labels: Partial<Labels> = {}): NavItem => {
   const text = { ...DUTCH, ...labels };
   return {
