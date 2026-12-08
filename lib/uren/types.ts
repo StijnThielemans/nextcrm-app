@@ -19,6 +19,9 @@ export type StoredPunch = {
   source: PunchSource;
   clientEventId: string;
   note: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  address: string | null;
 };
 
 export type UrenPunchView = {
@@ -30,6 +33,7 @@ export type UrenPunchView = {
   at: string;
   day: string;
   timeLabel: string;
+  address: string | null;
 };
 
 export type UrenPerson = {

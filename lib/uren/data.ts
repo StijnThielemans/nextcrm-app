@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prismadb } from "@/lib/prisma";
+import { shownAddress, type ClockPlace } from "@/lib/uren/address";
 import { applyBooking, DuplicateEventError, type PunchStore } from "@/lib/uren/apply";
 import {
   addCalendarDays,
@@ -29,6 +30,7 @@ type PunchRow = {
   kind: PunchKind;
   serverTime: Date;
   source: PunchSource;
+  address?: string | null;
   user?: { id: string; name: string | null; email: string };
 };
 
@@ -42,6 +44,7 @@ function viewOf(row: PunchRow): UrenPunchView {
     at: row.serverTime.toISOString(),
     day: brusselsDayKey(row.serverTime),
     timeLabel: formatClock(row.serverTime),
+    address: shownAddress(row.kind, row.address),
   };
 }
 
@@ -85,6 +88,9 @@ const store: PunchStore = {
           source: row.source,
           clientEventId: row.clientEventId,
           note: row.note,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          address: row.address,
         },
         select: { id: true },
       });
@@ -134,7 +140,7 @@ export async function loadBoard(
   const mine = await prismadb.timePunch.findMany({
     where: { userId: viewer.id, serverTime: { gte: historyStart } },
     orderBy: { serverTime: "asc" },
-    select: { id: true, userId: true, kind: true, serverTime: true, source: true },
+    select: { id: true, userId: true, kind: true, serverTime: true, source: true, address: true },
   });
 
   let people: UrenBoard["people"] = [];
@@ -158,6 +164,7 @@ export async function loadBoard(
         kind: true,
         serverTime: true,
         source: true,
+        address: true,
         user: { select: { id: true, name: true, email: true } },
       },
     });
@@ -287,6 +294,7 @@ export async function punchForUser(input: {
   kind: PunchKind;
   eventId: string;
   source: Extract<PunchSource, "phone" | "desktop">;
+  location?: ClockPlace | null;
   now?: Date;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const result = await applyBooking(store, {
@@ -295,6 +303,7 @@ export async function punchForUser(input: {
     deviceTime: null,
     eventId: input.eventId,
     source: input.source,
+    location: input.location,
     now: input.now ?? new Date(),
   });
   if (result.outcome === "stored" || result.outcome === "duplicate") return { ok: true };

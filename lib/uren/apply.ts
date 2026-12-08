@@ -1,3 +1,4 @@
+import type { ClockPlace } from "@/lib/uren/address";
 import { bookingTime } from "@/lib/uren/protocol";
 import { allowedKinds, KIND_LABELS, PRESENCE_LABELS, statusFromPunches } from "@/lib/uren/state";
 import type { PunchKind, PunchSource, PunchUser, StoredPunch } from "@/lib/uren/types";
@@ -35,6 +36,7 @@ export async function applyBooking(
     eventId: string;
     source: PunchSource;
     note?: string | null;
+    location?: ClockPlace | null;
     now: Date;
   },
 ): Promise<BookingResult> {
@@ -73,6 +75,7 @@ export async function applyBooking(
     };
   }
 
+  const located = input.kind === "in" ? input.location ?? null : null;
   try {
     const punch = await store.insert({
       userId: user.id,
@@ -82,6 +85,9 @@ export async function applyBooking(
       source: input.source,
       clientEventId: eventId,
       note: input.note ?? null,
+      latitude: located?.latitude ?? null,
+      longitude: located?.longitude ?? null,
+      address: located?.address?.trim() ? located.address.trim() : null,
     });
     return { outcome: "stored", detail: label, user, punchId: punch.id, kind: input.kind };
   } catch (error) {
