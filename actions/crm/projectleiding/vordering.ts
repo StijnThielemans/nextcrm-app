@@ -6,6 +6,7 @@ import {
   createVorderingFactuur,
   saveVorderingMeerwerk,
   saveVorderingPercent,
+  saveVorderingPercents,
 } from "@/lib/projectleiding/vordering-data";
 import type { MeerwerkInvoerRuw, PercentInvoer } from "@/lib/projectleiding/vordering";
 import { SalesError } from "@/lib/sales/errors";
@@ -45,6 +46,17 @@ export async function saveVorderingPercentAction(projectId: string, key: string,
     return { ok: true };
   } catch (error) {
     return fout(error, "Het procent kon niet worden bewaard.");
+  }
+}
+
+export async function saveVorderingPercentsAction(projectId: string, percent: unknown): Promise<VorderingActie> {
+  try {
+    const user = await requireAuthenticated();
+    await saveVorderingPercents(user, projectId, percent);
+    ververs(projectId);
+    return { ok: true };
+  } catch (error) {
+    return fout(error, "De procenten konden niet worden bewaard.");
   }
 }
 

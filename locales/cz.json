@@ -1606,6 +1606,8 @@
         "empty": "No won quote yet. Only a quote that is won appears on this claim.",
         "locked": "This project is lost. There is no progress claim.",
         "percent": "Percent",
+        "allPercent": "Percent for every line",
+        "setAll": "Set all percents",
         "claimed": "Claimed",
         "figure": "Figure",
         "text": "Text",
