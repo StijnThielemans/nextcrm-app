@@ -58,6 +58,7 @@ export const RAAMINFO_COLORS: Record<string, { line: string; pale: string; text:
 export const SILL_COLORS = RAAMINFO_COLORS.Onderaansluiting;
 
 export const WORKSPACE_STEPS = [
+  { id: "plannen", label: "Plannen", hint: "Kies de PDF's die dit programma gebruikt. Een oudere versie blijft op het dossier." },
   { id: "tekeningen", label: "Tekeningen", hint: "Sleep een kader rond een gevel, snede of grondplan en geef het een naam." },
   { id: "grondplan", label: "Grondplan", hint: "Alleen de grondplannen. Links staan de nummers. Klik op een grondplan om het volgende nummer te zetten." },
   { id: "gevels", label: "Gevels", hint: "Alleen gevels en snedes. Kies links een nummer van het grondplan en klik op de tekening." },
@@ -122,6 +123,11 @@ export type WorkspaceDraft = {
   customInfo?: string[];
   raaminfo: WorkspaceRaaminfo[];
   pageRotations: PageRotation[];
+  /**
+   * PDF names active in this RaamStudio session.
+   * Absent until someone chooses. The files on the dossier stay either way.
+   */
+  chosenPlans?: string[];
 };
 
 export type DossierPrefill = {
@@ -383,18 +389,18 @@ export function nextWindowNumber(previous: string | null, floor: string): string
   return `${prefix}${Number(digits) + 1}`;
 }
 
-/** The plans are already on the dossier, so the workspace opens on Tekeningen. Renovation opens on the site photos. */
+/** Nieuwbouw starts by choosing the plan PDFs. Renovation has no plans and opens on the site photos. */
 export function openingStep(
   _plans: { name: string; kind: string }[],
   projectGroup?: string | null,
 ): WorkspaceStepId {
-  return projectGroup === "RENOVATIE" ? "grondplan" : "tekeningen";
+  return projectGroup === "RENOVATIE" ? "grondplan" : "plannen";
 }
 
 /** A saved plan step has nothing to show on a renovation. The numbers live on the photos. */
 export function stepForProject(step: WorkspaceStepId, projectGroup: string | null | undefined): WorkspaceStepId {
   if (projectGroup !== "RENOVATIE") return step;
-  if (step === "tekeningen" || step === "gevels") return "grondplan";
+  if (step === "plannen" || step === "tekeningen" || step === "gevels") return "grondplan";
   return step;
 }
 
@@ -423,8 +429,9 @@ export function openingsFromSitePhotos(
   return { ...draft, openings: fromPhotos };
 }
 
-/** Desktop workflow numbers. 1 and 2 are project data and PDFs, which this screen skips. */
+/** Desktop workflow numbers. 1 is project data, which this screen skips. 2 is the chosen plan set. */
 const DESKTOP_STEP: Record<WorkspaceStepId, number> = {
+  plannen: 2,
   tekeningen: 3,
   grondplan: 4,
   gevels: 5,
@@ -453,6 +460,21 @@ export function planForStep<T extends { name: string; kind: string }>(
   if (step === "gevels") return pdfs.find((plan) => /gevel|snede|_G_N_|_S_N_/i.test(plan.name)) ?? pdfs[0];
   if (step === "grondplan") return pdfs.find((plan) => /grondplan|_P_N_/i.test(plan.name)) ?? pdfs[0];
   return pdfs[0];
+}
+
+/**
+ * The PDFs this RaamStudio session uses.
+ * Only a chosen name that is still a plan on the dossier. Nothing is invented, and nothing is removed from storage.
+ */
+export function plansForProgram<T extends { name: string; kind?: string }>(
+  plans: readonly T[],
+  chosenNames: readonly string[] | undefined,
+): T[] {
+  const pdfs = plans.filter((plan) => plan.kind == null || plan.kind === "plan");
+  const chosen = chosenPlanList(chosenNames, pdfs.map((plan) => plan.name));
+  if (!chosen?.length) return [];
+  const allowed = new Set(chosen);
+  return pdfs.filter((plan) => allowed.has(plan.name));
 }
 
 /** Drawing type from the file name, the same kinds as the desktop type list. */
@@ -583,6 +605,23 @@ export function sheetsForStep(
   return { sheets, fromFile: sheets.length > 0 };
 }
 
+/** Names from the saved choice that are still on the dossier. A name that is not there is dropped. */
+function chosenPlanList(value: unknown, planNames: readonly string[]): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const wanted = new Set<string>();
+  for (const item of value.slice(0, LIMIT)) {
+    if (typeof item !== "string") continue;
+    const match = canonicalPlan(item, planNames);
+    if (match) wanted.add(match);
+  }
+  const chosen: string[] = [];
+  for (const name of planNames) {
+    if (!wanted.has(name) || chosen.includes(name)) continue;
+    chosen.push(name);
+  }
+  return chosen;
+}
+
 function canonicalPlan(name: string, planNames: readonly string[]): string | null {
   const cleaned = clean(name, 180);
   if (!cleaned) return null;
@@ -709,6 +748,7 @@ export function normalizeDraft(draft: WorkspaceDraft, planNames: readonly string
     seenRotation.add(key);
     pageRotations.push({ planName, page, degrees });
   }
+  const chosenPlans = chosenPlanList(draft.chosenPlans, planNames);
   return {
     drawings,
     openings,
@@ -719,6 +759,7 @@ export function normalizeDraft(draft: WorkspaceDraft, planNames: readonly string
     ...(customInfo.length ? { customInfo } : {}),
     raaminfo,
     pageRotations,
+    ...(chosenPlans ? { chosenPlans } : {}),
   };
 }
 
@@ -865,6 +906,7 @@ export function buildRaamstudioPayload(
     active_floor: work.openings.at(-1)?.floor ?? "0",
     active_step: desktopStepIndex(step),
   };
+  if (work.chosenPlans) payload.chosen_plans = work.chosenPlans;
   const type = projectType(prefill.projectGroup);
   if (type) payload.project_type = type;
   const photoOpenings = work.openings.filter((opening) => opening.photoName && !opening.planName);
@@ -1014,6 +1056,7 @@ export function mergeWorkspaceDraft(saved: WorkspaceDraft, local: WorkspaceDraft
     }
   }
   const customInfo = [...new Set([...(saved.customInfo ?? []), ...(local.customInfo ?? [])])];
+  const chosenPlans = local.chosenPlans ?? saved.chosenPlans;
   return {
     drawings,
     openings,
@@ -1024,6 +1067,7 @@ export function mergeWorkspaceDraft(saved: WorkspaceDraft, local: WorkspaceDraft
     ...(customInfo.length ? { customInfo } : {}),
     raaminfo,
     pageRotations,
+    ...(chosenPlans ? { chosenPlans } : {}),
   };
 }
 
@@ -1121,6 +1165,7 @@ export function workspaceFromPayload(payload: unknown, planNames: readonly strin
       return [{ planName, page, degrees }];
     });
   });
+  const chosenPlans = chosenPlanList(payload.chosen_plans, planNames);
   return normalizeDraft({
     drawings,
     openings,
@@ -1131,5 +1176,6 @@ export function workspaceFromPayload(payload: unknown, planNames: readonly strin
     ...(customInfo.length ? { customInfo } : {}),
     raaminfo,
     pageRotations,
+    ...(chosenPlans ? { chosenPlans } : {}),
   }, planNames);
 }
