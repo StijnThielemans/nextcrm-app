@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import { saveRaamstudioExportPdfAction, saveRaamstudioProjectAction } from "@/actions/crm/raamstudio/actions";
 import { uploadPdf } from "../sales/upload-pdf";
 import type { RaamstudioDossierOpen } from "@/lib/raamstudio/dossier-plans";
-import type { WindowMeasure } from "@/lib/raamstudio/opening-measures";
 import { localPointInClip, nextSharedNumber, pagePointInClip, reorderItems } from "@/lib/raamstudio/plan-edit";
 import { ClipBoard, type ClipNumber, type ClipSill } from "./ClipBoard";
 import { captureFacadeBoard } from "./capture-facade";
@@ -20,6 +19,7 @@ import {
   RAAMINFO_COLORS,
   RAAMINFO_OPTIONS,
   WORKSPACE_STEPS,
+  measureLabel,
   nextWindowNumber,
   raamstudioExportName,
   renameOpeningNumber,
@@ -70,57 +70,6 @@ function isFacadeClip(drawing: { kind: string; name: string }): boolean {
 
 function isFloorClip(drawing: { kind: string; name: string }): boolean {
   return isFloorDrawing(drawing);
-}
-
-function sheetForMark(
-  drawings: WorkspaceDraft["drawings"],
-  mark: { planName: string; page?: number; x?: number; y?: number },
-  match: (drawing: { kind: string; name: string }) => boolean,
-) {
-  if (mark.x == null || mark.y == null) return null;
-  const same = drawings.filter((drawing) => (
-    match(drawing) && drawing.planName === mark.planName && (drawing.page ?? 0) === (mark.page ?? 0)
-  ));
-  const inside = same.find((drawing) => {
-    if (!drawing.rect) return false;
-    return mark.x! >= drawing.rect.x && mark.x! <= drawing.rect.x + drawing.rect.w
-      && mark.y! >= drawing.rect.y && mark.y! <= drawing.rect.y + drawing.rect.h;
-  });
-  return inside ?? (same.length === 1 ? same[0] : null);
-}
-
-function measureSheets(draft: WorkspaceDraft, pdfs: { id: string; name: string }[]) {
-  const grouped = new Map<string, {
-    documentId: string;
-    page: number;
-    name: string;
-    role: "floor" | "facade";
-    rotation: number;
-    marks: { number: string; x: number; y: number }[];
-  }>();
-  const roles = [
-    ["floor", isFloorClip, draft.openings],
-    ["facade", isFacadeClip, draft.facades],
-  ] as const;
-  for (const [role, match, marks] of roles) {
-    for (const mark of marks) {
-      const drawing = sheetForMark(draft.drawings, mark, match);
-      const pdf = drawing ? pdfs.find((plan) => plan.name === drawing.planName) : null;
-      if (!drawing || !pdf || mark.x == null || mark.y == null) continue;
-      const key = `${role}:${pdf.id}:${drawing.page ?? 0}:${drawing.name}`;
-      const sheet = grouped.get(key) ?? {
-        documentId: pdf.id,
-        page: drawing.page ?? 0,
-        name: drawing.name,
-        role,
-        rotation: pageRotationOf(draft, drawing.planName, drawing.page ?? 0),
-        marks: [],
-      };
-      sheet.marks.push({ number: mark.number, x: mark.x, y: mark.y });
-      grouped.set(key, sheet);
-    }
-  }
-  return [...grouped.values()];
 }
 
 function shortDossierNumber(number: string | null): string {
@@ -207,18 +156,12 @@ export function RaamstudioWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(!savedFile);
-  const [measures, setMeasures] = useState<WindowMeasure[]>([]);
   const pristine = useRef(true);
   const canPersist = useRef(!savedFile);
   const loadGate = useRef(openLoadGate(!savedFile));
   const draftRef = useRef(draft);
   const saveQueue = useRef(Promise.resolve());
   const planKey = pdfs.map((plan) => plan.name).join("\n");
-  const pdfsRef = useRef(pdfs);
-  const measureKey = [
-    ...draft.openings.map((item) => `o:${item.number}:${item.photoName ?? ""}:${item.planName}:${item.page ?? 0}:${item.x ?? ""}:${item.y ?? ""}`),
-    ...draft.facades.map((item) => `f:${item.number}:${item.planName}:${item.page ?? 0}:${item.x ?? ""}:${item.y ?? ""}`),
-  ].join("|");
   const active = pdfs.find((plan) => plan.id === activeId) ?? pdfs[0] ?? null;
   const savedId = savedFile?.id ?? null;
   const savedName = savedFile?.name ?? null;
@@ -292,33 +235,6 @@ export function RaamstudioWorkspace({
     })();
     return () => controller.abort();
   }, [savedId, savedName, planKey, renovation, dossier.photoNumbers, stepGroup]);
-
-  useEffect(() => {
-    pdfsRef.current = pdfs;
-  }, [pdfs]);
-
-  useEffect(() => {
-    if (!ready || !measureKey) return;
-    const controller = new AbortController();
-    const sheets = measureSheets(draftRef.current, pdfsRef.current);
-    if (!sheets.length) return;
-    void (async () => {
-      try {
-        const response = await fetch("/api/crm/raamstudio/measures", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sheets }),
-          signal: controller.signal,
-        });
-        if (!response.ok) return;
-        const data = await response.json() as { measures?: WindowMeasure[] };
-        if (!controller.signal.aborted && Array.isArray(data.measures)) setMeasures(data.measures);
-      } catch {
-        if (!controller.signal.aborted) setMeasures([]);
-      }
-    })();
-    return () => controller.abort();
-  }, [ready, measureKey]);
 
   function suggestFor(planName: string) {
     setDrawingKind(suggestedDrawingKind(planName));
@@ -847,15 +763,14 @@ export function RaamstudioWorkspace({
   const facadeMeasures = numbers.map((number) => {
     const saved = (orientation: "width" | "height") =>
       draft.sizes.find((item) => item.number === number && item.orientation === orientation)?.valueMm ?? "";
-    const read = measures.find((item) => item.number === number);
     const place = (orientation: "width" | "height") =>
       (draft.measurePlaces ?? []).find((item) => item.number === number && item.orientation === orientation);
     const widthPlace = place("width");
     const heightPlace = place("height");
     return {
       number,
-      width: saved("width") || (read?.width ? String(read.width.mm) : "???"),
-      height: saved("height") || (read?.height ? String(read.height.mm) : "???"),
+      width: measureLabel(saved("width")),
+      height: measureLabel(saved("height")),
       widthDx: widthPlace?.dx ?? 0,
       widthDy: widthPlace?.dy ?? 0,
       heightDx: heightPlace?.dx ?? 0,

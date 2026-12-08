@@ -416,7 +416,7 @@ function ClipCard({
                   dx={measure?.widthDx ?? 0}
                   dy={measure?.widthDy ?? 0}
                   transform="translate(-50%, 0)"
-                  drop={0.11}
+                  stack="15px"
                   onCommit={(value) => onEditMeasure(number.label, "width", value)}
                   onMove={onMoveMeasure ? (dx, dy) => onMoveMeasure(number.label, "width", dx, dy) : undefined}
                 />
@@ -429,8 +429,7 @@ function ClipCard({
                   anchorY={number.y}
                   dx={measure?.heightDx ?? 0}
                   dy={measure?.heightDy ?? 0}
-                  transform="translate(0, -50%)"
-                  side={0.09}
+                  transform="translate(16px, -50%)"
                   onCommit={(value) => onEditMeasure(number.label, "height", value)}
                   onMove={onMoveMeasure ? (dx, dy) => onMoveMeasure(number.label, "height", dx, dy) : undefined}
                 />
@@ -566,7 +565,7 @@ function MeasureTag({
         autoFocus
         inputMode="decimal"
         aria-label={`${orientation === "width" ? "Breedte" : "Hoogte"} ${number}`}
-        className="absolute z-20 h-6 w-16 rounded border border-black/30 bg-white px-1 text-center text-xs"
+        className="absolute z-20 h-5 w-14 rounded border border-black/30 bg-white px-0.5 text-center text-[10px] leading-none"
         style={style}
         value={value}
         data-testid={testId}
@@ -598,7 +597,7 @@ function MeasureTag({
   return (
     <button
       type="button"
-      className="absolute z-20 cursor-grab touch-none whitespace-nowrap rounded bg-white/90 px-1 text-xs font-medium text-black active:cursor-grabbing"
+      className="absolute z-20 cursor-grab touch-none whitespace-nowrap rounded bg-white/90 px-0.5 py-0 text-[9px] font-medium leading-none text-black active:cursor-grabbing"
       style={style}
       data-testid={testId}
       data-number={number}
