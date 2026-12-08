@@ -205,12 +205,6 @@ function PartTitle({ children }: { children: string }) {
   );
 }
 
-function heeftProgrammaBeeld(fiche: Raamfiche): boolean {
-  return Boolean(
-    fiche.situering || fiche.detail || fiche.facade || fiche.photo || fiche.calculatiePhoto || fiche.projectPhoto,
-  );
-}
-
 function PositieKnipsel({ projectId, line }: { projectId: string; line: StaatLijn }) {
   const [failed, setFailed] = useState(false);
   if (!line.pdfId || !line.positionId) return null;
@@ -238,29 +232,27 @@ function FicheVelden({
   renovation,
   projectId,
   locked,
-  beelden = true,
 }: {
   fiche: Raamfiche;
   renovation: boolean;
   projectId: string;
   locked: boolean;
-  beelden?: boolean;
 }) {
   return (
-    <div className={`grid w-full grid-cols-1 gap-3 ${beelden ? (renovation ? "xl:grid-cols-4" : "xl:grid-cols-6") : ""}`}>
-      {beelden && renovation ? (
+    <div className={`grid w-full grid-cols-1 gap-3 ${renovation ? "xl:grid-cols-4" : "xl:grid-cols-6"}`} data-testid="raamfiche-velden">
+      {renovation ? (
         <>
           <PhotoColumn title="Foto calculatie" testId="raamfiche-calculatie" photo={fiche.calculatiePhoto} empty="Geen foto calculatie" />
           <PhotoColumn title="Foto projectleiding" testId="raamfiche-project" photo={fiche.projectPhoto} empty="Geen foto projectleiding" />
         </>
-      ) : beelden ? (
+      ) : (
         <>
           <PlanColumn title="Situering op het grondplan" testId="raamfiche-situering" picture={fiche.situering} empty="Geen grondplan" />
           <PlanColumn title="Detail op het grondplan" testId="raamfiche-detail" picture={fiche.detail} empty="Geen detail" />
           <PlanColumn title="Gevel/snede" testId="raamfiche-facade" picture={fiche.facade} empty="Geen gevel of snede" />
           <PhotoColumn title="Werffoto met nummer" testId="raamfiche-photo" photo={fiche.photo} empty="Geen werffoto met dit nummer" />
         </>
-      ) : null}
+      )}
       <NoteColumn fiche={fiche} projectId={projectId} locked={locked} />
     </div>
   );
@@ -641,26 +633,19 @@ export function Raamfiches({
                   const row = checklist.find((itemRow) => itemRow.number.trim() === number) ?? null;
                   const shown = row ?? { number, ok: false, notes: "" };
                   const lines = contract.filter((line) => line.nummer.trim() === number);
-                  const programma = item ? heeftProgrammaBeeld(item) : false;
                   const knipsels = lines.filter((line) => line.pdfId && line.positionId);
                   return (
                     <article key={number} className="space-y-3 border-t border-[hsl(215_14%_88%)] pt-3" data-testid="raam-lijn" data-number={number}>
                       <h3 className="text-sm font-medium">{number}</h3>
                       <div data-part="fiche">
                         <PartTitle>{ficheLabel}</PartTitle>
-                        {programma && item ? (
-                          <FicheVelden fiche={item} renovation={renovation} projectId={projectId} locked={locked} />
-                        ) : (
-                          <>
-                            {knipsels.length > 0 ? (
-                              <div className="mb-3 flex flex-wrap gap-3">
-                                {knipsels.map((line) => <PositieKnipsel key={line.key} projectId={projectId} line={line} />)}
-                              </div>
-                            ) : null}
-                            {item ? <FicheVelden fiche={item} renovation={renovation} projectId={projectId} locked={locked} beelden={false} /> : null}
-                            {!item && knipsels.length === 0 ? <p className="text-[13px] text-muted-foreground">—</p> : null}
-                          </>
-                        )}
+                        {item ? <FicheVelden fiche={item} renovation={renovation} projectId={projectId} locked={locked} /> : null}
+                        {knipsels.length > 0 ? (
+                          <div className="mt-3 flex flex-wrap gap-3">
+                            {knipsels.map((line) => <PositieKnipsel key={line.key} projectId={projectId} line={line} />)}
+                          </div>
+                        ) : null}
+                        {!item && knipsels.length === 0 ? <p className="text-[13px] text-muted-foreground">—</p> : null}
                       </div>
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div data-part="checklist">
