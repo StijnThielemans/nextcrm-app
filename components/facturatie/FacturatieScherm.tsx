@@ -27,6 +27,7 @@ import {
   exclCent,
   facturenVoor,
   inclCent,
+  isStoredConcept,
   ouderdomCent,
   regelCellen,
   rijenVoor,
@@ -73,6 +74,7 @@ function actieHref(stap: FacturatieStap, actie: FacturatieActie) {
 export type BillingLabels = {
   exact?: string;
   vorderingConcept?: string;
+  serviceConcept?: string;
   vorderingTotal?: string;
   title?: Partial<Record<FacturatieStap, string>>;
   column?: Partial<Record<string, string>>;
@@ -426,7 +428,7 @@ function FactuurRegels({ facturen }: { facturen: VoorbeeldFactuur[] }) {
         <div key={factuur.id} id={`regels-${factuur.id}`}>
           <h2 className="mb-2 text-sm font-medium">
             <span className="mr-2 inline-flex rounded-full bg-[hsl(var(--tilo-wash))] px-2 py-0.5 text-xs font-medium text-[hsl(var(--tilo-ink))]">
-              {factuur.herkomst === "vordering" ? "Concept" : VOORBEELD_LABEL}
+              {isStoredConcept(factuur) ? "Concept" : VOORBEELD_LABEL}
             </span>
             Regels · {factuur.nummer} · {factuur.klant} · {toonDatum(factuur.datum)}
           </h2>
@@ -465,7 +467,7 @@ function Totalen({ factuur }: { factuur: VoorbeeldFactuur }) {
       <dl className="ml-auto mt-2 grid w-full max-w-xs gap-1 text-sm">
         <div className="flex items-baseline justify-between gap-4 border-t border-[hsl(215_14%_88%)] py-1">
           <dt>{labels?.vorderingTotal ?? "Te factureren"}</dt>
-          <dd className="tabular-nums" data-bedrag="vordering">{bedrag(factuur.vastBedragCent)}</dd>
+          <dd className="tabular-nums" data-bedrag={factuur.herkomst === "dienst" ? "dienst" : "vordering"}>{bedrag(factuur.vastBedragCent)}</dd>
         </div>
       </dl>
     );
@@ -589,7 +591,7 @@ function FactuurInvoer({
 }) {
   const labels = useContext(BillingLabelsContext);
   const credit = stap === "creditnota";
-  const gekozen = credit ? undefined : concepten.find((factuur) => factuur.id === openFactuurId && factuur.herkomst === "vordering");
+  const gekozen = credit ? undefined : concepten.find((factuur) => factuur.id === openFactuurId && isStoredConcept(factuur));
   const factuur = credit ? VOORBEELD_CREDIT : (gekozen ?? VOORBEELD_FACTUREN[0]);
   const kolommen = schermVan("aanmaken").kolommen;
   return (
@@ -607,7 +609,9 @@ function FactuurInvoer({
         {credit
           ? `Voorbeeld van een creditnota op ${factuur.referentie}. Er wordt niets gecrediteerd.`
           : gekozen
-            ? (labels?.vorderingConcept ?? "Concept uit de vorderingsstaat. Klaar ter controle. Geen koppeling met Exact.")
+            ? (gekozen.herkomst === "dienst"
+              ? (labels?.serviceConcept ?? "Concept uit het dienstdossier. Klaar ter controle. Geen koppeling met Exact.")
+              : (labels?.vorderingConcept ?? "Concept uit de vorderingsstaat. Klaar ter controle. Geen koppeling met Exact."))
             : "Voorbeeld van een concept. Opslaan boekt nog niets. Definitief wordt een factuur in Exact pas bij afdrukken of versturen."}
       </p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

@@ -15,6 +15,7 @@ import {
   registerServiceWork,
   returnServiceToQueue,
   scheduleServiceIntervention,
+  saveServiceFlow,
   listServiceDossiers,
   searchCustomers,
   searchProjects,
@@ -25,6 +26,7 @@ import {
   type ProjectHit,
   type ServiceFileInput,
 } from "@/lib/service/data";
+import type { FlowInput } from "@/lib/service/flow";
 
 function refresh(dossierId?: string) {
   revalidatePath("/[locale]/(routes)/dienst-na-verkoop", "page");
@@ -32,6 +34,8 @@ function refresh(dossierId?: string) {
   revalidatePath("/[locale]/(routes)/dienst-na-verkoop/wachtlijst", "page");
   revalidatePath("/[locale]/(routes)/planning/dienst-na-verkoop", "page");
   revalidatePath("/[locale]/(routes)/dienst-na-verkoop/kaart", "page");
+  revalidatePath("/[locale]/(routes)/facturatie", "page");
+  revalidatePath("/[locale]/(routes)/facturatie/aanmaken", "page");
   if (dossierId) revalidatePath(`/[locale]/(routes)/dienst-na-verkoop/dossiers/${dossierId}`, "page");
 }
 
@@ -294,6 +298,21 @@ export async function registerServiceWorkAction(interventionId: string, input: {
     await registerServiceWork(auth.user, interventionId, input);
     refresh(input.dossierId);
     return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function saveServiceFlowAction(
+  dossierId: string,
+  input: FlowInput,
+): Promise<{ ok: true; invoiceNumber: string | null; noAmount: boolean } | { error: string }> {
+  const auth = await userOrError();
+  if ("error" in auth) return auth;
+  try {
+    const saved = await saveServiceFlow(auth.user, dossierId, input);
+    refresh(dossierId);
+    return { ok: true, ...saved };
   } catch (error) {
     return fail(error);
   }

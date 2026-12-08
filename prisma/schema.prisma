@@ -2597,6 +2597,7 @@ model crm_Orders {
   priceList         crm_PriceLists? @relation(fields: [priceListId], references: [id], onDelete: SetNull)
   assigned_currency Currency        @relation(fields: [currency], references: [code], onDelete: Restrict)
   lines             crm_OrderLines[]
+  service_dossiers  crm_ServiceDossiers[] @relation("ServiceOrder")
 
   @@unique([source, externalRef])
   @@index([accountId])
@@ -2697,6 +2698,7 @@ model crm_ExternalQuotes {
   sends             crm_QuoteSends[]
   accepted_by       crm_Opportunities[]       @relation("AcceptedQuote")
   planning_items    crm_PlanningItems[]
+  service_dossiers  crm_ServiceDossiers[] @relation("ServiceQuote")
 
   @@unique([family_id, version])
   @@index([family_id])
@@ -2924,6 +2926,28 @@ enum crm_ServiceOrigin {
   EMAIL
   PHONE
   SITE
+  COLLEAGUE
+  WHATSAPP
+  PROJECT_LEADER
+}
+
+enum crm_ServiceFlow {
+  SERVICEOPDRACHT
+  AFWERKING
+}
+
+enum crm_ServiceQuoteRoute {
+  ZELF
+  CALCULATIE
+}
+
+enum crm_ServiceAfter {
+  OPEN
+  OPGELOST
+  NIET_OPGELOST
+  ALLES_IN_ORDE
+  TERUG_PROJECTLEIDER
+  TERUG_ANALYSE
 }
 
 /// Dossierstatus. Garantie is een apart veld en hoort hier niet bij.
@@ -2995,6 +3019,35 @@ model crm_ServiceDossiers {
   contact_phone   String?
   contact_email   String?
   internal_notes  String?
+  /// Gekozen flow. Leeg bij dossiers van voor de twee flows.
+  flow                crm_ServiceFlow?
+  problem             String?
+  parts_needed        Boolean?
+  parts_detail        String?
+  parts_to_order      Boolean?
+  order_id            String?               @db.Uuid
+  quote_needed        Boolean?
+  quote_route         crm_ServiceQuoteRoute?
+  quote_id            String?               @db.Uuid
+  people_count        Int?
+  crew_ids            String[]              @default([])
+  estimate_minutes    Int?
+  need_stelling       Boolean               @default(false)
+  need_kraan          Boolean               @default(false)
+  need_hoogwerker     Boolean               @default(false)
+  need_spin           Boolean               @default(false)
+  need_tvh            Boolean               @default(false)
+  deliveries_checked  Boolean               @default(false)
+  lift_ordered        Boolean               @default(false)
+  crane_planned       Boolean               @default(false)
+  region_planned      Boolean               @default(false)
+  customer_notified   Boolean               @default(false)
+  articles_on_order   Boolean?
+  delivery_on         DateTime?             @db.Date
+  reserve_on          DateTime?             @db.Date
+  plan_immediately    Boolean               @default(false)
+  report_to_stijn     Boolean               @default(false)
+  after_result        crm_ServiceAfter      @default(OPEN)
   createdAt       DateTime              @default(now())
   createdBy       String?               @db.Uuid
   updatedAt       DateTime              @updatedAt
@@ -3003,6 +3056,9 @@ model crm_ServiceDossiers {
   account       crm_Accounts             @relation(fields: [account_id], references: [id], onDelete: Restrict)
   project       crm_Opportunities?       @relation(fields: [opportunity_id], references: [id], onDelete: Restrict)
   assignee      Users?                   @relation("ServiceAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
+  linked_order  crm_Orders?              @relation("ServiceOrder", fields: [order_id], references: [id], onDelete: SetNull)
+  linked_quote  crm_ExternalQuotes?      @relation("ServiceQuote", fields: [quote_id], references: [id], onDelete: SetNull)
+  factuur       crm_ServiceFacturen?
   positions     crm_ServicePositions[]
   emails        crm_ServiceEmails[]
   attachments   crm_ServiceAttachments[]
@@ -3014,6 +3070,9 @@ model crm_ServiceDossiers {
   @@index([status])
   @@index([assignee_id])
   @@index([origin])
+  @@index([flow])
+  @@index([order_id])
+  @@index([quote_id])
   @@index([priority])
   @@index([follow_up_date])
   @@index([reported_at])
@@ -3143,6 +3202,21 @@ model crm_ServiceHistory {
 
   @@index([dossier_id, createdAt])
   @@index([intervention_id])
+}
+
+/// Conceptfactuur uit een dienstdossier. Alleen bedragen die al op het dossier staan. Geen boeking en geen Exact.
+model crm_ServiceFacturen {
+  id         String   @id @default(uuid()) @db.Uuid
+  dossier_id String   @unique @db.Uuid
+  nummer     String
+  status     String   @default("Concept")
+  payload    Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  dossier crm_ServiceDossiers @relation(fields: [dossier_id], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }
 
 enum TimePunchKind {

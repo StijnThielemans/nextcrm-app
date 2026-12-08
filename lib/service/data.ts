@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import type { VoorbeeldFactuur } from "@/lib/facturatie/voorbeelden";
 import { prismadb } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/audit-log";
 import type { AuthzUser } from "@/lib/authz/session";
@@ -10,6 +12,23 @@ import { isAccountRole, isVatChoice, type AccountRole, type VatChoice } from "@/
 import { asDate, dateKey, jobId, planningColleagueName, type PlanningJobDraft, type ServiceQueueCard } from "@/lib/sales/planning";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
 import { ServiceError } from "./errors";
+import {
+  conceptFromAmounts,
+  finishHoldAssignment,
+  lineAmountCent,
+  parseFlow,
+  regionFromPostal,
+  reserveDay,
+  statusForOutcome,
+  type BillLine,
+  type FlowInput,
+  type FlowOrderChoice,
+  type FlowQuoteChoice,
+  type FlowSheet,
+  type ServiceAfter,
+  type ServiceFlow,
+  type ServiceQuoteRoute,
+} from "./flow";
 import { pickDossierAddress, type MapDossierInput } from "./kaart";
 import {
   COMPONENT_LABEL,
@@ -825,6 +844,14 @@ export type ServiceDetail = ServiceRow & {
     parts: { id: string; name: string; quantity: string | null }[];
   }[];
   history: { id: string; message: string; at: string }[];
+  sheet: FlowSheet;
+  orders: FlowOrderChoice[];
+  quotes: FlowQuoteChoice[];
+  costs: {
+    minutes: number;
+    parts: { name: string; quantity: string | null }[];
+    priced: { label: string; amountCent: number }[];
+  };
 };
 
 export async function getServiceDossier(user: AuthzUser, dossierId: string): Promise<ServiceDetail | null> {
@@ -843,6 +870,43 @@ export async function getServiceDossier(user: AuthzUser, dossierId: string): Pro
       contact_email: true,
       internal_notes: true,
       opportunity_id: true,
+      flow: true,
+      problem: true,
+      parts_needed: true,
+      parts_detail: true,
+      parts_to_order: true,
+      order_id: true,
+      quote_needed: true,
+      quote_route: true,
+      quote_id: true,
+      people_count: true,
+      crew_ids: true,
+      estimate_minutes: true,
+      need_stelling: true,
+      need_kraan: true,
+      need_hoogwerker: true,
+      need_spin: true,
+      need_tvh: true,
+      deliveries_checked: true,
+      lift_ordered: true,
+      crane_planned: true,
+      region_planned: true,
+      customer_notified: true,
+      articles_on_order: true,
+      delivery_on: true,
+      reserve_on: true,
+      plan_immediately: true,
+      report_to_stijn: true,
+      after_result: true,
+      factuur: { select: { id: true, nummer: true, status: true } },
+      linked_order: {
+        select: {
+          lines: {
+            select: { productName: true, quantity: true, unitPrice: true, lineTotal: true, vatRate: true },
+            orderBy: { position: "asc" },
+          },
+        },
+      },
       positions: { orderBy: { createdAt: "asc" } },
       emails: { orderBy: { createdAt: "desc" }, select: { id: true, subject: true, from_name: true, from_email: true, email_id: true } },
       attachments: {
@@ -880,6 +944,12 @@ export async function getServiceDossier(user: AuthzUser, dossierId: string): Pro
   });
   if (!row) return null;
   const base = toServiceRow(row);
+  const [orders, quotes] = await Promise.all([
+    ordersForAccount(row.account.id),
+    row.project?.id ? quotesForProject(row.project.id) : Promise.resolve([] as FlowQuoteChoice[]),
+  ]);
+  const priced = pricedFromOrder(row.linked_order?.lines ?? []);
+  const minutes = row.interventions.reduce((sum, visit) => sum + visit.duration_minutes, 0) || row.estimate_minutes || 0;
   return {
     ...base,
     description: row.description,
@@ -943,6 +1013,17 @@ export async function getServiceDossier(user: AuthzUser, dossierId: string): Pro
       message: line.message,
       at: line.createdAt.toISOString(),
     })),
+    sheet: sheetFrom(row),
+    orders,
+    quotes,
+    costs: {
+      minutes,
+      parts: row.interventions.flatMap((visit) => visit.parts.map((part) => ({ name: part.name, quantity: part.quantity }))),
+      priced: priced.filter((line) => line.amountCent != null && line.amountCent > 0).map((line) => ({
+        label: line.label,
+        amountCent: line.amountCent ?? 0,
+      })),
+    },
   };
 }
 
@@ -1424,9 +1505,12 @@ export async function listServiceQueue(user: AuthzUser): Promise<ServiceQueueCar
       duration_minutes: true,
       city: true,
       queued_at: true,
+      postal_code: true,
       dossier: {
         select: {
           priority: true,
+          postal_code: true,
+          reserve_on: true,
           account: { select: { name: true } },
           project: { select: { execution_project_number: true } },
         },
@@ -1445,6 +1529,8 @@ export async function listServiceQueue(user: AuthzUser): Promise<ServiceQueueCar
     durationMinutes: row.duration_minutes,
     priority: PRIORITY_LABEL[row.dossier.priority],
     waitingSince: row.queued_at.toISOString(),
+    region: regionFromPostal(row.postal_code || row.dossier.postal_code),
+    reserveOn: dayString(row.dossier.reserve_on),
   }));
 }
 
@@ -1518,4 +1604,351 @@ export async function moveServiceVisit(user: AuthzUser, interventionId: string, 
     startMinutes: visit.start_minutes,
   });
   return { start: requireDay(day) };
+}
+
+function euroNumber(value: unknown): number | null {
+  if (value == null) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "object" && "toNumber" in value && typeof value.toNumber === "function") {
+    const number = value.toNumber();
+    return Number.isFinite(number) ? number : null;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function btwLabel(rate: unknown): string {
+  const number = euroNumber(rate);
+  if (number == null) return "—";
+  const shown = Number.isInteger(number) ? String(number) : String(number).replace(".", ",");
+  return `${shown}%`;
+}
+
+function pricedFromOrder(lines: readonly { productName: string; quantity: unknown; unitPrice: unknown; lineTotal: unknown; vatRate: unknown }[]): BillLine[] {
+  return lines.map((line) => {
+    const quantity = euroNumber(line.quantity);
+    return {
+      label: line.productName,
+      quantity: quantity != null && quantity > 0 ? quantity : 1,
+      unit: "st",
+      amountCent: lineAmountCent(euroNumber(line.unitPrice), quantity, euroNumber(line.lineTotal)),
+      btw: btwLabel(line.vatRate),
+    };
+  });
+}
+
+function sheetFrom(row: {
+  flow: ServiceFlow | null;
+  origin: FlowSheet["origin"];
+  problem: string | null;
+  parts_needed: boolean | null;
+  parts_detail: string | null;
+  parts_to_order: boolean | null;
+  order_id: string | null;
+  quote_needed: boolean | null;
+  quote_route: ServiceQuoteRoute | null;
+  quote_id: string | null;
+  people_count: number | null;
+  crew_ids: string[];
+  estimate_minutes: number | null;
+  need_stelling: boolean;
+  need_kraan: boolean;
+  need_hoogwerker: boolean;
+  need_spin: boolean;
+  need_tvh: boolean;
+  deliveries_checked: boolean;
+  lift_ordered: boolean;
+  crane_planned: boolean;
+  region_planned: boolean;
+  customer_notified: boolean;
+  articles_on_order: boolean | null;
+  delivery_on: Date | null;
+  reserve_on: Date | null;
+  plan_immediately: boolean;
+  report_to_stijn: boolean;
+  after_result: ServiceAfter;
+  factuur: { id: string; nummer: string; status: string } | null;
+}): FlowSheet {
+  return {
+    flow: row.flow,
+    origin: row.origin,
+    problem: row.problem,
+    partsNeeded: row.parts_needed,
+    partsDetail: row.parts_detail,
+    partsToOrder: row.parts_to_order,
+    orderId: row.order_id,
+    quoteNeeded: row.quote_needed,
+    quoteRoute: row.quote_route,
+    quoteId: row.quote_id,
+    peopleCount: row.people_count,
+    crewIds: row.crew_ids,
+    estimateMinutes: row.estimate_minutes,
+    stelling: row.need_stelling,
+    kraan: row.need_kraan,
+    hoogwerker: row.need_hoogwerker,
+    spin: row.need_spin,
+    tvh: row.need_tvh,
+    deliveriesChecked: row.deliveries_checked,
+    liftOrdered: row.lift_ordered,
+    cranePlanned: row.crane_planned,
+    regionPlanned: row.region_planned,
+    customerNotified: row.customer_notified,
+    articlesOnOrder: row.articles_on_order,
+    deliveryOn: dayString(row.delivery_on),
+    reserveOn: dayString(row.reserve_on),
+    planImmediately: row.plan_immediately,
+    reportToStijn: row.report_to_stijn,
+    after: row.after_result,
+    invoiceId: row.factuur?.status === "Concept" ? row.factuur.id : null,
+    invoiceNumber: row.factuur?.status === "Concept" ? row.factuur.nummer : null,
+  };
+}
+
+async function ordersForAccount(accountId: string): Promise<FlowOrderChoice[]> {
+  const rows = await prismadb.crm_Orders.findMany({
+    where: { accountId },
+    select: { id: true, number: true, requestedDeliveryDate: true },
+    orderBy: { createdAt: "desc" },
+    take: 40,
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    number: row.number,
+    delivery: dayString(row.requestedDeliveryDate),
+  }));
+}
+
+async function quotesForProject(projectId: string): Promise<FlowQuoteChoice[]> {
+  const rows = await prismadb.crm_ExternalQuotes.findMany({
+    where: { deletedAt: null, family: { dossier_id: projectId } },
+    select: { id: true, quote_number: true },
+    orderBy: { quote_number: "asc" },
+    take: 40,
+  });
+  return rows.map((row) => ({ id: row.id, number: row.quote_number }));
+}
+
+function alsDienstFactuur(value: Prisma.JsonValue, id: string): VoorbeeldFactuur | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as VoorbeeldFactuur;
+  if (row.herkomst !== "dienst" || row.status !== "Concept" || !Array.isArray(row.regels)) return null;
+  if (typeof row.vastBedragCent !== "number" || row.vastBedragCent <= 0 || typeof row.nummer !== "string") return null;
+  return { ...row, id };
+}
+
+export async function listServiceConcepten(user: AuthzUser): Promise<VoorbeeldFactuur[]> {
+  denyPartner(user);
+  const rows = await prismadb.crm_ServiceFacturen.findMany({
+    where: { status: "Concept", dossier: serviceWhere(user) },
+    select: { id: true, payload: true },
+    orderBy: { updatedAt: "desc" },
+  });
+  return rows.flatMap((row) => {
+    const factuur = alsDienstFactuur(row.payload, row.id);
+    return factuur ? [factuur] : [];
+  });
+}
+
+async function writeServiceConcept(user: AuthzUser, dossierId: string): Promise<VoorbeeldFactuur | null> {
+  const row = await prismadb.crm_ServiceDossiers.findFirst({
+    where: { id: dossierId, ...serviceWhere(user) },
+    select: {
+      id: true,
+      number: true,
+      title: true,
+      estimate_minutes: true,
+      account: { select: { name: true } },
+      project: { select: { execution_project_number: true } },
+      factuur: { select: { id: true } },
+      interventions: { select: { duration_minutes: true, parts: { select: { name: true } } } },
+      linked_order: {
+        select: {
+          lines: { select: { productName: true, quantity: true, unitPrice: true, lineTotal: true, vatRate: true } },
+        },
+      },
+    },
+  });
+  if (!row) throw new ServiceError("notFound");
+  const minutes = row.interventions.reduce((sum, visit) => sum + visit.duration_minutes, 0) || row.estimate_minutes || 0;
+  const lines: BillLine[] = [
+    ...pricedFromOrder(row.linked_order?.lines ?? []),
+    ...(minutes > 0 ? [{ label: `Uren (${minutes} min)`, quantity: minutes / 60, unit: "u", amountCent: null, btw: "—" }] : []),
+    ...row.interventions.flatMap((visit) => visit.parts.map((part) => ({
+      label: part.name,
+      quantity: 1,
+      unit: "st",
+      amountCent: null,
+      btw: "—",
+    }))),
+  ];
+  const factuur = conceptFromAmounts({
+    id: row.factuur?.id ?? randomUUID(),
+    number: row.number,
+    customer: row.account.name,
+    datum: brusselsToday(),
+    reference: row.project?.execution_project_number ?? row.number,
+    lines,
+  });
+  if (!factuur) return null;
+  await prismadb.crm_ServiceFacturen.upsert({
+    where: { dossier_id: dossierId },
+    create: {
+      id: factuur.id,
+      dossier_id: dossierId,
+      nummer: factuur.nummer,
+      status: "Concept",
+      payload: factuur as unknown as Prisma.InputJsonValue,
+    },
+    update: {
+      nummer: factuur.nummer,
+      status: "Concept",
+      payload: factuur as unknown as Prisma.InputJsonValue,
+    },
+  });
+  await prismadb.$transaction(async (tx) => {
+    await history(tx, dossierId, `Conceptfactuur ${factuur.nummer} klaar ter controle.`, user.id);
+  });
+  return factuur;
+}
+
+async function placeFinishHold(user: AuthzUser, dossierId: string, parsed: ReturnType<typeof parseFlow>) {
+  const assignment = finishHoldAssignment(parsed);
+  if (!assignment || !parsed.estimateMinutes) return;
+  const dossier = await prismadb.crm_ServiceDossiers.findFirst({
+    where: { id: dossierId, ...serviceWhere(user) },
+    select: { street: true, postal_code: true, city: true, country: true },
+  });
+  if (!dossier?.street?.trim() || !dossier.city?.trim()) return;
+  const existing = await prismadb.crm_ServiceInterventions.findFirst({
+    where: {
+      dossier_id: dossierId,
+      status: "WACHTLIJST",
+      OR: [
+        { assignment: { startsWith: "Afwerking onder voorbehoud" } },
+        { assignment: { startsWith: "Afwerking meteen" } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (existing) {
+    await prismadb.crm_ServiceInterventions.update({
+      where: { id: existing.id },
+      data: { assignment, duration_minutes: parsed.estimateMinutes },
+    });
+    return;
+  }
+  await approveServiceForPlanning(user, dossierId, {
+    assignment,
+    durationMinutes: parsed.estimateMinutes,
+    street: dossier.street,
+    postalCode: dossier.postal_code ?? undefined,
+    city: dossier.city,
+    country: dossier.country ?? undefined,
+  });
+}
+
+export async function saveServiceFlow(
+  user: AuthzUser,
+  dossierId: string,
+  input: FlowInput,
+): Promise<{ invoiceNumber: string | null; noAmount: boolean }> {
+  const current = await visibleDossier(user, dossierId);
+  const parsed = parseFlow(input);
+  if (parsed.projectId) {
+    const project = await visibleProject(user, parsed.projectId);
+    assertProjectCustomer(project.account, current.account_id);
+  }
+  const projectId = parsed.projectId ?? current.opportunity_id;
+  if (parsed.orderId) {
+    const order = await prismadb.crm_Orders.findFirst({
+      where: { id: parsed.orderId, accountId: current.account_id },
+      select: { id: true, requestedDeliveryDate: true },
+    });
+    if (!order) throw new ServiceError("orderMismatch");
+    if (parsed.articlesOnOrder === true && !parsed.deliveryOn && order.requestedDeliveryDate) {
+      parsed.deliveryOn = dayString(order.requestedDeliveryDate);
+      parsed.reserveOn = parsed.deliveryOn ? reserveDay(parsed.deliveryOn) : null;
+    }
+  }
+  if (parsed.quoteId) {
+    if (!projectId) throw new ServiceError("notFound");
+    const quote = await prismadb.crm_ExternalQuotes.findFirst({
+      where: { id: parsed.quoteId, deletedAt: null, family: { dossier_id: projectId } },
+      select: { id: true },
+    });
+    if (!quote) throw new ServiceError("notFound");
+  }
+  for (const crewId of parsed.crewIds) await requireUser(crewId, "notFound");
+
+  await prismadb.$transaction(async (tx) => {
+    await tx.crm_ServiceDossiers.update({
+      where: { id: dossierId },
+      data: {
+        flow: parsed.flow,
+        origin: parsed.origin,
+        problem: parsed.problem,
+        opportunity_id: parsed.projectId ?? undefined,
+        parts_needed: parsed.partsNeeded,
+        parts_detail: parsed.partsDetail,
+        parts_to_order: parsed.partsToOrder,
+        order_id: parsed.orderId,
+        quote_needed: parsed.quoteNeeded,
+        quote_route: parsed.quoteRoute,
+        quote_id: parsed.quoteId,
+        people_count: parsed.peopleCount,
+        crew_ids: parsed.crewIds,
+        estimate_minutes: parsed.estimateMinutes,
+        need_stelling: parsed.stelling,
+        need_kraan: parsed.kraan,
+        need_hoogwerker: parsed.hoogwerker,
+        need_spin: parsed.spin,
+        need_tvh: parsed.tvh,
+        deliveries_checked: parsed.deliveriesChecked,
+        lift_ordered: parsed.liftOrdered,
+        crane_planned: parsed.cranePlanned,
+        region_planned: parsed.regionPlanned,
+        customer_notified: parsed.customerNotified,
+        articles_on_order: parsed.articlesOnOrder,
+        delivery_on: parsed.deliveryOn ? asDate(parsed.deliveryOn) : null,
+        reserve_on: parsed.reserveOn ? asDate(parsed.reserveOn) : null,
+        plan_immediately: parsed.planImmediately,
+        report_to_stijn: parsed.reportToStijn,
+        after_result: parsed.after,
+        next_action: parsed.after === "TERUG_PROJECTLEIDER" ? "Terug naar de projectleider" : undefined,
+        updatedBy: user.id,
+      },
+    });
+    const note = parsed.after === "OPEN" ? "Flow bewaard." : `Flow bewaard (${parsed.after}).`;
+    await history(tx, dossierId, note, user.id);
+  });
+
+  let invoiceNumber: string | null = null;
+  let noAmount = false;
+  if (parsed.after === "OPGELOST" || parsed.after === "ALLES_IN_ORDE") {
+    const factuur = await writeServiceConcept(user, dossierId);
+    if (factuur) invoiceNumber = factuur.nummer;
+    else {
+      noAmount = true;
+      await prismadb.$transaction(async (tx) => {
+        await history(tx, dossierId, "Geen conceptfactuur: er staan geen bedragen op de uren of de onderdelen.", user.id);
+      });
+    }
+  }
+  const next = statusForOutcome(parsed.after, Boolean(invoiceNumber));
+  if (next) {
+    await prismadb.crm_ServiceDossiers.update({
+      where: { id: dossierId },
+      data: { status: next, updatedBy: user.id },
+    });
+    await prismadb.$transaction(async (tx) => {
+      const label = next === "AFGEROND"
+        ? "afgerond, concept naar facturatie"
+        : parsed.after === "TERUG_PROJECTLEIDER"
+          ? "terug naar de projectleider"
+          : "terug naar analyse";
+      await history(tx, dossierId, `Status ${label}.`, user.id);
+    });
+  }
+  if (parsed.flow === "AFWERKING" && parsed.after === "OPEN") await placeFinishHold(user, dossierId, parsed);
+  return { invoiceNumber, noAmount };
 }

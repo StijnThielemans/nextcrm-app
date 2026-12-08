@@ -1,4 +1,4 @@
-export const SERVICE_ORIGINS = ["EMAIL", "PHONE", "SITE"] as const;
+export const SERVICE_ORIGINS = ["EMAIL", "COLLEAGUE", "PHONE", "WHATSAPP", "PROJECT_LEADER", "SITE"] as const;
 export type ServiceOrigin = (typeof SERVICE_ORIGINS)[number];
 
 export const SERVICE_STATUSES = [
@@ -27,8 +27,11 @@ export type ServicePlanStatus = (typeof SERVICE_PLAN_STATUSES)[number];
 export const SERVICE_MAILBOX = "dienstnaverkoop@thielemans.be";
 
 export const ORIGIN_LABEL: Record<ServiceOrigin, string> = {
-  EMAIL: `E-mail via ${SERVICE_MAILBOX}`,
-  PHONE: "Telefoon",
+  EMAIL: "Mail",
+  COLLEAGUE: "Collega's",
+  PHONE: "Telefonisch",
+  WHATSAPP: "WhatsApp",
+  PROJECT_LEADER: "Projectleider (verslag)",
   SITE: "Lopende werf",
 };
 
@@ -88,6 +91,12 @@ export const SERVICE_ERROR_TEXT: Record<string, string> = {
   projectMismatch: "Dit project hoort niet bij de gekozen klant.",
   invalidDate: "De datum klopt niet.",
   invalidOrigin: "Kies een herkomst.",
+  invalidFlow: "Kies serviceopdracht of afwerking.",
+  invalidQuoteRoute: "Kies zelf opmaken of dienst calculatie.",
+  invalidAfter: "Kies wat er na de uitvoering gebeurt.",
+  peopleInvalid: "Het aantal personen moet tussen 1 en 20 liggen.",
+  orderMismatch: "Die bestelling hoort niet bij deze klant.",
+  noAmount: "Er staan geen bedragen op de uren of de onderdelen. Er is geen conceptfactuur gemaakt.",
   invalidStatus: "Kies een status.",
   invalidPriority: "Kies een prioriteit.",
   invalidWarranty: "Kies een garantiebeoordeling.",

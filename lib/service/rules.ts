@@ -244,7 +244,10 @@ export function parseOrigin(value: string | undefined, fallback: ServiceOrigin =
   const raw = (value ?? "").trim().toUpperCase();
   if (raw === "EMAIL" || raw === "E-MAIL") return "EMAIL";
   if (raw === "SITE" || raw === "WERF") return "SITE";
-  if (raw === "PHONE" || raw === "TELEFOON") return "PHONE";
+  if (raw === "PHONE" || raw === "TELEFOON" || raw === "TELEFONISCH") return "PHONE";
+  if (raw === "COLLEAGUE" || raw === "COLLEGA" || raw === "COLLEGAS") return "COLLEAGUE";
+  if (raw === "WHATSAPP") return "WHATSAPP";
+  if (raw === "PROJECT_LEADER" || raw === "PROJECTLEIDER") return "PROJECT_LEADER";
   if (value && isServiceOrigin(raw)) return raw;
   return fallback;
 }
