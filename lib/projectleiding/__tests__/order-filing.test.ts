@@ -186,6 +186,18 @@ describe("leverancier en orderbevestiging", () => {
       date: null,
       price: "1000.00",
     });
+    expect(confirmationFactsFromText(
+      "Orderdatum: 15-09-2026\nGeplande leverdatum: 10-11-2026\nTotaal exclusief BTW 3.386,68 €",
+    )).toEqual({
+      date: "2026-11-10",
+      price: "3386.68",
+    });
+    expect(confirmationFactsFromText(
+      "Orderdatum: 20-08-2026\nVoorziene leverdatum: 29-10-2026\nPrijs 350.16 €\nTotaal excl. BTW 921.02 €\nBTW 21 % over 921.02 € 189.55 €\nTotaal incl. BTW 1110.57 €",
+    )).toEqual({
+      date: "2026-10-29",
+      price: "921.02",
+    });
   });
 
   it("does not invent a price or a date when those labels are missing", () => {

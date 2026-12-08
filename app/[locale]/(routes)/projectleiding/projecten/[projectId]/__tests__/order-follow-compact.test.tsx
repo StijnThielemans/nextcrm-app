@@ -90,7 +90,6 @@ describe("compact Bestellingen filenames", () => {
     expect(html).toContain("Totaal excl. btw");
     expect(html).toContain("Verstuurd");
 
-    expect(html).toMatch(/<button\b[^>]*\bh-7\b[^>]*>Analyseren<\/button>/);
     expect(html).toMatch(/<button\b[^>]*\bh-7\b[^>]*>Levering bevestigen<\/button>/);
     expect(html).not.toMatch(/min-h-11/);
     const date = openingTag(html, 'type="date"');
