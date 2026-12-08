@@ -239,4 +239,34 @@ describe("samengevoegde raamlijn", () => {
     expect(vordRenovatie).not.toContain("max-h-12");
     expect(vordRenovatie).not.toContain('data-figuur="klein"');
   });
+
+  it("toont de werffoto's op renovatie en de RaamStudio-velden op nieuwbouw", () => {
+    const metFotos: Raamfiche = {
+      ...fiche("11", false),
+      calculatiePhoto: { documentId: "calc", url: "/fotos/calc.jpg", name: "calc.jpg", marks: [] },
+      projectPhoto: { documentId: "lead", url: "/fotos/lead.jpg", name: "lead.jpg", marks: [] },
+    };
+    const renovatie = html([metFotos], "renovatie");
+    const ficheRenovatie = part(renovatie, "11", "fiche");
+    expect(ficheRenovatie).toContain("/fotos/calc.jpg");
+    expect(ficheRenovatie).toContain("/fotos/lead.jpg");
+    expect(ficheRenovatie).toContain("Foto calculatie");
+    expect(ficheRenovatie).toContain("Foto projectleiding");
+    expect(ficheRenovatie).not.toContain("Situering op het grondplan");
+    expect(ficheRenovatie).not.toContain("Werffoto met nummer");
+    expect(part(renovatie, "11", "checklist")).toContain('data-testid="checklist-ok"');
+    expect(part(renovatie, "11", "vordering")).toContain('data-testid="vordering-procent-quote-1:0"');
+
+    const nieuwbouw = html([{
+      ...fiche("11", true),
+      calculatiePhoto: metFotos.calculatiePhoto,
+      projectPhoto: metFotos.projectPhoto,
+    }]);
+    const ficheNieuw = part(nieuwbouw, "11", "fiche");
+    expect(ficheNieuw).toContain("/werf.jpg");
+    expect(ficheNieuw).not.toContain("/fotos/calc.jpg");
+    expect(ficheNieuw).not.toContain("Foto calculatie");
+    expect(ficheNieuw).not.toContain("Foto projectleiding");
+    for (const label of NIEUWBOUW_VELDEN) expect(ficheNieuw).toContain(label);
+  });
 });

@@ -1,4 +1,14 @@
-import { raamfichesFromPayload, planPagesToMeasure, ramenNummers, withProjectleaderNote } from "../raamfiches";
+import {
+  notesFromMeasurements,
+  photoAnnotationsByName,
+  planPagesToMeasure,
+  raamfichesFromPayload,
+  ramenNummers,
+  renovationFichesFromPhotos,
+  withFileAnnotations,
+  withPhotoProjectNote,
+  withProjectleaderNote,
+} from "../raamfiches";
 import type { PhotoAnnotation } from "../werffoto-numbering";
 
 const plans = [
@@ -202,6 +212,95 @@ describe("raamfiches from a calculatie project", () => {
       { number: "0.1", note: "maat", projectleader_note: "nakijken" },
     ]);
     expect(withProjectleaderNote(renovation, "0.2", "ergens")).toBeNull();
+  });
+
+  it("bouwt renovatie-fiches uit de genummerde werffoto's en laat nieuwbouw op het grondplan", () => {
+    const calc = {
+      documentId: "calc",
+      name: "calc.jpg",
+      url: "/api/documents/calc/file",
+      folder: "offerte" as const,
+      annotations: [photo("0.1")],
+    };
+    const other = {
+      documentId: "other",
+      name: "other.jpg",
+      url: "/api/documents/other/file",
+      folder: "offerte" as const,
+      annotations: [photo("0.2")],
+    };
+    const leader = {
+      documentId: "leader",
+      name: "leader.jpg",
+      url: "/api/documents/leader/file",
+      folder: "projectleiding" as const,
+      annotations: [photo("0.1")],
+    };
+    const notes = notesFromMeasurements({
+      renovation_measurements: [
+        { number: "0.1", projectleader_note: "dorpel" },
+        { number: "0.3", note: "maat uit calculatie" },
+      ],
+    });
+    const renovatie = renovationFichesFromPhotos([calc, other, leader], notes, new Set(["0.1"]));
+
+    expect(renovatie.map((fiche) => fiche.number)).toEqual(["0.1", "0.2", "0.3"]);
+    expect(renovatie[0]).toMatchObject({
+      place: "calc.jpg",
+      note: "dorpel",
+      ok: true,
+      situering: null,
+      detail: null,
+      facade: null,
+      photo: null,
+    });
+    expect(renovatie[0]?.calculatiePhoto?.documentId).toBe("calc");
+    expect(renovatie[0]?.calculatiePhoto?.url).toBe("/api/documents/calc/file");
+    expect(renovatie[0]?.projectPhoto?.documentId).toBe("leader");
+    expect(renovatie[0]?.calculatiePhoto?.marks.some((mark) => mark.number === "0.2")).toBe(false);
+    expect(renovatie[1]?.calculatiePhoto?.documentId).toBe("other");
+    expect(renovatie[1]?.projectPhoto).toBeNull();
+    expect(renovatie[2]).toMatchObject({
+      note: "",
+      calculatiePhoto: null,
+      projectPhoto: null,
+      place: "Renovatie",
+    });
+
+    const filled = withFileAnnotations(
+      [{ ...calc, annotations: [] }, { ...other, documentId: "los", name: "los.jpg", annotations: [photo("0.2")] }],
+      photoAnnotationsByName({ photos: [{ name: "calc.jpg", annotations: [photo("0.1")] }, { name: "verzonnen.jpg", annotations: [photo("9.9")] }] }),
+    );
+    expect(filled).toHaveLength(2);
+    expect(filled[0]?.annotations).toEqual([photo("0.1")]);
+    expect(filled[1]?.annotations).toEqual([photo("0.2")]);
+    expect(filled.some((item) => item.name === "verzonnen.jpg")).toBe(false);
+
+    const nieuwbouw = raamfichesFromPayload(payload, plans, [calc, leader]);
+    expect(nieuwbouw[0]?.situering?.documentId).toBe("plan-1");
+    expect(nieuwbouw[0]?.calculatiePhoto).toBeNull();
+    expect(nieuwbouw[0]?.projectPhoto).toBeNull();
+    expect(nieuwbouw.some((fiche) => fiche.number === "0.3")).toBe(false);
+  });
+
+  it("schrijft de opmerking in het fotoproject zonder de foto's te vervangen", () => {
+    const photos = [{ name: "calc.jpg", annotations: [photo("0.1")] }];
+    const stored = {
+      photos,
+      renovation_measurements: [{ number: "0.1", width_mm: "1200", note: "maat" }],
+    };
+    const saved = withPhotoProjectNote(stored, "0.1", "dorpel");
+    expect(saved?.photos).toBe(photos);
+    expect(saved?.renovation_measurements).toEqual([
+      { number: "0.1", width_mm: "1200", note: "maat", projectleader_note: "dorpel" },
+    ]);
+    expect(withPhotoProjectNote(stored, "9.9", "nieuw")).toBeNull();
+    const added = withPhotoProjectNote(stored, "0.2", "nakijken", ["0.2"]);
+    expect(added?.photos).toBe(photos);
+    expect(added?.renovation_measurements).toEqual([
+      { number: "0.1", width_mm: "1200", note: "maat" },
+      { number: "0.2", projectleader_note: "nakijken" },
+    ]);
   });
 
   it("keeps fiche, checklist and vordering lines on the same number", () => {

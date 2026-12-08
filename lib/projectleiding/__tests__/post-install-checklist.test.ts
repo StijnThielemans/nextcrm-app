@@ -50,4 +50,17 @@ describe("checklist na plaatsing", () => {
     });
     expect(fromQuote?.window_markers).toEqual(payload.window_markers);
   });
+
+  it("laat de foto's van een renovatieproject staan", () => {
+    const photos = [{ name: "calc.jpg", annotations: [{ number: "0.1" }] }];
+    const photoProject = { photos, renovation_measurements: [{ number: "0.1" }] };
+    const next = withPostInstallChecklist(photoProject, [
+      { number: "0.1", ok: true, notes: "geplaatst" },
+    ], ["0.1"]);
+    expect(next?.photos).toBe(photos);
+    expect(next?.renovation_measurements).toEqual(photoProject.renovation_measurements);
+    expect(next?.placement_bundle).toMatchObject({
+      post_install_checklist: [{ number: "0.1", ok: true, notes: "geplaatst" }],
+    });
+  });
 });

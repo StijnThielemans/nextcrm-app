@@ -426,10 +426,14 @@ export function ChecklistNaPlaatsing({
   );
 }
 
-function statusText(status: RaamficheBoard["status"]): string | null {
-  if (status === "missing-file") return "Geen .tc-raam op het offertedossier.";
+function statusText(status: RaamficheBoard["status"], renovation: boolean): string | null {
+  if (status === "missing-file") {
+    return renovation ? "Geen genummerde werffoto's op dit dossier." : "Geen .tc-raam op het offertedossier.";
+  }
   if (status === "unreadable") return "Het .tc-raam-bestand kon niet worden gelezen.";
-  if (status === "empty") return "Geen raamnummers in het calculatieproject.";
+  if (status === "empty") {
+    return renovation ? "Geen raamnummers op de werffoto's." : "Geen raamnummers in het calculatieproject.";
+  }
   return null;
 }
 
@@ -496,8 +500,8 @@ export function Raamfiches({
     return !saved || saved.ok !== row.ok || saved.notes !== row.notes || saved.number !== row.number;
   });
   const fiche = board.fiches.find((item) => item.id === selected) ?? board.fiches[0] ?? null;
-  const message = statusText(board.status);
   const renovation = board.layout === "renovatie";
+  const message = statusText(board.status, renovation);
 
   useEffect(() => {
     if (!previewUrl || !preparing) return;

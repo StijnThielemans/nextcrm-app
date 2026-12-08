@@ -15,7 +15,7 @@ import { prismadb } from "@/lib/prisma";
 import { RAAMSTUDIO_DOCUMENT_DESCRIPTION } from "@/lib/raamstudio/workspace-model";
 import { plansOnDossier } from "@/lib/raamstudio/dossier-plans";
 import { ProjectJsonError, replaceProjectJson } from "@/lib/raamstudio/project-archive";
-import { RaamstudioFileError, raamstudioWorkStarted, readRaamstudioPayload } from "@/lib/raamstudio/read-project";
+import { RaamstudioFileError, raamstudioWorkStarted, readRaamstudioPayload, readZipProjectJson } from "@/lib/raamstudio/read-project";
 import { planPageBox } from "@/lib/raamstudio/render-plan-page";
 import { SalesError } from "@/lib/sales/errors";
 import { systemTypeForFiling } from "@/lib/sales/labels";
@@ -24,14 +24,26 @@ import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
 import { materialRowsFromPayload, materialRowsFromStored, mergeMaterialRows, withMaterialRows, type MaterialRow } from "./material-list";
 import { checklistForWindows, postInstallRows, withPostInstallChecklist, type PostInstallRow } from "./post-install-checklist";
 import {
+  notesFromMeasurements,
+  photoAnnotationsByName,
   planPagesToMeasure,
   raamficheLayout,
   raamfichesFromPayload,
+  renovationFichesFromPhotos,
+  withFileAnnotations,
+  withPhotoProjectNote,
   withProjectleaderNote,
+  type NumberedPhoto,
   type PageBox,
   type RaamficheBoard,
 } from "./raamfiches";
 import { werffichePdfName } from "./werffiche-pdf";
+import {
+  WERFFOTO_OFFERTE_PDF_DESCRIPTION,
+  WERFFOTO_PDF_DESCRIPTION,
+  WERFFOTO_PROJECT_PDF_DESCRIPTION,
+  werffotoArchiveTarget,
+} from "./werffoto-archive";
 import { isWerffotoFileName, parseStoredPhotos, werffotoDisplayQuery, werffotoVisibleInScope } from "./werffoto-numbering";
 
 const RAAMSTUDIO_MIME = "application/zip";
@@ -87,6 +99,7 @@ async function projectDocuments(user: AuthzUser, projectId: string) {
     select: {
       id: true,
       dossier_status: true,
+      project_group: true,
       raamstudio_started: true,
       material_rows: true,
       documents: {
@@ -128,6 +141,105 @@ function tcRaamFile(documents: readonly StoredDocument[]): StoredDocument | null
     ?? null;
 }
 
+function photoProjectFile(documents: readonly StoredDocument[], scope: "offerte" | "projectleiding"): StoredDocument | null {
+  const target = werffotoArchiveTarget(scope);
+  return documents.find((document) => document.description === target.description)
+    ?? documents.find((document) => target.legacyDescriptions.includes(document.description ?? ""))
+    ?? documents.find((document) => document.name === target.fileName)
+    ?? null;
+}
+
+function dossierPhotos(documents: readonly StoredDocument[], storedPhotos: unknown): NumberedPhoto[] {
+  const stored = parseStoredPhotos(storedPhotos);
+  const annotations = new Map(stored.map((photo) => [photo.documentId, photo.annotations]));
+  return documents.flatMap((document) => {
+    if (!isWerffotoFileName(document.name)) return [];
+    const offerte = werffotoVisibleInScope(document.category, "offerte");
+    const project = werffotoVisibleInScope(document.category, "projectleiding");
+    const folder = document.category === "FOTOS_OFFERTE"
+      ? "offerte" as const
+      : document.category === "FOTOS_PROJECTLEIDING"
+        ? "projectleiding" as const
+        : offerte || project
+          ? "unassigned" as const
+          : null;
+    if (!folder) return [];
+    return [{
+      documentId: document.id,
+      name: document.name,
+      url: `${documentFileRoute(document.id)}${werffotoDisplayQuery(document.name)}`,
+      annotations: annotations.get(document.id) ?? [],
+      folder,
+    }];
+  });
+}
+
+function numberedOn(photos: readonly NumberedPhoto[]): string[] {
+  const numbers: string[] = [];
+  const seen = new Set<string>();
+  for (const photo of photos) {
+    for (const mark of photo.annotations) {
+      const number = mark.number.trim();
+      if (!number || seen.has(number)) continue;
+      seen.add(number);
+      numbers.push(number);
+    }
+  }
+  return numbers;
+}
+
+function checklistPayload(payloads: readonly (Record<string, unknown> | null)[]): Record<string, unknown> | null {
+  for (const payload of payloads) {
+    const bundle = payload?.placement_bundle;
+    if (!bundle || typeof bundle !== "object" || Array.isArray(bundle)) continue;
+    if (Array.isArray((bundle as Record<string, unknown>).post_install_checklist)) return payload;
+  }
+  return null;
+}
+
+async function readOptionalProject(file: StoredDocument | null): Promise<Record<string, unknown> | null> {
+  if (!file) return null;
+  const bytes = await readDocumentBytesById(file.id).catch(() => null);
+  if (!bytes) return null;
+  try {
+    return await readZipProjectJson(bytes);
+  } catch (error) {
+    if (error instanceof RaamstudioFileError) return null;
+    throw error;
+  }
+}
+
+async function replaceDocumentJson(file: StoredDocument, bytes: Buffer, next: Record<string, unknown>): Promise<void> {
+  let archive: Buffer;
+  try {
+    archive = replaceProjectJson(bytes, next);
+  } catch (error) {
+    if (error instanceof ProjectJsonError) throw new SalesError("file");
+    throw error;
+  }
+  if (!MINIO_BUCKET) throw new SalesError("file");
+  const ext = file.name.toLowerCase().endsWith(".tc-foto") ? "tc-foto" : "tc-raam";
+  const key = `documents/${randomUUID()}.${ext}`;
+  const stored = await newDocumentFile(key);
+  await minioClient.send(new PutObjectCommand({
+    Bucket: MINIO_BUCKET,
+    Key: key,
+    Body: archive,
+    ContentType: RAAMSTUDIO_MIME,
+  }));
+  await prismadb.documents.update({
+    where: { id: file.id },
+    data: {
+      ...stored,
+      size: archive.length,
+      document_file_mimeType: RAAMSTUDIO_MIME,
+    },
+  });
+  if (file.key && file.key !== key) {
+    await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: file.key })).catch(() => undefined);
+  }
+}
+
 async function pageBoxes(
   payload: Record<string, unknown>,
   plans: { id: string; name: string }[],
@@ -149,13 +261,91 @@ async function pageBoxes(
   return boxes;
 }
 
-/** Windows from the linked dossier's .tc-raam. Fiches stay empty when that file is absent. The material list still loads. */
+function mergeNotes(maps: readonly Map<string, string>[]): Map<string, string> {
+  const notes = new Map<string, string>();
+  for (const map of maps) {
+    map.forEach((note, number) => {
+      if (!notes.has(number)) notes.set(number, note);
+    });
+  }
+  return notes;
+}
+
+/**
+ * Renovation does not use the RaamStudio plan fields.
+ * The fiches are the numbers already stored on the offerte and project-leader photos.
+ */
+async function renovationBoard(
+  projectId: string,
+  row: NonNullable<Awaited<ReturnType<typeof projectDocuments>>>,
+  documents: readonly StoredDocument[],
+  photos: NumberedPhoto[],
+  storedMaterials: MaterialRow[],
+): Promise<RaamficheBoard> {
+  const offerteFile = photoProjectFile(documents, "offerte");
+  const projectFile = photoProjectFile(documents, "projectleiding");
+  const studioFile = tcRaamFile(documents);
+  const [offertePayload, projectPayload, studioPayload] = await Promise.all([
+    readOptionalProject(offerteFile),
+    readOptionalProject(projectFile),
+    readOptionalProject(studioFile),
+  ]);
+  if (studioPayload) {
+    const started = raamstudioWorkStarted(studioPayload);
+    if (row.raamstudio_started !== started) {
+      await prismadb.crm_Opportunities.update({
+        where: { id: projectId },
+        data: { raamstudio_started: started },
+      }).catch(() => undefined);
+    }
+  }
+  const calculatie = withFileAnnotations(
+    withFileAnnotations(
+      photos.filter((photo) => photo.folder === "offerte" || photo.folder === "unassigned"),
+      photoAnnotationsByName(offertePayload),
+    ),
+    photoAnnotationsByName(studioPayload),
+  );
+  const leader = withFileAnnotations(
+    photos.filter((photo) => photo.folder === "projectleiding"),
+    photoAnnotationsByName(projectPayload),
+  );
+  const notes = mergeNotes([
+    notesFromMeasurements(offertePayload),
+    notesFromMeasurements(projectPayload),
+    notesFromMeasurements(studioPayload),
+  ]);
+  const savedChecklist = postInstallRows(checklistPayload([offertePayload, projectPayload, studioPayload]));
+  const okNumbers = new Set(savedChecklist.filter((item) => item.ok).map((item) => item.number));
+  const fiches = renovationFichesFromPhotos([...calculatie, ...leader], notes, okNumbers);
+  const hasNumberedFile = documents.some((document) => (
+    document.description === WERFFOTO_OFFERTE_PDF_DESCRIPTION
+    || document.description === WERFFOTO_PROJECT_PDF_DESCRIPTION
+    || document.description === WERFFOTO_PDF_DESCRIPTION
+  ));
+  return {
+    status: fiches.length ? "ready" : offerteFile || projectFile || photos.length || hasNumberedFile ? "empty" : "missing-file",
+    documentId: offerteFile?.id ?? projectFile?.id ?? null,
+    layout: "renovatie",
+    fiches,
+    checklist: checklistForWindows(fiches.map((fiche) => fiche.number), savedChecklist),
+    materials: studioPayload
+      ? mergeMaterialRows(materialRowsFromPayload(studioPayload), storedMaterials)
+      : storedMaterials,
+  };
+}
+
+/** Nieuwbouw reads the .tc-raam. Renovation reads the numbered site photos. The material list still loads. */
 export async function getRaamfiches(user: AuthzUser, projectId: string): Promise<RaamficheBoard> {
   if (user.role === "partner") return EMPTY_BOARD;
   const row = await projectDocuments(user, projectId);
   if (!row) return EMPTY_BOARD;
   const storedMaterials = materialRowsFromStored(row.material_rows);
   const documents = storedDocuments(row);
+  const photos = dossierPhotos(documents, row.werffoto_numbering?.photos);
+  if (row.project_group === "RENOVATIE") {
+    return renovationBoard(projectId, row, documents, photos, storedMaterials);
+  }
   const file = tcRaamFile(documents);
   if (!file) return { ...EMPTY_BOARD, materials: storedMaterials };
   const bytes = await readDocumentBytesById(file.id).catch(() => null);
@@ -175,28 +365,6 @@ export async function getRaamfiches(user: AuthzUser, projectId: string): Promise
     }).catch(() => undefined);
   }
   const plans = plansOnDossier(documents).filter((plan) => plan.kind === "plan").map((plan) => ({ id: plan.id, name: plan.name }));
-  const stored = parseStoredPhotos(row.werffoto_numbering?.photos);
-  const annotations = new Map(stored.map((photo) => [photo.documentId, photo.annotations]));
-  const photos = documents.flatMap((document) => {
-    if (!isWerffotoFileName(document.name)) return [];
-    const offerte = werffotoVisibleInScope(document.category, "offerte");
-    const project = werffotoVisibleInScope(document.category, "projectleiding");
-    const folder = document.category === "FOTOS_OFFERTE"
-      ? "offerte" as const
-      : document.category === "FOTOS_PROJECTLEIDING"
-        ? "projectleiding" as const
-        : offerte || project
-          ? "unassigned" as const
-          : null;
-    if (!folder) return [];
-    return [{
-      documentId: document.id,
-      name: document.name,
-      url: `${documentFileRoute(document.id)}${werffotoDisplayQuery(document.name)}`,
-      annotations: annotations.get(document.id) ?? [],
-      folder,
-    }];
-  });
   const boxes = await pageBoxes(payload, plans);
   const fiches = raamfichesFromPayload(payload, plans, photos, boxes);
   return {
@@ -218,6 +386,31 @@ export async function saveRaamficheNote(user: AuthzUser, projectId: string, numb
   if (!row) throw new SalesError("notFound");
   if (row.dossier_status === "VERLOREN") throw new SalesError("terminal");
   const documents = storedDocuments(row);
+  if (row.project_group === "RENOVATIE") {
+    const photoFile = photoProjectFile(documents, "offerte") ?? photoProjectFile(documents, "projectleiding");
+    if (photoFile) {
+      const photoBytes = await readDocumentBytesById(photoFile.id);
+      if (!photoBytes) throw new SalesError("missingFile");
+      let photoPayload: Record<string, unknown>;
+      try {
+        photoPayload = await readZipProjectJson(photoBytes);
+      } catch {
+        throw new SalesError("unreadable");
+      }
+      const known = numberedOn(dossierPhotos(documents, row.werffoto_numbering?.photos));
+      const noted = withPhotoProjectNote(photoPayload, number, note, known);
+      if (!noted) throw new SalesError("invalidNumber");
+      await replaceDocumentJson(photoFile, photoBytes, noted);
+      await writeAuditLog({
+        entityType: "opportunity",
+        entityId: projectId,
+        action: "updated",
+        changes: [{ field: "raamfiche_note", old: null, new: number.trim() }],
+        userId: user.id,
+      });
+      return;
+    }
+  }
   const file = tcRaamFile(documents);
   if (!file) throw new SalesError("missingFile");
   const bytes = await readDocumentBytesById(file.id);
@@ -318,6 +511,34 @@ export async function savePostInstallChecklist(
   if (!row) throw new SalesError("notFound");
   if (row.dossier_status === "VERLOREN") throw new SalesError("terminal");
   const documents = storedDocuments(row);
+  if (row.project_group === "RENOVATIE") {
+    const photoFile = photoProjectFile(documents, "offerte") ?? photoProjectFile(documents, "projectleiding");
+    if (photoFile) {
+      const photoBytes = await readDocumentBytesById(photoFile.id);
+      if (!photoBytes) throw new SalesError("missingFile");
+      let photoPayload: Record<string, unknown>;
+      try {
+        photoPayload = await readZipProjectJson(photoBytes);
+      } catch {
+        throw new SalesError("unreadable");
+      }
+      const known = [
+        ...numberedOn(dossierPhotos(documents, row.werffoto_numbering?.photos)),
+        ...photoAnnotationsByName(photoPayload).flatMap((photo) => photo.annotations.map((mark) => mark.number)),
+      ];
+      const checked = withPostInstallChecklist(photoPayload, rows, [...known, ...await positienummers(user, projectId)]);
+      if (!checked) throw new SalesError("invalidNumber");
+      await replaceDocumentJson(photoFile, photoBytes, checked);
+      await writeAuditLog({
+        entityType: "opportunity",
+        entityId: projectId,
+        action: "updated",
+        changes: [{ field: "post_install_checklist", old: null, new: String(rows.length) }],
+        userId: user.id,
+      });
+      return;
+    }
+  }
   const file = tcRaamFile(documents);
   if (!file) throw new SalesError("missingFile");
   const bytes = await readDocumentBytesById(file.id);
