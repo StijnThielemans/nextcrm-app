@@ -1,7 +1,8 @@
 /**
- * Raamfiches for one project, from a .tc-raam payload.
- * Windows, places and notes come only from that file.
- * Site photos come only from Werffoto's nummeren.
+ * Raamfiches for one project.
+ * Nieuwbouw reads the windows from the .tc-raam.
+ * Renovatie reads the numbered site photos already stored on the dossier.
+ * A photo is shown only when that file already carries the window number.
  */
 
 import type { MaterialRow } from "./material-list";
@@ -660,6 +661,143 @@ export function planPagesToMeasure(
     pages.push({ documentId: plan.id, page });
   }
   return pages;
+}
+
+/** Annotations stored on a photo project, keyed by the photo file name. An empty annotation list adds nothing. */
+export function photoAnnotationsByName(payload: Record<string, unknown> | null): { name: string; annotations: PhotoAnnotation[] }[] {
+  if (!payload) return [];
+  const named: { name: string; annotations: PhotoAnnotation[] }[] = [];
+  const seen = new Set<string>();
+  for (const row of [...records(payload.photos), ...records(payload.renovation_photos)]) {
+    const name = text(row.name);
+    if (!name) continue;
+    const key = baseName(name).toLowerCase();
+    if (seen.has(key)) continue;
+    const annotations = records(row.annotations).flatMap((item) => {
+      const parsed = parseAnnotation(item);
+      return parsed ? [parsed] : [];
+    });
+    if (!annotations.length) continue;
+    seen.add(key);
+    named.push({ name, annotations });
+  }
+  return named;
+}
+
+/**
+ * Copy annotations from the photo project onto a dossier photo that has none yet.
+ * A photo that already has numbers is left as it is. No photo is added.
+ */
+export function withFileAnnotations(
+  photos: readonly NumberedPhoto[],
+  named: readonly { name: string; annotations: PhotoAnnotation[] }[],
+): NumberedPhoto[] {
+  if (!named.length) return [...photos];
+  return photos.map((photo) => {
+    if (photo.annotations.length) return photo;
+    const match = named.find((item) => baseName(item.name).toLowerCase() === baseName(photo.name).toLowerCase());
+    if (!match?.annotations.length) return photo;
+    return { ...photo, annotations: match.annotations };
+  });
+}
+
+/** Project-leader remarks stored on renovation measurements. The measure note is not the remark. */
+export function notesFromMeasurements(payload: Record<string, unknown> | null): Map<string, string> {
+  const notes = new Map<string, string>();
+  if (!payload) return notes;
+  for (const row of records(payload.renovation_measurements)) {
+    const number = text(row.number);
+    if (!number || number.length > 40 || notes.has(number)) continue;
+    const note = typeof row.projectleader_note === "string"
+      ? row.projectleader_note
+      : typeof row.note_projectleiding === "string"
+        ? row.note_projectleiding
+        : "";
+    notes.set(number, note.replace(/\r\n/g, "\n").slice(0, RAAMFICHE_NOTE_MAX));
+  }
+  return notes;
+}
+
+/**
+ * One fiche per number already on a renovation photo, then a stored measurement that has no photo yet.
+ * Foto calculatie is the offerte photo. Foto projectleiding is the project-leader photo.
+ * Nieuwbouw plan crops stay empty. A photo that does not carry the number is not used.
+ */
+export function renovationFichesFromPhotos(
+  photos: readonly NumberedPhoto[],
+  notes: ReadonlyMap<string, string>,
+  okNumbers: ReadonlySet<string> = new Set(),
+): Raamfiche[] {
+  const calculatie = photos.filter((photo) => photo.folder === "offerte" || photo.folder === "unassigned");
+  const project = photos.filter((photo) => photo.folder === "projectleiding");
+  const numbers: string[] = [];
+  const seen = new Set<string>();
+  const add = (raw: string) => {
+    const number = raw.trim();
+    if (!number || number.length > 40 || seen.has(number)) return;
+    seen.add(number);
+    numbers.push(number);
+  };
+  for (const photo of calculatie) {
+    for (const mark of photo.annotations) add(mark.number);
+  }
+  for (const photo of project) {
+    for (const mark of photo.annotations) add(mark.number);
+  }
+  notes.forEach((_note, number) => add(number));
+  return numbers.map((number, index) => {
+    const calculatiePhoto = photoFor(number, calculatie);
+    const projectPhoto = photoFor(number, project);
+    return {
+      id: String(index),
+      number,
+      place: calculatiePhoto?.name ?? projectPhoto?.name ?? "Renovatie",
+      note: notes.get(number) ?? "",
+      situering: null,
+      detail: null,
+      facade: null,
+      photo: null,
+      calculatiePhoto,
+      projectPhoto,
+      ok: okNumbers.has(number),
+    };
+  });
+}
+
+/**
+ * Write the project-leader remark onto the offerte photo project.
+ * The photo list and its annotations stay as they were. An unknown number is refused.
+ */
+export function withPhotoProjectNote(
+  payload: Record<string, unknown>,
+  number: string,
+  note: string,
+  extraNumbers: readonly string[] = [],
+): Record<string, unknown> | null {
+  const target = number.trim();
+  if (!target || target.length > 40) return null;
+  const remark = note.replace(/\r\n/g, "\n").slice(0, RAAMFICHE_NOTE_MAX);
+  const known = new Set(extraNumbers.map((item) => item.trim()).filter(Boolean));
+  for (const row of records(payload.renovation_measurements)) {
+    const value = text(row.number);
+    if (value) known.add(value);
+  }
+  for (const photo of [...records(payload.photos), ...records(payload.renovation_photos)]) {
+    for (const mark of records(photo.annotations)) {
+      const value = text(mark.number);
+      if (value) known.add(value);
+    }
+  }
+  if (!known.has(target)) return null;
+  const measurements = Array.isArray(payload.renovation_measurements) ? [...payload.renovation_measurements] : [];
+  let found = false;
+  const nextMeasurements = measurements.map((row) => {
+    if (!isRecord(row) || text(row.number) !== target) return row;
+    found = true;
+    return { ...row, projectleader_note: remark };
+  });
+  if (!found) nextMeasurements.push({ number: target, projectleader_note: remark });
+  return { ...payload, renovation_measurements: nextMeasurements };
 }
 
 /** Write the project leader's remark onto the stored window. Does not add a window. */
