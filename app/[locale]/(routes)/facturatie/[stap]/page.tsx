@@ -6,6 +6,7 @@ import { requireAuthenticated } from "@/lib/authz";
 import { billingLabels } from "@/lib/facturatie/copy";
 import { isFacturatieStap } from "@/lib/facturatie/scherm";
 import { listVorderingConcepten } from "@/lib/projectleiding/vordering-data";
+import { listServiceConcepten } from "@/lib/service/data";
 
 export default async function FacturatieStapPage(props: {
   params: Promise<{ stap: string }>;
@@ -15,7 +16,7 @@ export default async function FacturatieStapPage(props: {
   if (!isFacturatieStap(stap) || stap === "overzicht") notFound();
   const user = await requireAuthenticated();
   const { actie, factuur } = await props.searchParams;
-  const concepten = await listVorderingConcepten(user);
+  const concepten = [...await listVorderingConcepten(user), ...await listServiceConcepten(user)];
   return (
     <Container bare>
       <FacturatieScherm

@@ -918,6 +918,8 @@ export type ServiceQueueCard = {
   durationMinutes: number;
   priority: string;
   waitingSince: string;
+  region?: string | null;
+  reserveOn?: string | null;
 };
 
 export type PlanningLinkHit = {

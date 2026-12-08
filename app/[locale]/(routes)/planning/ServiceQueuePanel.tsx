@@ -68,6 +68,8 @@ function QueueCard({
         <div>{[card.projectNumber, card.city].filter(Boolean).join(" · ") || "Geen project"}</div>
         <div>{card.assignment}</div>
         <div>{formatDuration(card.durationMinutes)} · {card.priority}</div>
+        {card.region ? <div>Regio {card.region}</div> : null}
+        {card.reserveOn ? <div>Onder voorbehoud {card.reserveOn}. Niet afgesproken.</div> : null}
         <div className="text-muted-foreground">Wacht sinds {formatWaitingSince(card.waitingSince)}</div>
       </div>
       <Link href={`/dienst-na-verkoop/dossiers/${card.dossierId}`} className="mt-1 inline-block underline">

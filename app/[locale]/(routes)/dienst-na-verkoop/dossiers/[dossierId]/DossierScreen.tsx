@@ -11,6 +11,7 @@ import {
   registerServiceWorkAction,
   updateServiceDossierAction,
 } from "@/actions/service/actions";
+import { ServiceFlows } from "@/components/service/ServiceFlows";
 import { uploadServiceFile } from "@/components/service/upload-file";
 import type { ServiceDetail } from "@/lib/service/data";
 import {
@@ -72,6 +73,18 @@ export function DossierScreen({
           )}
         </p>
       </header>
+      <ServiceFlows
+        dossierId={dossier.id}
+        projectId={dossier.projectId}
+        projectNumber={dossier.projectNumber}
+        postalCode={dossier.postalCode}
+        city={dossier.city}
+        sheet={dossier.sheet}
+        orders={dossier.orders}
+        quotes={dossier.quotes}
+        assignees={assignees}
+        costs={dossier.costs}
+      />
       {error && <p className="rounded border border-destructive/40 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>}
       {notice && <p className="rounded border px-3 py-2 text-sm">{notice}</p>}
 
