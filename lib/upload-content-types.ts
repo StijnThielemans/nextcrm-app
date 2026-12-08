@@ -1,7 +1,7 @@
 // Content types the app accepts for uploads, and the file extension each one
 // is stored under. The extension comes from the content type, never from a
-// filename, except HEIC/HEIF when the browser type is empty, octet-stream,
-// or already image/heic or image/heif.
+// filename, except when the browser type is empty, octet-stream, or already
+// in the same family: HEIC/HEIF, Excel (.xls, .xlsx) and mail (.eml, .msg).
 export const UPLOAD_EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -14,6 +14,10 @@ export const UPLOAD_EXTENSIONS: Record<string, string> = {
   "application/pdf": "pdf",
   "application/msword": "doc",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "message/rfc822": "eml",
+  "application/vnd.ms-outlook": "msg",
   "text/plain": "txt",
 };
 
@@ -46,16 +50,31 @@ const HEIC_CANONICAL: Record<string, string> = {
   "image/heif-sequence": "image/heif",
 };
 
+const EXCEL_MAIL_BY_EXTENSION: Record<string, string> = {
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  eml: "message/rfc822",
+  msg: "application/vnd.ms-outlook",
+};
+
+const EXCEL_MAIL_TYPES = new Set(Object.values(EXCEL_MAIL_BY_EXTENSION));
+
 /**
  * Mime the upload is stored as. iPhone photos often arrive as .HEIC with an
- * empty browser type. The name is used only for an empty type, octet-stream,
- * or a type that is already HEIC/HEIF. The stored mime is image/heic or image/heif.
+ * empty browser type. Excel and mail often arrive the same way, or as
+ * octet-stream. The name is used only for an empty type, octet-stream, or a
+ * type that is already in that family. The stored mime follows the extension.
  */
 export function canonicalUploadType(fileName: string, contentType: string): string | null {
   const type = bareContentType(contentType);
-  const named = HEIC_BY_EXTENSION[extensionOfName(fileName)];
-  if (named && (type === "" || type === "application/octet-stream" || HEIC_CANONICAL[type])) return named;
+  const extension = extensionOfName(fileName);
+  const heicNamed = HEIC_BY_EXTENSION[extension];
+  if (heicNamed && (type === "" || type === "application/octet-stream" || HEIC_CANONICAL[type])) return heicNamed;
   if (HEIC_CANONICAL[type]) return HEIC_CANONICAL[type];
+  const excelOrMail = EXCEL_MAIL_BY_EXTENSION[extension];
+  if (excelOrMail && (type === "" || type === "application/octet-stream" || EXCEL_MAIL_TYPES.has(type))) {
+    return excelOrMail;
+  }
   if (uploadExtension(type)) return type;
   return null;
 }
