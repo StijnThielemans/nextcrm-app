@@ -19,6 +19,11 @@ export function isOpenStatus(status: ServiceStatus): boolean {
   return !CLOSED.has(status);
 }
 
+/** Gewonnen keeps the execution project open. Only Verloren is closed in the service picker. */
+export function executionProjectClosed(status: string | null | undefined): boolean {
+  return status === "VERLOREN";
+}
+
 export function brusselsToday(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(now);
 }

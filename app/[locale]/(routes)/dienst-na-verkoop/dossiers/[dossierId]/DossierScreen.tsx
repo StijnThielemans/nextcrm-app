@@ -21,8 +21,6 @@ import {
   SERVICE_WARRANTIES,
 } from "@/lib/service/labels";
 import { formatWaitingSince } from "@/lib/service/rules";
-import { FacturatieBlok } from "@/components/facturatie/FacturatieScherm";
-import { billingLabels } from "@/lib/facturatie/copy";
 
 const field = "h-9 w-full rounded border bg-background px-2 text-sm";
 
@@ -34,7 +32,6 @@ export function DossierScreen({
   assignees: { id: string; name: string }[];
 }) {
   const router = useRouter();
-  const billing = useTranslations("Billing");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -75,7 +72,6 @@ export function DossierScreen({
           )}
         </p>
       </header>
-      <FacturatieBlok scope={{ soort: "dienst-na-verkoop", naam: dossier.number }} labels={billingLabels(billing as unknown as (key: string) => string)} />
       {error && <p className="rounded border border-destructive/40 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>}
       {notice && <p className="rounded border px-3 py-2 text-sm">{notice}</p>}
 

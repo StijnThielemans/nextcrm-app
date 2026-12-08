@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { createServiceDossierAction, searchServiceCustomersAction, searchServiceProjectsAction, suggestServiceCustomersAction } from "@/actions/service/actions";
 import { ACCOUNT_ROLE_LABELS, ACCOUNT_ROLES, VAT_CHOICE_LABELS, VAT_CHOICES } from "@/lib/sales/aanvraag-fields";
@@ -23,7 +23,7 @@ export function DossierForm({
   assignees: { id: string; name: string }[];
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState<ServiceOrigin>(initial.origin);
   const [creatingCustomer, setCreatingCustomer] = useState(false);
@@ -115,36 +115,36 @@ export function DossierForm({
     setSuggestions([]);
   }
 
-  function save() {
+  async function save() {
     setError(null);
-    startTransition(async () => {
-      const result = await createServiceDossierAction({
-        reportedAt,
-        accountId: creatingCustomer ? undefined : account?.id,
-        customer: creatingCustomer ? customer : undefined,
-        projectId: project?.id ?? null,
-        origin,
-        title,
-        description,
-        street,
-        postalCode,
-        city,
-        country,
-        assigneeId: assigneeId || null,
-        priority,
-        nextAction,
-        followUpDate: followUpDate || null,
-        contactName,
-        contactPhone,
-        contactEmail,
-        emailId: initial.email?.id ?? null,
-      });
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      router.push(`/dienst-na-verkoop/dossiers/${result.id}`);
+    setPending(true);
+    const result = await createServiceDossierAction({
+      reportedAt,
+      accountId: creatingCustomer ? undefined : account?.id,
+      customer: creatingCustomer ? customer : undefined,
+      projectId: project?.id ?? null,
+      origin,
+      title,
+      description,
+      street,
+      postalCode,
+      city,
+      country,
+      assigneeId: assigneeId || null,
+      priority,
+      nextAction,
+      followUpDate: followUpDate || null,
+      contactName,
+      contactPhone,
+      contactEmail,
+      emailId: initial.email?.id ?? null,
     });
+    if ("error" in result) {
+      setError(result.error);
+      setPending(false);
+      return;
+    }
+    router.push(`/dienst-na-verkoop/dossiers/${result.id}`);
   }
 
   return (
