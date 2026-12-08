@@ -44,6 +44,8 @@ import {
 } from "@/actions/crm/sales/actions";
 import { uploadPdf } from "../../sales/upload-pdf";
 import type { PendingOfferteboxAttachment } from "@/lib/sales/offertebox-filing";
+import { NacalculatieBlok } from "@/components/projectleiding/Nacalculatie";
+import { bouwNacalculatie, type CalculatieMetBestand } from "@/lib/projectleiding/nacalculatie";
 import { DossierFiles } from "./DossierFiles";
 import { QuotePositionsSection } from "./QuotePositionsSection";
 import { DossierProjectDialog } from "./DossierProjectDialog";
@@ -338,6 +340,7 @@ export function DossierPanel({
   assignees = [],
   currentUserId,
   appointments = [],
+  calculatie = null,
 }: {
   dossier: DossierDetail;
   pendingAttachments?: PendingOfferteboxAttachment[];
@@ -350,6 +353,7 @@ export function DossierPanel({
   assignees?: FollowUpAssignee[];
   currentUserId?: string;
   appointments?: DossierPlanningAppointment[];
+  calculatie?: CalculatieMetBestand | null;
 }) {
   const t = useTranslations("Sales");
   const p = useTranslations("Sales.projectScreen");
@@ -1047,13 +1051,26 @@ export function DossierPanel({
           </Dialog>
         </CollapsibleBlock>
 
-        <DossierFiles
-          dossierId={dossier.id}
-          documents={dossier.documents}
-          locked={dossier.terminal}
-          pendingAttachments={pendingAttachments}
-          promptAttachments={promptAttachments}
-        />
+        <div className="space-y-3">
+          <NacalculatieBlok
+            dossierId={dossier.id}
+            locked={dossier.terminal}
+            modus="offerte"
+            view={bouwNacalculatie({
+              overzicht: calculatie,
+              bevestigingen: [],
+              minuten: null,
+              openInklok: false,
+            })}
+          />
+          <DossierFiles
+            dossierId={dossier.id}
+            documents={dossier.documents}
+            locked={dossier.terminal}
+            pendingAttachments={pendingAttachments}
+            promptAttachments={promptAttachments}
+          />
+        </div>
 
         {/* Out of flow from md up, so this column stays as tall as documentbeheer and the windows scroll inside it. */}
         <div className="relative min-w-0 self-stretch" data-testid="dossier-positions-pane">

@@ -20,6 +20,9 @@ jest.mock("@/i18n/navigation", () => ({
     React.createElement("a", { href, ...rest }, children),
 }));
 
+jest.mock("@/actions/crm/projectleiding/calculatie", () => ({
+  uploadCalculatieOverzichtAction: jest.fn(),
+}));
 jest.mock("@/actions/crm/sales/actions", () => ({
   addChannelAction: jest.fn(),
   attachOffertePdfAction: jest.fn(),

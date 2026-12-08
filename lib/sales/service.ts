@@ -32,6 +32,7 @@ import { dossierOpenLabel } from "./recent-opens";
 import { dossierTaskKind, type DossierTaskKind } from "./task-lists";
 import { distributedMailsToMake, mergeDistributedIntoToMake, type DistributedMail } from "./distributed-requests";
 import { readDocumentBytesById } from "@/lib/documents/read-bytes";
+import { rememberCalculatieOverzicht } from "@/lib/projectleiding/calculatie-data";
 import { BESTELLING_FILE_STATUS, filingDay, orderMetaFromTags, statusWhenFilingBestelling, tagsWithOrderLink, tagsWithSentDate, tagsWithSupplier } from "@/lib/projectleiding/order-follow";
 import { orderUploadDecision } from "@/lib/projectleiding/order-suppliers";
 import { scopeNumbered } from "@/lib/projectleiding/werffoto-numbering";
@@ -1591,6 +1592,7 @@ export async function changeDossierDocumentCategory(
   });
   if (category === "ORDERBEVESTIGING") await readStoredConfirmation(document.id);
   if (category === "LEVERBONNEN") await readStoredDeliveryNote(document.id);
+  if (category === "CALCULATIE") await rememberCalculatieOverzicht(document.id);
   await writeAuditLog({
     entityType: "opportunity",
     entityId: dossierId,
@@ -1640,6 +1642,7 @@ export async function attachDossierDocument(
   });
   if (file.category === "ORDERBEVESTIGING") await readStoredConfirmation(doc.id);
   if (file.category === "LEVERBONNEN") await readStoredDeliveryNote(doc.id);
+  if (file.category === "CALCULATIE") await rememberCalculatieOverzicht(doc.id);
   try {
     await inngest.send({ name: "document/uploaded", data: { documentId: doc.id } });
   } catch (error) {

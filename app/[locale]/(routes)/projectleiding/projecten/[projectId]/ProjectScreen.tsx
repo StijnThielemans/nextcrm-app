@@ -27,6 +27,8 @@ import { Positieoverzicht } from "./Positieoverzicht";
 import { Materiaallijst } from "./Materiaallijst";
 import { Raamfiches } from "./Raamfiches";
 import { bedrag, toonDatum } from "@/lib/facturatie/voorbeelden";
+import { NacalculatieBlok } from "@/components/projectleiding/Nacalculatie";
+import { bouwNacalculatie, bevestigingenUitDocumenten, type NacalculatieView } from "@/lib/projectleiding/nacalculatie";
 import { legeVordering, type VorderingView } from "@/lib/projectleiding/vordering";
 
 type SalesText = Awaited<ReturnType<typeof getTranslations>>;
@@ -336,6 +338,7 @@ export async function ProjectScreen({
   appointments = [],
   vordering,
   uren = EMPTY_DOEL_UREN,
+  nacalculatie,
 }: {
   project: ProjectScreenData;
   tasks: FollowUpTaskRow[];
@@ -346,6 +349,7 @@ export async function ProjectScreen({
   appointments?: DossierPlanningAppointment[];
   vordering?: VorderingView;
   uren?: DoelUren;
+  nacalculatie?: NacalculatieView;
 }) {
   const t = await getTranslations("Sales");
   const p = await getTranslations("Sales.projectScreen");
@@ -370,6 +374,12 @@ export async function ProjectScreen({
   };
   const dossierNumber = text(project.dossierNumber);
   const dossierHref = linkedDossierHref(project.id, dossierNumber);
+  const berekening = nacalculatie ?? bouwNacalculatie({
+    overzicht: null,
+    bevestigingen: bevestigingenUitDocumenten(project.documents),
+    minuten: uren.totalMinutes,
+    openInklok: uren.open.length > 0,
+  });
   const sheet = vordering ?? legeVordering({
     id: project.id,
     projectNumber: project.projectNumber,
@@ -412,6 +422,13 @@ export async function ProjectScreen({
           </div>
         </div>
       </header>
+
+      <NacalculatieBlok
+        dossierId={project.id}
+        locked={project.status === "VERLOREN"}
+        view={berekening}
+        modus="project"
+      />
 
       <section className="tilo-frame overflow-hidden" data-testid="project-parties">
         <ProjectOverviewBar project={project} group={group} customerName={customerName} t={t} p={p} />
