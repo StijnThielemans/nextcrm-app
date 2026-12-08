@@ -332,6 +332,91 @@ describe("project dossier blocks", () => {
     ]);
   });
 
+  it("gives each planning child a stable key", async () => {
+    resetHooks();
+    const tree = await ProjectScreen({
+      project: project(),
+      tasks: [],
+      assignees: [],
+      currentUserId: "user-1",
+    });
+
+    function childrenOf(node: unknown): unknown[] {
+      if (node == null || typeof node === "boolean") return [];
+      if (Array.isArray(node)) return node;
+      return [node];
+    }
+
+    function isElement(node: unknown): node is El {
+      return !!node && typeof node === "object" && "type" in node && "props" in node;
+    }
+
+    function descend(node: unknown): El | undefined {
+      for (const child of childrenOf(node)) {
+        if (!isElement(child)) continue;
+        if (child.props["data-testid"] === "project-part-planning") return child;
+        if (typeof child.type === "function") {
+          const name = (child.type as { name?: string }).name;
+          if (name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock" || name === "ProjectSections") {
+            if (name === "ProjectDossierFields") resetHooks();
+            const found = descend((child.type as (props: unknown) => unknown)(child.props));
+            if (found) return found;
+            continue;
+          }
+        }
+        const found = descend(child.props.children);
+        if (found) return found;
+      }
+      return undefined;
+    }
+
+    const planning = descend(tree);
+    const keys = childrenOf(planning?.props.children).filter(isElement).map((child) => child.key);
+    expect(keys).toEqual(["planning-heading", "planning"]);
+    expect(new Set(keys).size).toBe(keys.length);
+
+    function findDossier(node: unknown): El | undefined {
+      for (const child of childrenOf(node)) {
+        if (!isElement(child)) continue;
+        const name = typeof child.type === "function" ? (child.type as { name?: string }).name : undefined;
+        if (name === "ProjectDossierFields") return child;
+        if (name === "ProjectSections") {
+          const found = findDossier((child.props as { before?: unknown }).before);
+          if (found) return found;
+        }
+        const found = findDossier(child.props.children);
+        if (found) return found;
+      }
+      return undefined;
+    }
+    const dossier = findDossier(tree);
+    resetHooks();
+    const rendered = (dossier!.type as (props: unknown) => unknown)(dossier!.props);
+    expect(childrenOf((rendered as El).props.children).filter(isElement).map((child) => child.key)).toEqual([
+      "algemeen",
+      "plaatsing",
+    ]);
+
+    const partKeys: Array<string | null> = [];
+    function collectParts(node: unknown) {
+      for (const child of childrenOf(node)) {
+        if (!isElement(child)) continue;
+        const id = child.props["data-testid"];
+        if (id === "project-part-plaatsing" || id === "project-part-planning" || id === "project-part-service") partKeys.push(child.key);
+        if (typeof child.type === "function") {
+          const name = (child.type as { name?: string }).name;
+          if (name === "Block" || name === "CollapsibleBlock") {
+            collectParts((child.type as (props: unknown) => unknown)(child.props));
+            continue;
+          }
+        }
+        collectParts(child.props.children);
+      }
+    }
+    collectParts(rendered);
+    expect(partKeys).toEqual(["placement", "planning-part", "service"]);
+  });
+
   it("shows the remark copied onto the project in the dossier card", async () => {
     const copied = project();
     copied.projectRemark = "Dorpel links";
