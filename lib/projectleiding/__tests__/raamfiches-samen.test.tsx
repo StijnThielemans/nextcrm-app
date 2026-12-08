@@ -135,8 +135,10 @@ describe("samengevoegde raamlijn", () => {
     for (const label of NIEUWBOUW_VELDEN) expect(fichePart).toContain(label);
     expect(fichePart).toContain('data-testid="raamfiche-photo"');
     expect(fichePart).toContain("/werf.jpg");
-    expect(fichePart).toContain('data-testid="raam-knipsel"');
+    expect(fichePart).not.toContain('data-testid="raam-knipsel"');
+    expect(fichePart).not.toContain("Foto of knipsel");
     expect(fichePart).toContain('data-testid="raamfiche-note"');
+    expect(fichePart).toContain('data-testid="raamfiche-save"');
     expect(fichePart).toContain("dorpel");
     expect(fichePart).not.toContain(">—<");
     expect(checkPart).toContain('data-testid="checklist-ok"');
@@ -146,25 +148,33 @@ describe("samengevoegde raamlijn", () => {
     expect(checkPart).not.toContain(">—<");
     expect(vordPart).toContain('data-testid="vordering-procent-quote-1:0"');
     expect(vordPart).toContain("1.160,09");
+    expect(vordPart).toContain('data-figuur="leesbaar"');
+    expect(vordPart).toContain("/api/crm/dossiers/project-1/quotes/pdf-1/positions/0/image");
   });
 
-  it("toont het knipsel van de offerte en het aantikvak als het programma geen foto heeft", () => {
+  it("laat het knipsel na opmerking weg en toont de offertefoto achteraan bij de vordering", () => {
     const markup = html([fiche("11", false)]);
     const rol = part(markup, "ROL.12", "fiche");
+    const rolVord = part(markup, "ROL.12", "vordering");
     const check = part(markup, "ROL.12", "checklist");
-    expect(rol).toContain('data-testid="raam-knipsel"');
-    expect(rol).toContain("/api/crm/dossiers/project-1/quotes/pdf-1/positions/2/image");
-    expect(rol).not.toContain(">—<");
+    expect(markup).not.toContain('data-testid="raam-knipsel"');
+    expect(markup).not.toContain("Foto of knipsel");
+    expect(rol).toContain(">—<");
     expect(rol).not.toContain('data-testid="raamfiche-velden"');
+    expect(rolVord).toContain("/api/crm/dossiers/project-1/quotes/pdf-1/positions/2/image");
+    expect(rolVord).toContain('data-figuur="leesbaar"');
     expect(check).toContain('data-testid="checklist-ok"');
     expect(check).toContain('placeholder="Opmerking"');
-    expect(part(markup, "ROL.12", "vordering")).toContain('data-testid="vordering-procent-quote-1:2"');
+    expect(rolVord).toContain('data-testid="vordering-procent-quote-1:2"');
     const zonderFoto = part(markup, "11", "fiche");
+    const vord11 = part(markup, "11", "vordering");
     for (const label of NIEUWBOUW_VELDEN) expect(zonderFoto).toContain(label);
     expect(zonderFoto).toContain("Geen grondplan");
-    expect(zonderFoto).toContain('data-testid="raam-knipsel"');
     expect(zonderFoto).toContain('data-testid="raamfiche-note"');
+    expect(zonderFoto).toContain('data-testid="raamfiche-save"');
     expect(zonderFoto).toContain("dorpel");
+    expect(vord11).toContain("/api/crm/dossiers/project-1/quotes/pdf-1/positions/0/image");
+    expect(vord11).toContain('data-figuur="leesbaar"');
   });
 
   it("zet vier velden op nieuwbouw en drie op renovatie, naast checklist en vordering", () => {
@@ -186,12 +196,16 @@ describe("samengevoegde raamlijn", () => {
     expect(ficheRenovatie).toContain("Geen foto calculatie");
     expect(ficheRenovatie).toContain("Geen foto projectleiding");
     expect(ficheRenovatie).toContain("dorpel");
-    expect(ficheRenovatie).toContain('data-testid="raam-knipsel"');
+    expect(ficheRenovatie).toContain('data-testid="raamfiche-save"');
+    expect(ficheRenovatie).not.toContain('data-testid="raam-knipsel"');
+    expect(ficheRenovatie).not.toContain("Foto of knipsel");
     expect(part(renovatie, "11", "checklist")).toContain('data-testid="checklist-note"');
     expect(part(renovatie, "11", "vordering")).toContain('data-testid="vordering-procent-quote-1:0"');
+    expect(part(renovatie, "11", "vordering")).toContain('data-figuur="leesbaar"');
+    expect(part(renovatie, "11", "vordering")).toContain("/api/crm/dossiers/project-1/quotes/pdf-1/positions/0/image");
   });
 
-  it("zet fiche, knipsel, checklist en vordering van één positie op één rij", () => {
+  it("zet fiche, checklist en vordering van één positie op één rij", () => {
     const markup = html([fiche("11", true)]);
     const marker = markup.indexOf('data-testid="raam-lijn"');
     const open = markup.slice(markup.lastIndexOf("<article", marker), markup.indexOf(">", marker) + 1);
@@ -203,7 +217,8 @@ describe("samengevoegde raamlijn", () => {
     expect(fichePart).toContain('data-testid="raamfiche-note"');
     expect(fichePart).toContain('data-testid="raamfiche-save"');
     expect(fichePart).toContain("dorpel");
-    expect(fichePart).toContain('data-testid="raam-knipsel"');
+    expect(fichePart).not.toContain('data-testid="raam-knipsel"');
+    expect(fichePart).not.toContain("Foto of knipsel");
     expect(fichePart).toContain("max-h-48");
     expect(fichePart).toContain("w-56");
     expect(fichePart).toContain("shrink-0");
@@ -232,7 +247,8 @@ describe("samengevoegde raamlijn", () => {
     expect(ficheRenovatie).toContain('data-compact="true"');
     for (const label of RENOVATIE_VELDEN) expect(ficheRenovatie).toContain(label);
     for (const label of NIEUWBOUW_VELDEN) expect(ficheRenovatie).not.toContain(label);
-    expect(ficheRenovatie).toContain("max-h-48");
+    expect(ficheRenovatie).not.toContain('data-testid="raam-knipsel"');
+    expect(ficheRenovatie).toContain('data-testid="raamfiche-save"');
     const vordRenovatie = part(renovatie, "11", "vordering");
     expect(vordRenovatie).toContain('data-figuur="leesbaar"');
     expect(vordRenovatie).toContain("max-h-48");
@@ -252,10 +268,16 @@ describe("samengevoegde raamlijn", () => {
     expect(ficheRenovatie).toContain("/fotos/lead.jpg");
     expect(ficheRenovatie).toContain("Foto calculatie");
     expect(ficheRenovatie).toContain("Foto projectleiding");
+    expect(ficheRenovatie).toContain('data-testid="raamfiche-note"');
+    expect(ficheRenovatie).toContain('data-testid="raamfiche-save"');
     expect(ficheRenovatie).not.toContain("Situering op het grondplan");
     expect(ficheRenovatie).not.toContain("Werffoto met nummer");
+    expect(ficheRenovatie).not.toContain('data-testid="raam-knipsel"');
+    expect(ficheRenovatie).not.toContain("Foto of knipsel");
     expect(part(renovatie, "11", "checklist")).toContain('data-testid="checklist-ok"');
     expect(part(renovatie, "11", "vordering")).toContain('data-testid="vordering-procent-quote-1:0"');
+    expect(part(renovatie, "11", "vordering")).toContain('data-figuur="leesbaar"');
+    expect(part(renovatie, "11", "vordering")).toContain("/api/crm/dossiers/project-1/quotes/pdf-1/positions/0/image");
 
     const nieuwbouw = html([{
       ...fiche("11", true),
@@ -267,6 +289,10 @@ describe("samengevoegde raamlijn", () => {
     expect(ficheNieuw).not.toContain("/fotos/calc.jpg");
     expect(ficheNieuw).not.toContain("Foto calculatie");
     expect(ficheNieuw).not.toContain("Foto projectleiding");
+    expect(ficheNieuw).not.toContain('data-testid="raam-knipsel"');
+    expect(ficheNieuw).not.toContain("Foto of knipsel");
+    expect(part(nieuwbouw, "11", "vordering")).toContain('data-figuur="leesbaar"');
+    expect(part(nieuwbouw, "11", "vordering")).toContain("/api/crm/dossiers/project-1/quotes/pdf-1/positions/0/image");
     for (const label of NIEUWBOUW_VELDEN) expect(ficheNieuw).toContain(label);
   });
 });
