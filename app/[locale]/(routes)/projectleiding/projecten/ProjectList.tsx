@@ -3,14 +3,18 @@
 import { ColumnDef } from "@tanstack/react-table";
 import { useTranslations } from "next-intl";
 
-import { Link } from "@/i18n/navigation";
+import { DataTableColumnHeader } from "@/app/[locale]/(routes)/crm/accounts/table-components/data-table-column-header";
+import { columns as dossierColumns } from "@/app/[locale]/(routes)/crm/dossiers/columns";
 import { CrmListTable } from "@/components/crm/CrmListTable";
+import "@/components/crm/table-column-meta";
 import type { ProjectListRow } from "@/lib/sales/projects";
+import { projectListMatchesSearch } from "./project-search";
 
 function show(value: string | null | undefined) {
   return value?.trim() ? value : "—";
 }
 
+/** Werffotos still searches the five columns that list shows. */
 export function projectMatchesSearch(row: ProjectListRow, query: string) {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
@@ -21,44 +25,15 @@ export function projectMatchesSearch(row: ProjectListRow, query: string) {
 export function ProjectList({ rows }: { rows: ProjectListRow[] }) {
   const t = useTranslations("Sales");
   const columns: ColumnDef<ProjectListRow>[] = [
+    ...(dossierColumns as ColumnDef<ProjectListRow>[]),
     {
-      id: "projectNumber",
-      accessorFn: (row) => row.projectNumber,
-      header: t("executionProjectNumber"),
-      cell: ({ row }) => (
-        <Link className="font-medium underline-offset-4 hover:underline" href={`/projectleiding/projecten/${row.original.id}`}>
-          {row.original.projectNumber}
-        </Link>
+      id: "projectLeader",
+      accessorFn: (row) => row.projectLeader?.trim() ?? "",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t("projectScreen.projectLeader")} />
       ),
-      enableHiding: false,
-    },
-    {
-      id: "dossierNumber",
-      accessorFn: (row) => row.dossierNumber ?? "",
-      header: t("projectNumber"),
-      cell: ({ row }) => (
-        <Link className="underline-offset-4 hover:underline" href={`/crm/dossiers/${row.original.id}`}>
-          {show(row.original.dossierNumber)}
-        </Link>
-      ),
-    },
-    {
-      id: "name",
-      accessorFn: (row) => row.name ?? "",
-      header: t("projectDescription"),
-      cell: ({ row }) => show(row.original.name),
-    },
-    {
-      id: "customer",
-      accessorFn: (row) => row.customer ?? "",
-      header: t("customer"),
-      cell: ({ row }) => show(row.original.customer),
-    },
-    {
-      id: "seller",
-      accessorFn: (row) => row.seller ?? "",
-      header: t("seller"),
-      cell: ({ row }) => show(row.original.seller),
+      cell: ({ row }) => show(row.original.projectLeader),
+      meta: { labelKey: "projectScreen.projectLeader" },
     },
   ];
   return (
@@ -67,7 +42,7 @@ export function ProjectList({ rows }: { rows: ProjectListRow[] }) {
       columns={columns}
       data={rows}
       title={t("projects")}
-      globalFilterFn={(row, _columnId, filterValue) => projectMatchesSearch(row.original, filterValue)}
+      globalFilterFn={(row, _columnId, filterValue) => projectListMatchesSearch(row.original, filterValue)}
       searchTestId="projects-search"
       tableTestId="projects-table"
       emptyMessage={rows.length === 0 ? t("noProjects") : t("noProjectsFound")}
