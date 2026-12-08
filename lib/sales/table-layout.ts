@@ -2,29 +2,31 @@ export const TABLE_IDS = ["customers", "dossiers", "quotes", "projects", "werffo
 
 export type TableId = (typeof TABLE_IDS)[number];
 
+const DOSSIER_COLUMNS = [
+  "number",
+  "executionProjectNumber",
+  "name",
+  "customer",
+  "contactType",
+  "email",
+  "phone",
+  "mobile",
+  "vat",
+  "address",
+  "seller",
+  "architect",
+  "projectGroup",
+  "priceRequestDate",
+  "siteAddress",
+  "status",
+  "followUp",
+] as const;
+
 export const TABLE_COLUMNS: Record<TableId, readonly string[]> = {
   customers: ["name", "account_role", "office_phone", "mobile_phone", "email", "vat_choice", "vat", "address", "actions"],
-  dossiers: [
-    "number",
-    "executionProjectNumber",
-    "name",
-    "customer",
-    "contactType",
-    "email",
-    "phone",
-    "mobile",
-    "vat",
-    "address",
-    "seller",
-    "architect",
-    "projectGroup",
-    "priceRequestDate",
-    "siteAddress",
-    "status",
-    "followUp",
-  ],
+  dossiers: DOSSIER_COLUMNS,
   quotes: ["dossier", "executionProjectNumber", "name", "gross", "date", "sent", "project", "customer", "seller", "status", "won"],
-  projects: ["projectNumber", "dossierNumber", "name", "customer", "seller"],
+  projects: [...DOSSIER_COLUMNS, "projectLeader"],
   werffotos: ["projectNumber", "dossierNumber", "name", "customer", "seller"],
 };
 
@@ -32,13 +34,14 @@ export const TABLE_COLUMNS: Record<TableId, readonly string[]> = {
 const LEADING: Partial<Record<TableId, readonly string[]>> = {
   dossiers: ["number", "executionProjectNumber"],
   quotes: ["dossier", "executionProjectNumber"],
+  projects: ["number", "executionProjectNumber"],
 };
 
 const LOCKED: Record<TableId, readonly string[]> = {
   customers: ["name", "actions"],
   dossiers: ["number"],
   quotes: ["name"],
-  projects: ["projectNumber"],
+  projects: ["number"],
   werffotos: ["projectNumber"],
 };
 

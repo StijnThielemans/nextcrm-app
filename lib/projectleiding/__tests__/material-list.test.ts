@@ -4,6 +4,8 @@ import {
   filledMaterialRows,
   materialRowFilled,
   materialRowsFromPayload,
+  materialRowsFromStored,
+  mergeMaterialRows,
   withMaterialRows,
 } from "../material-list";
 
@@ -91,5 +93,29 @@ describe("materiaallijst", () => {
     expect(withMaterialRows(payload, rows.slice(0, 14))).toBeNull();
     const renamed = rows.map((row, index) => index === 0 ? { ...row, label: "Deur" as const } : row);
     expect(withMaterialRows(payload, renamed)).toBeNull();
+  });
+
+  it("keeps a filled .tc-raam line and a project line, and does not invent a price", () => {
+    const file = emptyMaterialList();
+    file[0] = { ...file[0], quantity: "2", loose: false, bring: "HS" };
+    const stored = materialRowsFromStored([
+      { label: "Glas", bring: "33.1", quantity: "1", price: "999", stock: "magazijn" },
+      { label: "Raam", bring: "", quantity: "9", place: "rek" },
+    ]);
+    const merged = mergeMaterialRows(file, stored);
+    expect(merged).toHaveLength(15);
+    expect(merged[0]).toEqual({
+      label: "Raam",
+      bring: "HS",
+      quantity: "2",
+      loose: false,
+      stock: "",
+      ready: false,
+      place: "rek",
+    });
+    expect(merged[3]).toMatchObject({ label: "Glas", bring: "33.1", quantity: "1", stock: "magazijn" });
+    expect(merged[3]).not.toHaveProperty("price");
+    expect(filledMaterialRows(mergeMaterialRows(emptyMaterialList(), emptyMaterialList()))).toEqual([]);
+    expect(materialRowsFromStored(null).map((row) => row.bring).join("")).toBe("");
   });
 });
