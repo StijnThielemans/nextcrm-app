@@ -1064,6 +1064,7 @@
     "customer": "Customer",
     "dossiers": "Quote dossiers",
     "dossier": "Quote dossier",
+    "backToDossier": "Back to the quote dossier",
     "quotes": "Quotes",
     "offertebox": {
       "title": "Offertebox",

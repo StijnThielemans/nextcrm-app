@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { saveWerffotoNumberingAction, saveWerffotoPdfAction, suggestWerffotoOpeningAction } from "@/actions/crm/projectleiding/werffotos";
+import { QuoteDossierLink } from "@/components/crm/QuoteDossierLink";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PhotoNumberBadges } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
 import { detectOpening } from "@/lib/projectleiding/opening-detect";
@@ -299,10 +300,13 @@ export function WerffotoNumbering({
   workspace,
   returnHref = "/projectleiding/werffotos",
   returnLabel = "Ander project",
+  showDossierLink = true,
 }: {
   workspace: WerffotoScreen;
   returnHref?: string;
   returnLabel?: string;
+  /** Renovation already shows the dossier link above every step. */
+  showDossierLink?: boolean;
 }) {
   const [photos, setPhotos] = useState(workspace.photos);
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -774,6 +778,14 @@ export function WerffotoNumbering({
   return (
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-11.5rem)] lg:min-h-[28rem]" data-testid="werffoto-numbering" data-photo-scope={workspace.photoScope}>
       <header className="tilo-frame shrink-0 space-y-2 px-3 py-2">
+        {workspace.photoScope === "offerte" && showDossierLink ? (
+          <QuoteDossierLink
+            dossierId={workspace.id}
+            number={workspace.dossierNumber}
+            testId="werffoto-dossier-link"
+            pin
+          />
+        ) : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium md:text-sm">
             <span aria-hidden className="h-3 w-[3px] self-center rounded-full bg-[hsl(var(--tilo))]" />
@@ -809,9 +821,11 @@ export function WerffotoNumbering({
             <span className="text-sm text-muted-foreground" data-testid="werffoto-dirty">
               {dirty ? "Nog niet opgeslagen" : "Opgeslagen"}
             </span>
-            <Link href={returnHref} className="text-sm underline-offset-4 hover:underline">
-              {returnLabel}
-            </Link>
+            {workspace.photoScope === "offerte" ? null : (
+              <Link href={returnHref} className="inline-flex min-h-11 items-center text-base underline underline-offset-4 md:min-h-8 md:text-sm">
+                {returnLabel}
+              </Link>
+            )}
           </div>
         </div>
         <p className="text-xs text-muted-foreground">

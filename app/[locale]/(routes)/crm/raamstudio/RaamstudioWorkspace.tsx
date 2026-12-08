@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
+import { QuoteDossierLink } from "@/components/crm/QuoteDossierLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -804,19 +805,19 @@ export function RaamstudioWorkspace({
   return (
     <section className="min-w-0 rounded-xl border border-black/10 bg-card" data-testid="raamstudio-program">
       <div className="border-b border-black/10" data-testid="raamstudio-header">
+        <div className="max-md:sticky max-md:top-0 max-md:z-30 max-md:bg-card">
         <div className="flex flex-wrap items-center gap-2 px-2 py-1">
-          <Link
-            href={`/crm/dossiers/${dossier.id}`}
-            data-testid="raamstudio-dossier-link"
-            className="shrink-0 text-sm underline decoration-[hsl(var(--tilo))] underline-offset-4"
+          <QuoteDossierLink
+            dossierId={dossier.id}
+            testId="raamstudio-dossier-link"
+            number={shortDossierNumber(dossier.number)}
+            numberTestId="raamstudio-dossier-selected"
+            note={dossier.name ?? "Zonder projectbeschrijving"}
             onClick={(event) => {
               if (pristine.current) return;
               if (!window.confirm("De wijzigingen in RaamStudio zijn nog niet opgeslagen. Toch naar het dossier gaan?")) event.preventDefault();
             }}
-          >
-            <span className="font-medium" data-testid="raamstudio-dossier-selected">{shortDossierNumber(dossier.number)}</span>
-            <span className="text-muted-foreground"> · {dossier.name ?? "Zonder projectbeschrijving"}</span>
-          </Link>
+          />
           <Button type="button" size="sm" className="h-11 px-3 text-sm md:h-7 md:px-2 md:text-xs" onClick={() => void save()} disabled={saving || dossier.locked} data-testid="raamstudio-save">
             {saving ? "Opslaan…" : "Opslaan"}
           </Button>
@@ -829,6 +830,7 @@ export function RaamstudioWorkspace({
               Volgende →
             </Button>
           </div>
+        </div>
         </div>
         <div className="flex gap-1 overflow-x-auto px-2 pb-1" data-testid="raamstudio-steps">
           {visibleSteps.map((item, index) => (

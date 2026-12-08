@@ -1061,6 +1061,7 @@
     "customer": "Client",
     "dossiers": "Dossiers d'offre",
     "dossier": "Dossier d'offre",
+    "backToDossier": "Vers le dossier d'offre",
     "quotes": "Offres",
     "offertebox": {
       "title": "Offertebox",
