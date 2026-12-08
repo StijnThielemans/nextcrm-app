@@ -6,7 +6,7 @@ import { AuthorizationError } from "@/lib/authz/errors";
 import { assertCanWriteOpportunity, opportunityReadScopeWhere } from "@/lib/authz/scopes/crm";
 import { projectLeaderNameForUser } from "./projectbox";
 import { calendarDate } from "./dashboard-period";
-import { currentDossierStep, type DashboardStep } from "./dossier-step";
+import { buildDossierStepper, currentDossierStep, type DashboardStep } from "./dossier-step";
 import { SalesError } from "./errors";
 import { deliveryDateFromTags } from "@/lib/projectleiding/order-follow";
 import { scopeNumbered } from "@/lib/projectleiding/werffoto-numbering";
@@ -92,16 +92,44 @@ function projectReadWhere(user: AuthzUser) {
   return opportunityReadScopeWhere(user);
 }
 
+/** Same cells as an offertedossier row, plus the stored project leader. */
 export type ProjectListRow = {
   id: string;
   projectNumber: string;
   dossierNumber: string | null;
+  number: string | null;
+  executionProjectNumber: string | null;
   name: string | null;
+  status: string | null;
+  stepLabel: string;
   customer: string | null;
+  contactType: string | null;
+  email: string | null;
+  phone: string | null;
+  mobile: string | null;
+  vat: string | null;
+  street: string | null;
+  postalCode: string | null;
+  city: string | null;
   seller: string | null;
+  architectName: string | null;
+  architectExternalId: string | null;
   projectGroup: string | null;
+  requestDate: string | null;
+  priceRequestDate: string | null;
+  followUpDate: string | null;
+  projectStreet: string | null;
+  projectPostalCode: string | null;
+  projectCity: string | null;
+  projectCountry: string | null;
   createdAt: string | null;
+  projectLeader: string | null;
 };
+
+function storedName(value: string | null | undefined) {
+  const text = value?.trim() ?? "";
+  return text || null;
+}
 
 export async function listProjects(user: AuthzUser): Promise<ProjectListRow[]> {
   denyPartner(user);
@@ -113,14 +141,43 @@ export async function listProjects(user: AuthzUser): Promise<ProjectListRow[]> {
     },
     select: {
       id: true,
-      execution_project_number: true,
       dossier_number: true,
+      execution_project_number: true,
       name: true,
+      dossier_status: true,
+      request_date: true,
+      price_request_date: true,
+      follow_up_date: true,
       seller_name: true,
+      architect_name: true,
+      architect_external_id: true,
       project_group: true,
+      project_street: true,
+      project_postal_code: true,
+      project_city: true,
+      project_country: true,
+      project_leader: true,
       project_created_at: true,
-      assigned_account: { select: { name: true } },
+      assigned_account: {
+        select: {
+          name: true,
+          account_role: true,
+          email: true,
+          office_phone: true,
+          mobile_phone: true,
+          vat: true,
+          billing_street: true,
+          billing_postal_code: true,
+          billing_city: true,
+        },
+      },
       assigned_to_user: { select: { name: true } },
+      quote_sends: { select: { sent_at: true }, orderBy: { sent_at: "desc" }, take: 1 },
+      documents: {
+        where: { document: { deletedAt: null } },
+        select: { document_id: true },
+        take: 1,
+      },
     },
     orderBy: [{ project_created_at: "desc" }, { createdAt: "desc" }],
   });
@@ -130,11 +187,38 @@ export async function listProjects(user: AuthzUser): Promise<ProjectListRow[]> {
       id: row.id,
       projectNumber: row.execution_project_number,
       dossierNumber: row.dossier_number,
+      number: row.dossier_number,
+      executionProjectNumber: row.execution_project_number,
       name: row.name,
+      status: row.dossier_status,
+      stepLabel: buildDossierStepper({
+        hasDocuments: row.documents.length > 0,
+        sentAt: row.quote_sends[0]?.sent_at.toISOString() ?? null,
+        status: row.dossier_status,
+        projectCreated: true,
+      }).currentLabel,
       customer: row.assigned_account?.name ?? null,
+      contactType: row.assigned_account?.account_role ?? null,
+      email: row.assigned_account?.email ?? null,
+      phone: row.assigned_account?.office_phone ?? null,
+      mobile: row.assigned_account?.mobile_phone ?? null,
+      vat: row.assigned_account?.vat ?? null,
+      street: row.assigned_account?.billing_street ?? null,
+      postalCode: row.assigned_account?.billing_postal_code ?? null,
+      city: row.assigned_account?.billing_city ?? null,
       seller: row.seller_name ?? row.assigned_to_user?.name ?? null,
+      architectName: row.architect_name,
+      architectExternalId: row.architect_external_id,
       projectGroup: row.project_group,
+      requestDate: dayString(row.request_date),
+      priceRequestDate: dayString(row.price_request_date),
+      followUpDate: dayString(row.follow_up_date),
+      projectStreet: row.project_street,
+      projectPostalCode: row.project_postal_code,
+      projectCity: row.project_city,
+      projectCountry: row.project_country,
       createdAt: row.project_created_at?.toISOString() ?? null,
+      projectLeader: storedName(row.project_leader),
     }];
   });
 }

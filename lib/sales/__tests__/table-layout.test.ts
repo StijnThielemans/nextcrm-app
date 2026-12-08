@@ -1,4 +1,4 @@
-import { sanitizeLayout } from "../table-layout";
+import { TABLE_COLUMNS, sanitizeLayout } from "../table-layout";
 
 describe("table column layout", () => {
   it("keeps a user's order and puts new columns at the end", () => {
@@ -41,6 +41,18 @@ describe("table column layout", () => {
     });
     expect(dossiers?.order.slice(0, 4)).toEqual(["number", "executionProjectNumber", "name", "customer"]);
     expect(dossiers?.hidden).toEqual(["seller"]);
+  });
+
+  it("keeps the project list in the offertedossier column order, plus the project leader", () => {
+    expect(TABLE_COLUMNS.projects).toEqual([...TABLE_COLUMNS.dossiers, "projectLeader"]);
+    const layout = sanitizeLayout("projects", {
+      order: ["projectNumber", "dossierNumber", "seller", "name"],
+      hidden: ["seller", "number", "projectLeader"],
+    });
+    expect(layout?.order.slice(0, 2)).toEqual(["number", "executionProjectNumber"]);
+    expect(layout?.order.at(-1)).toBe("projectLeader");
+    expect(layout?.order).toEqual(expect.arrayContaining([...TABLE_COLUMNS.projects]));
+    expect(layout?.hidden).toEqual(["seller", "projectLeader"]);
   });
 
   it("keeps the quote name visible and drops an unknown quote column", () => {
