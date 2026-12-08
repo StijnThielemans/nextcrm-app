@@ -1,7 +1,10 @@
 import {
   bestellingSentDate,
+  confirmationFactsFromText,
   deliveryDateFromTags,
   deliveryHintsFromText,
+  deliveryNoteDateFromText,
+  joinPdfTextLines,
   orderFollowRows,
   statusWhenFilingBestelling,
   tagsWithDeliveryDate,
@@ -32,11 +35,50 @@ describe("bestelling and order confirmation on a project", () => {
       date: "2026-05-04",
       lines: ["Voorziene leverdatum"],
     });
+    expect(deliveryHintsFromText("Geplande leverdatum: 10-11-2026\nOrderdatum: 15-09-2026")).toEqual({
+      date: "2026-11-10",
+      lines: ["Geplande leverdatum: 10-11-2026"],
+    });
     expect(deliveryHintsFromText("Leverdatum: 15-03-2026\nGewenste levering\n4 mei 2026")).toEqual({
       date: null,
       lines: [],
     });
     expect(deliveryHintsFromText("Totaal € 1.250,00\nReferentie 12.50")).toEqual({ date: null, lines: [] });
+  });
+
+  it("keeps a column value with its own label", () => {
+    const ceyssens = joinPdfTextLines([
+      { text: "Orderdatum", x: 40, y: 700 },
+      { text: "15-09-2026", x: 160, y: 700 },
+      { text: "Totaal exclusief BTW", x: 414, y: 500 },
+      { text: "3.386,68", x: 500, y: 500 },
+      { text: "€", x: 540, y: 500 },
+      { text: "Geplande leverdatum", x: 57, y: 430 },
+      { text: "10-11-2026", x: 155, y: 429 },
+    ]);
+    expect(confirmationFactsFromText(ceyssens)).toEqual({ date: "2026-11-10", price: "3386.68" });
+
+    const alu = joinPdfTextLines([
+      { text: "Orderdatum", x: 20, y: 715 },
+      { text: "20-08-2026", x: 125, y: 714 },
+      { text: "Voorziene leverdatum", x: 20, y: 700 },
+      { text: "29-10-2026", x: 125, y: 699 },
+      { text: "Prijs", x: 80, y: 400 },
+      { text: "350.16 €", x: 400, y: 400 },
+      { text: "Totaal excl. BTW", x: 284, y: 248 },
+      { text: "921.02 €", x: 515, y: 248.5 },
+      { text: "1110.57 €", x: 515, y: 201 },
+      { text: "Totaal incl. BTW", x: 284, y: 195 },
+    ]);
+    expect(confirmationFactsFromText(alu)).toEqual({ date: "2026-10-29", price: "921.02" });
+  });
+
+  it("reads the leverbon date into the delivery column and ignores another date", () => {
+    expect(deliveryNoteDateFromText("Orderdatum: 01-09-2026\nLeverdatum: 08-12-2026\nFactuurdatum: 09-12-2026")).toBe("2026-12-08");
+    expect(deliveryNoteDateFromText("Leveringsdatum\n10-11-2026")).toBe("2026-11-10");
+    expect(deliveryNoteDateFromText("Geplande leverdatum: 10-11-2026")).toBe("2026-11-10");
+    expect(deliveryNoteDateFromText("Gewenste levering\n4 mei 2026\nDatum: 8 december 2026")).toBeNull();
+    expect(deliveryNoteDateFromText("")).toBeNull();
   });
 
   it("keeps an existing tag when the delivery date is stored", () => {

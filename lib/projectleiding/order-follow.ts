@@ -20,8 +20,10 @@ const MONTHS: Record<string, number> = {
   december: 12,
 };
 
-/** Verwachte leverdatum or Voorziene leverdatum. Other dates in the PDF are not used. */
-const VERWACHTE_LEVERDATUM = /\b(?:verwachte|voorziene)\s+leverdatum\b/i;
+/** Verwachte, voorziene or geplande leverdatum. Other dates in the PDF are not used. */
+const VERWACHTE_LEVERDATUM = /\b(?:verwachte|voorziene|geplande)\s+leverdatum\b/i;
+/** A leverbon states Leverdatum, Leveringsdatum or Afleverdatum, or one of the three labels above. */
+const NOTE_LEVERDATUM = /\b(?:(?:geplande|verwachte|voorziene)\s+)?lever(?:ings)?datum\b|\bafleverdatum\b/i;
 /** Totaal excl. btw, including “totaal excl BTW”, “excl. btw” and “exclusief btw”. */
 const TOTAAL_EXCL_BTW = /\btotaal\s+(?:exclusief|excl\.?)\s*btw\b/i;
 const EXCL_BTW = /\b(?:exclusief|excl\.?)\s*btw\b/i;
@@ -211,7 +213,32 @@ function pdfLines(text: string): string[] {
   return text.split(/\r?\n/).map((line) => line.replace(/\u00a0/g, " ").trim()).filter(Boolean);
 }
 
-/** Lines that name Verwachte leverdatum or Voorziene leverdatum. Other delivery wording is left out. */
+export type PdfTextPiece = { text: string; x: number; y: number };
+
+/** Words this close in PDF y share a line. A larger y is higher on the page. */
+const PDF_LINE_Y = 2.5;
+
+/**
+ * Puts words that sit on the same printed line together, left to right.
+ * A value in the right column stays with its label instead of a date or amount above it.
+ */
+export function joinPdfTextLines(items: readonly PdfTextPiece[]): string {
+  const words = items
+    .map((item) => ({ text: item.text.replace(/\u00a0/g, " ").trim(), x: item.x, y: item.y }))
+    .filter((item) => item.text.length > 0)
+    .sort((left, right) => right.y - left.y || left.x - right.x);
+  const lines: { y: number; words: { text: string; x: number }[] }[] = [];
+  for (const word of words) {
+    const line = lines.at(-1);
+    if (line && Math.abs(line.y - word.y) <= PDF_LINE_Y) line.words.push({ text: word.text, x: word.x });
+    else lines.push({ y: word.y, words: [{ text: word.text, x: word.x }] });
+  }
+  return lines
+    .map((line) => line.words.sort((left, right) => left.x - right.x).map((word) => word.text).join(" "))
+    .join("\n");
+}
+
+/** Lines that name Verwachte, Voorziene or Geplande leverdatum. Other delivery wording is left out. */
 export function deliveryHintsFromText(text: string): { date: string | null; lines: string[] } {
   const raw = pdfLines(text);
   const lines: string[] = [];
@@ -227,9 +254,10 @@ export function deliveryHintsFromText(text: string): { date: string | null; line
   return { date, lines };
 }
 
-const MONEY = /(?:€|eur)?\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2})\s*(?:€|eur)?/gi;
+const MONEY = /(?:€|eur)?\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2}|\d+\.\d{2})\s*(?:€|eur)?/gi;
 
-function belgianAmount(raw: string): string | null {
+function moneyAmount(raw: string): string | null {
+  if (/^\d+\.\d{2}$/.test(raw)) return raw;
   const normalized = raw.replace(/\./g, "").replace(",", ".");
   return /^\d+\.\d{2}$/.test(normalized) ? normalized : null;
 }
@@ -237,7 +265,7 @@ function belgianAmount(raw: string): string | null {
 function amountOn(line: string): string | null {
   const found: string[] = [];
   for (const match of line.matchAll(MONEY)) {
-    const parsed = belgianAmount(match[1] ?? "");
+    const parsed = moneyAmount(match[1] ?? "");
     if (parsed) found.push(parsed);
   }
   return found.at(-1) ?? null;
@@ -250,6 +278,7 @@ function isAmountLine(line: string): boolean {
     .replace(/eur/gi, "")
     .replace(/\d{1,3}(?:\.\d{3})+,\d{2}/g, "")
     .replace(/\d+,\d{2}/g, "")
+    .replace(/\d+\.\d{2}/g, "")
     .replace(/[\s.:;\-–]/g, "");
   return rest.length === 0;
 }
@@ -269,6 +298,7 @@ function exclHit(line: string): ExclHit | null {
     .replace(/\b(?:prijs|bedrag|netto)\b/gi, "")
     .replace(/\d{1,3}(?:\.\d{3})+,\d{2}/g, "")
     .replace(/\d+,\d{2}/g, "")
+    .replace(/\d+\.\d{2}/g, "")
     .replace(/[\s.:;\-–]/g, "");
   if (rest.length > 0) return null;
   return { rank: 1, index: bare.index, length: bare[0].length };
@@ -300,18 +330,29 @@ function confirmationPrice(lines: readonly string[]): string | null {
   return best;
 }
 
-function confirmationDate(lines: readonly string[]): string | null {
+function labeledDate(lines: readonly string[], label: RegExp): string | null {
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
-    if (!VERWACHTE_LEVERDATUM.test(line)) continue;
+    if (!label.test(line)) continue;
     const found = dateIn(line) ?? dateIn(lines[index + 1] ?? "");
     if (found) return found;
   }
   return null;
 }
 
+function confirmationDate(lines: readonly string[]): string | null {
+  return labeledDate(lines, VERWACHTE_LEVERDATUM);
+}
+
 /**
- * Totaal excl. btw and Verwachte or Voorziene leverdatum, only when those labels are in the file.
+ * Delivery date printed on a leverbon. Orderdatum, factuurdatum and a bare datum are not used.
+ */
+export function deliveryNoteDateFromText(text: string): string | null {
+  return labeledDate(pdfLines(text), NOTE_LEVERDATUM);
+}
+
+/**
+ * Totaal excl. btw and Verwachte, Voorziene or Geplande leverdatum, only when those labels are in the file.
  * Another total or another date is not used. Line quantities are not added up into a price.
  */
 export function confirmationFactsFromText(text: string): { date: string | null; price: string | null } {
