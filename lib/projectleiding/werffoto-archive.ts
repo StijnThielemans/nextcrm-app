@@ -16,6 +16,17 @@ export const WERFFOTO_PDF_DESCRIPTION = "Genummerde werffoto's";
 export const WERFFOTO_OFFERTE_PDF_DESCRIPTION = "Genummerde werffoto's offerte";
 export const WERFFOTO_PROJECT_PDF_DESCRIPTION = "Genummerde werffoto's projectleiding";
 
+/** The numbered-photo PDF already filed with this dossier, if someone saved one. */
+export function numberedPdfDocument<T extends { description: string | null }>(
+  documents: readonly T[],
+  scope: "offerte" | "projectleiding",
+): T | null {
+  const wanted = scope === "offerte"
+    ? [WERFFOTO_OFFERTE_PDF_DESCRIPTION]
+    : [WERFFOTO_PROJECT_PDF_DESCRIPTION, WERFFOTO_PDF_DESCRIPTION];
+  return documents.find((document) => document.description != null && wanted.includes(document.description)) ?? null;
+}
+
 export function werffotoArchiveTarget(scope: "offerte" | "projectleiding"): {
   fileName: string;
   description: string;

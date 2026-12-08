@@ -1684,6 +1684,18 @@
     "dashFollowHint": "Open dossiers with a sent quote. Not limited to the chosen period.",
     "dashFollowEmpty": "No open sent quotes."
   },
+  "OffertePhotos": {
+    "preview": "Preview the PDF first",
+    "previewTitle": "Preview of the numbered photos",
+    "previewLead": "These are the numbered site photos for this quote. Then you can save the PDF with the photos.",
+    "savePdf": "Save the PDF with the photos",
+    "saved": "PDF saved with the quote photos.",
+    "openSaved": "Open the saved PDF",
+    "noNumbers": "Number at least one window on a photo first.",
+    "previewFailed": "The PDF preview could not be created.",
+    "close": "Close",
+    "making": "Creating the PDF…"
+  },
   "AccountMenu": {
     "salesDashboard": "Sales dashboard",
     "profile": "Profile",

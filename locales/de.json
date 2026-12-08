@@ -1684,6 +1684,18 @@
     "dashFollowHint": "Open dossiers with a sent quote. Not limited to the chosen period.",
     "dashFollowEmpty": "No open sent quotes."
   },
+  "OffertePhotos": {
+    "preview": "Zuerst die PDF ansehen",
+    "previewTitle": "Vorschau der nummerierten Fotos",
+    "previewLead": "Das sind die nummerierten Baustellenfotos dieses Angebots. Danach speichern Sie das PDF bei den Fotos.",
+    "savePdf": "PDF bei den Fotos speichern",
+    "saved": "PDF bei den Fotos des Angebots gespeichert.",
+    "openSaved": "Gespeicherte PDF öffnen",
+    "noNumbers": "Nummerieren Sie zuerst mindestens ein Fenster auf einem Foto.",
+    "previewFailed": "Die PDF-Vorschau konnte nicht erstellt werden.",
+    "close": "Schließen",
+    "making": "PDF wird erstellt…"
+  },
   "AccountMenu": {
     "salesDashboard": "Sales dashboard",
     "profile": "Profile",

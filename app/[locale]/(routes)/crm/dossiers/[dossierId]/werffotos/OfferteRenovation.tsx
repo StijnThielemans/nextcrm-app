@@ -5,6 +5,7 @@ import { useRouter } from "@/i18n/navigation";
 import { WerffotoNumbering } from "@/app/[locale]/(routes)/projectleiding/werffotos/[projectId]/WerffotoNumbering";
 import { PhotoWithNumbers, type PhotoInfoLabel, type PhotoNumberMark } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
 import { saveRenovationCalculatieAction } from "@/actions/crm/projectleiding/werffotos";
+import { OfferteNumberedPdf } from "./OfferteNumberedPdf";
 import { RAAMINFO_OPTIONS } from "@/lib/raamstudio/workspace-model";
 import { RENOVATION_WINDOW_TYPES, type RenovationLabelInput, type RenovationMeasureInput } from "@/lib/projectleiding/renovation-calculatie";
 import type { WerffotoWorkspace } from "@/lib/projectleiding/werffoto-data";
@@ -147,7 +148,7 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
               </article>
             );
           })}
-          <SaveRow busy={busy} notice={notice} onSave={() => void save()} />
+          <SaveRow workspace={workspace} busy={busy} notice={notice} onSave={() => void save()} />
         </section>
       ) : (
         <section className="space-y-3" data-testid="renovation-raaminfo">
@@ -185,20 +186,41 @@ export function OfferteRenovation({ workspace }: { workspace: WerffotoWorkspace 
               />
             );
           })}
-          <SaveRow busy={busy} notice={notice} onSave={() => void save()} />
+          <SaveRow workspace={workspace} busy={busy} notice={notice} onSave={() => void save()} />
         </section>
       )}
     </div>
   );
 }
 
-function SaveRow({ busy, notice, onSave }: { busy: boolean; notice: string | null; onSave: () => void }) {
+function SaveRow({
+  workspace,
+  busy,
+  notice,
+  onSave,
+}: {
+  workspace: WerffotoWorkspace;
+  busy: boolean;
+  notice: string | null;
+  onSave: () => void;
+}) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" disabled={busy} data-testid="renovation-save" className="inline-flex h-8 items-center rounded-full bg-[hsl(var(--tilo-deep))] px-3 text-sm text-white disabled:opacity-60" onClick={onSave}>
+    <OfferteNumberedPdf
+      dossierId={workspace.id}
+      projectName={workspace.name ?? workspace.dossierNumber ?? ""}
+      photos={workspace.photos}
+      savedPdf={workspace.numberedPdf}
+    >
+      <button
+        type="button"
+        disabled={busy}
+        data-testid="renovation-save"
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[hsl(var(--tilo-deep))] px-3 text-sm text-white disabled:opacity-60 md:h-8 md:min-h-8 md:w-auto"
+        onClick={onSave}
+      >
         Opslaan in het calculatieproject
       </button>
       {notice ? <p className="text-sm">{notice}</p> : null}
-    </div>
+    </OfferteNumberedPdf>
   );
 }

@@ -249,6 +249,11 @@ function rasterOf(image: HTMLImageElement) {
   return { width: canvas.width, height: canvas.height, data: imageData.data };
 }
 
+/** JPEG of one site photo with its window numbers drawn on. Used by the offerte PDF preview. */
+export async function renderNumberedPhotoJpeg(image: HTMLImageElement, annotations: PhotoAnnotation[]) {
+  return annotatedJpeg(image, annotations);
+}
+
 async function annotatedJpeg(image: HTMLImageElement, annotations: PhotoAnnotation[]) {
   const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
   const width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -723,7 +728,11 @@ export function WerffotoNumbering({
         const rendered = await annotatedJpeg(image, photo.annotations);
         pages.push({ name: photo.name, ...rendered });
       }
-      const bytes = await buildNumberedPhotoPdf({ projectName: workspace.name ?? workspace.projectNumber ?? workspace.dossierNumber ?? "", pages });
+      const bytes = await buildNumberedPhotoPdf({
+        projectName: workspace.name ?? workspace.projectNumber ?? workspace.dossierNumber ?? "",
+        scope: workspace.photoScope,
+        pages,
+      });
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewBytes(bytes);
       setPreviewUrl(URL.createObjectURL(pdfBlob(bytes)));

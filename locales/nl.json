@@ -1684,6 +1684,18 @@
     "dashFollowHint": "Open dossiers met een verstuurde offerte. Niet beperkt tot de gekozen periode.",
     "dashFollowEmpty": "Geen open verstuurde offertes."
   },
+  "OffertePhotos": {
+    "preview": "Eerst de PDF bekijken",
+    "previewTitle": "Voorbeeld van de genummerde foto's",
+    "previewLead": "Dit zijn de genummerde werffoto's van deze offerte. Daarna bewaar je de PDF bij de foto's.",
+    "savePdf": "Bewaar de PDF bij de foto's",
+    "saved": "PDF bewaard bij de foto's van de offerte.",
+    "openSaved": "Open de opgeslagen PDF",
+    "noNumbers": "Nummer eerst minstens één raam op een foto.",
+    "previewFailed": "De PDF-preview kon niet worden gemaakt.",
+    "close": "Sluiten",
+    "making": "PDF maken…"
+  },
   "AccountMenu": {
     "salesDashboard": "Verkoopdashboard",
     "profile": "Profiel",

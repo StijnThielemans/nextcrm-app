@@ -15,6 +15,7 @@ import { SalesError } from "@/lib/sales/errors";
 import { systemTypeForFiling, type DossierDocumentCategory } from "@/lib/sales/labels";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
 import {
+  numberedPdfDocument,
   photoProjectArchive,
   werffotoArchiveTarget,
   WERFFOTO_OFFERTE_DESCRIPTION,
@@ -92,6 +93,8 @@ export type WerffotoWorkspace = {
   projectNumbers: string[];
   /** Set on a renovation dossier. Null on projectleiding and on other dossiers. */
   renovation: { measures: RenovationMeasureInput[]; labels: RenovationLabelInput[] } | null;
+  /** Numbered-photo PDF already stored with the photos of this scope. */
+  numberedPdf: { id: string; name: string; url: string } | null;
 };
 
 function photoCategory(filing: string | null | undefined, systemType: string | null | undefined): string | null {
@@ -153,6 +156,7 @@ export async function getWerffotoWorkspace(
     url: `${documentFileRoute(doc.id)}${werffotoDisplayQuery(doc.name)}`,
     annotations: saved.get(doc.id) ?? [],
   }));
+  const pdf = numberedPdfDocument(row.documents.map((link) => link.document), photoScope);
   return {
     id: row.id,
     projectNumber: row.execution_project_number,
@@ -168,6 +172,9 @@ export async function getWerffotoWorkspace(
       : [],
     renovation: row.project_group === "RENOVATIE" && photoScope === "offerte"
       ? await renovationPayload(row.documents.map((link) => link.document))
+      : null,
+    numberedPdf: pdf
+      ? { id: pdf.id, name: pdf.document_name, url: documentFileRoute(pdf.id) }
       : null,
   };
 }
@@ -357,7 +364,7 @@ export async function saveWerffotoPdf(
   projectId: string,
   pdfBase64: string,
   photoScope: WerffotoPhotoScope,
-): Promise<{ fileName: string }> {
+): Promise<{ fileName: string; documentId: string }> {
   denyPartner(user);
   await guardProjectWrite(user, projectId);
   const row = await prismadb.crm_Opportunities.findFirst({
@@ -375,7 +382,7 @@ export async function saveWerffotoPdf(
   }
   const target = werffotoArchiveTarget(photoScope);
   const fileName = numberedPdfName(row.name ?? "", row.execution_project_number ?? row.dossier_number ?? "", photoScope);
-  await storeProjectFile(user, projectId, {
+  const documentId = await storeProjectFile(user, projectId, {
     bytes,
     fileName,
     description: photoScope === "offerte" ? WERFFOTO_OFFERTE_PDF_DESCRIPTION : WERFFOTO_PROJECT_PDF_DESCRIPTION,
@@ -385,7 +392,7 @@ export async function saveWerffotoPdf(
     extension: "pdf",
     auditField: "werffoto_pdf",
   });
-  return { fileName };
+  return { fileName, documentId };
 }
 
 async function keptPhotoExtras(documentId: string | undefined): Promise<{
@@ -506,12 +513,13 @@ async function storeProjectFile(
   if (existing?.key && existing.key !== key) {
     await minioClient.send(new DeleteObjectCommand({ Bucket: MINIO_BUCKET, Key: existing.key })).catch(() => undefined);
   }
-  if (!documentId) return;
+  if (!documentId) throw new SalesError("file");
   try {
     await inngest.send({ name: "document/uploaded", data: { documentId } });
   } catch (error) {
     console.error("[werffoto] document enrich event failed", error);
   }
+  return documentId;
 }
 
 /** Write maten and raaminfo into the offerte photo project. That file is not the RaamStudio .tc-raam. */

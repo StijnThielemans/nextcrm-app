@@ -1684,6 +1684,18 @@
     "dashFollowHint": "Open dossiers with a sent quote. Not limited to the chosen period.",
     "dashFollowEmpty": "No open sent quotes."
   },
+  "OffertePhotos": {
+    "preview": "Спочатку переглянути PDF",
+    "previewTitle": "Попередній перегляд пронумерованих фото",
+    "previewLead": "Це пронумеровані фото будмайданчика цієї пропозиції. Потім PDF можна зберегти разом із фото.",
+    "savePdf": "Зберегти PDF разом із фото",
+    "saved": "PDF збережено разом із фото пропозиції.",
+    "openSaved": "Відкрити збережений PDF",
+    "noNumbers": "Спочатку пронумеруйте хоча б одне вікно на фото.",
+    "previewFailed": "Не вдалося створити попередній перегляд PDF.",
+    "close": "Закрити",
+    "making": "Створення PDF…"
+  },
   "AccountMenu": {
     "salesDashboard": "Sales dashboard",
     "profile": "Profile",

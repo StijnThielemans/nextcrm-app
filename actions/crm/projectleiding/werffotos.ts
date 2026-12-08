@@ -45,7 +45,7 @@ export async function saveWerffotoPdfAction(
     const user = await requireAuthenticated();
     const saved = await saveWerffotoPdf(user, projectId, werffotoPdfPayload(input) ?? "", photoScope);
     revalidateWerffotos();
-    return { ok: true as const, fileName: saved.fileName };
+    return { ok: true as const, fileName: saved.fileName, documentId: saved.documentId };
   } catch (error) {
     return fail(error, "De PDF kon niet worden opgeslagen.");
   }

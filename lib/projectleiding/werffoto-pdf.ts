@@ -40,12 +40,45 @@ export function numberedPdfName(projectName: string, projectNumber: string, scop
   return `Fotos genummerd-${cleaned}.pdf`;
 }
 
+export type NumberedPdfCopy = {
+  heading: string;
+  photoWord: string;
+  ofWord: string;
+  footerProduct: string;
+  stampPrefix: string;
+};
+
+const PROJECTLEIDING_COPY: NumberedPdfCopy = {
+  heading: "Projectleiding",
+  photoWord: "Foto",
+  ofWord: "van",
+  footerProduct: "RaamStudio Projectleiding",
+  stampPrefix: "Project",
+};
+
+const OFFERTE_COPY: NumberedPdfCopy = {
+  heading: "Offerte",
+  photoWord: "Foto",
+  ofWord: "van",
+  footerProduct: "RaamStudio Offerte",
+  stampPrefix: "Offerte",
+};
+
+/** Page chrome. Projectleiding stays the desktop wording. An offerte never says Projectleiding. */
+export function numberedPdfCopy(scope?: "offerte" | "projectleiding"): NumberedPdfCopy {
+  return scope === "offerte" ? OFFERTE_COPY : PROJECTLEIDING_COPY;
+}
+
 export async function buildNumberedPhotoPdf(input: {
   projectName: string;
+  scope?: "offerte" | "projectleiding";
   pages: { name: string; jpeg: Uint8Array; width: number; height: number }[];
 }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle("Thielemans & Co — Genummerde werffoto's");
+  const copy = numberedPdfCopy(input.scope);
+  doc.setTitle(input.scope === "offerte"
+    ? "Thielemans & Co — Genummerde werffoto's offerte"
+    : "Thielemans & Co — Genummerde werffoto's");
   doc.setAuthor("Thielemans & Co");
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const ink = rgb(0.2, 0.24, 0.27);
@@ -57,7 +90,7 @@ export async function buildNumberedPhotoPdf(input: {
     const box = photoPageBox(item.width, item.height);
     const page = doc.addPage([box.pw, box.ph]);
     const image = await doc.embedJpg(item.jpeg);
-    page.drawText(`Thielemans & Co | Projectleiding | ${item.name.slice(0, 90)}`, {
+    page.drawText(`Thielemans & Co | ${copy.heading} | ${item.name.slice(0, 90)}`, {
       x: box.margin,
       y: box.ph - 17,
       size: 9,
@@ -70,7 +103,7 @@ export async function buildNumberedPhotoPdf(input: {
       width: box.dw,
       height: box.dh,
     });
-    page.drawText(`Foto ${index + 1} van ${input.pages.length} · RaamStudio Projectleiding`, {
+    page.drawText(`${copy.photoWord} ${index + 1} ${copy.ofWord} ${input.pages.length} · ${copy.footerProduct}`, {
       x: box.margin,
       y: 8,
       size: 7.5,
@@ -79,7 +112,7 @@ export async function buildNumberedPhotoPdf(input: {
     });
     if (label) {
       page.drawRectangle({ x: 18, y: 5, width: box.pw - 36, height: 19, color: rgb(1, 1, 1) });
-      const text = `Project: ${label}`;
+      const text = `${copy.stampPrefix}: ${label}`;
       page.drawText(text, {
         x: box.pw - 18 - font.widthOfTextAtSize(text, 8),
         y: 9,
