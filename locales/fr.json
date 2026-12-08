@@ -1603,6 +1603,8 @@
         "empty": "Pas encore d'offre gagnée. Seule une offre gagnée figure sur cet état.",
         "locked": "Ce projet est perdu. Il n'y a pas de décompte.",
         "percent": "Pourcentage",
+        "allPercent": "Pourcentage pour toutes les lignes",
+        "setAll": "Mettre tous les pourcentages",
         "claimed": "Décompté",
         "figure": "Figure",
         "text": "Texte",

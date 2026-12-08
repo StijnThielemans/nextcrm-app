@@ -147,6 +147,7 @@ describe("samengevoegde raamlijn", () => {
     expect(checkPart).toContain("nakijken");
     expect(checkPart).not.toContain(">—<");
     expect(vordPart).toContain('data-testid="vordering-procent-quote-1:0"');
+    expect(markup.split('data-testid="vordering-alle-procenten"').length - 1).toBe(1);
     expect(vordPart).toContain("1.160,09");
     expect(vordPart).toContain('data-figuur="leesbaar"');
     expect(vordPart).toContain("/api/crm/dossiers/project-1/quotes/pdf-1/positions/0/image");

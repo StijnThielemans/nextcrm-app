@@ -222,6 +222,25 @@ export async function saveVorderingPercent(user: AuthzUser, projectId: string, k
   });
 }
 
+/** Eén procent op elke lijn van het basiscontract. Bedragen blijven de offerteprijzen. */
+export async function saveVorderingPercents(user: AuthzUser, projectId: string, percent: unknown) {
+  const bron = await openVoorSchrijven(user, projectId);
+  const waarde = leesProcent(percent);
+  if (waarde == null) throw new SalesError("percent");
+  const staat = staatBouwen(bron.status, bron.quotes, {}, []);
+  if (staat.contract.length === 0) throw new SalesError("percent");
+  const sheet = await zorgStaat(projectId, user.id);
+  await prismadb.$transaction(
+    staat.contract.map((line) =>
+      prismadb.crm_VorderingPercents.upsert({
+        where: { vordering_id_line_key: { vordering_id: sheet.id, line_key: line.key } },
+        create: { vordering_id: sheet.id, line_key: line.key, percent: waarde },
+        update: { percent: waarde },
+      }),
+    ),
+  );
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function saveVorderingMeerwerk(

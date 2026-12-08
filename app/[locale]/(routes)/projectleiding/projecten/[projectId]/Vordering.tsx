@@ -7,6 +7,7 @@ import {
   createVorderingFactuurAction,
   saveVorderingMeerwerkAction,
   saveVorderingPercentAction,
+  saveVorderingPercentsAction,
 } from "@/actions/crm/projectleiding/vordering";
 import { euro } from "@/lib/sales/labels";
 import {
@@ -46,6 +47,7 @@ export function VorderingWerkblad({
     leeg: ReactNode;
     meerwerk: ReactNode;
     voet: ReactNode;
+    kop: ReactNode;
   }) => ReactNode;
   kleinFiguur?: boolean;
 }) {
@@ -71,6 +73,7 @@ export function VorderingWerkblad({
   const [factuur, setFactuur] = useState(view.factuur ? { id: view.factuur.id, nummer: view.factuur.nummer } : null);
   const [bezig, setBezig] = useState(false);
   const [kapot, setKapot] = useState<Record<string, boolean>>({});
+  const [alleProcent, setAlleProcent] = useState("");
 
   const staat = useMemo(() => {
     const percents: Record<string, number | null> = {};
@@ -89,6 +92,29 @@ export function VorderingWerkblad({
 
   const toonKnop = factuurKnop(staat) && !view.locked;
   const contract = staat.contract;
+
+  async function zetAlle() {
+    if (view.locked || bezig) return;
+    const percent = leesProcent(alleProcent);
+    if (percent == null) {
+      setMelding(t("percentInvalid"));
+      return;
+    }
+    const vorige = procentTekst;
+    const next = { ...procentTekst };
+    for (const line of contract) next[line.key] = String(percent);
+    setProcentTekst(next);
+    setBezig(true);
+    setMelding(null);
+    const result = await saveVorderingPercentsAction(view.projectId, percent);
+    setBezig(false);
+    if ("error" in result) {
+      setProcentTekst(vorige);
+      setMelding(result.error);
+      return;
+    }
+    router.refresh();
+  }
 
   async function bewaarProcent(key: string, raw: string) {
     if (view.locked) return;
@@ -214,6 +240,34 @@ export function VorderingWerkblad({
     );
   }
 
+  const kop = !view.locked && contract.length > 0 ? (
+    <div className="mb-2 flex flex-wrap items-end gap-2" data-testid="vordering-alle">
+      <label className="grid gap-1 text-sm">
+        <span className="text-xs text-muted-foreground">{t("allPercent")}</span>
+        <input
+          className="h-8 w-20 rounded-md border border-[hsl(215_16%_76%)] bg-white px-2 text-sm outline-none focus:border-[hsl(var(--tilo))]"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={100}
+          step={1}
+          value={alleProcent}
+          aria-label={t("allPercent")}
+          data-testid="vordering-alle-waarde"
+          onChange={(event) => setAlleProcent(event.target.value)}
+        />
+      </label>
+      <button
+        type="button"
+        className="inline-flex h-8 items-center justify-center rounded-full bg-[hsl(var(--tilo-deep))] px-3 text-sm font-medium text-white disabled:opacity-60"
+        data-testid="vordering-alle-procenten"
+        disabled={bezig}
+        onClick={() => zetAlle()}
+      >
+        {t("setAll")}
+      </button>
+    </div>
+  ) : null;
   const leeg = contract.length === 0 ? (
     <p className="text-base text-muted-foreground md:text-sm" data-testid="vordering-leeg">
       {view.locked ? t("locked") : t("empty")}
@@ -335,13 +389,14 @@ export function VorderingWerkblad({
   if (samen) {
     return (
       <div className="space-y-4" data-testid="project-vordering" data-locked={view.locked ? "true" : "false"}>
-        {samen({ lijn, contract, leeg, meerwerk, voet })}
+        {samen({ lijn, contract, leeg, meerwerk, voet, kop })}
       </div>
     );
   }
   return (
     <div className="space-y-4" data-testid="project-vordering" data-locked={view.locked ? "true" : "false"}>
       <p className="text-sm text-muted-foreground">{t("lead")}</p>
+      {kop}
       <div className="space-y-2">
         <h3 className="flex items-center gap-2 text-xs font-medium">
           <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />

@@ -210,5 +210,18 @@ describe("vordering op het scherm", () => {
     expect(gevuld).toContain('data-testid="vordering-facturatie"');
     expect(gevuld).toContain("1.714,45");
     expect(gevuld).toContain('hidden=""');
+    expect(gevuld.split('data-testid="vordering-alle-procenten"').length - 1).toBe(1);
+    expect(gevuld).toContain('data-testid="vordering-procent-q:0"');
+
+    const leegContract = html(React.createElement(VorderingWerkblad, {
+      view: { ...view({}), quotes: [] },
+    }));
+    expect(leegContract).not.toContain('data-testid="vordering-alle-procenten"');
+
+    const verloren = html(React.createElement(VorderingWerkblad, {
+      view: { ...view({ "q:0": 40 }), locked: true },
+    }));
+    expect(verloren).not.toContain('data-testid="vordering-alle-procenten"');
+    expect(verloren).toContain('data-testid="vordering-procent-q:0"');
   });
 });
