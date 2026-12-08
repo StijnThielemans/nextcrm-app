@@ -5,6 +5,7 @@ import { zipProjectJson } from "../project-archive";
 import {
   WORKSPACE_STEPS,
   buildRaamstudioPayload,
+  measureLabel,
   nextWindowNumber,
   renameOpeningNumber,
   normalizeDraft,
@@ -82,6 +83,10 @@ describe("RaamStudio workspace file", () => {
     expect(openingStep([], "RENOVATIE")).toBe("grondplan");
     expect(openingStep([], "NIEUWBOUW")).toBe("tekeningen");
     expect(WORKSPACE_STEPS.map((step) => step.id)).toEqual(["tekeningen", "grondplan", "gevels", "maten", "raaminfo"]);
+    expect(measureLabel(undefined)).toBe("???");
+    expect(measureLabel("")).toBe("???");
+    expect(measureLabel("  ")).toBe("???");
+    expect(measureLabel("1460")).toBe("1460");
     expect(suggestedDrawingKind("BA_herbouwen_G_N_VG_Boutens.pdf")).toBe("Gevel");
     expect(suggestedDrawingKind("BA_herbouwen_S_N_AA_Boutens.pdf")).toBe("Snede");
     expect(suggestedDrawingName("BA_herbouwen_G_N_VG_Boutens.pdf")).toBe("Voorgevel");

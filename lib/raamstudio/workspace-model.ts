@@ -61,7 +61,7 @@ export const WORKSPACE_STEPS = [
   { id: "tekeningen", label: "Tekeningen", hint: "Sleep een kader rond een gevel, snede of grondplan en geef het een naam." },
   { id: "grondplan", label: "Grondplan", hint: "Alleen de grondplannen. Links staan de nummers. Klik op een grondplan om het volgende nummer te zetten." },
   { id: "gevels", label: "Gevels", hint: "Alleen gevels en snedes. Kies links een nummer van het grondplan en klik op de tekening." },
-  { id: "maten", label: "Maten", hint: "Breedte van het grondplan, hoogte van de gevel. Een lege maat is niet gevonden." },
+  { id: "maten", label: "Maten", hint: "Breedte onder het raam, hoogte ernaast. ??? vul je zelf in." },
   { id: "raaminfo", label: "Raaminfo", hint: "Kies bovenaan een catalogus en zet een stuk op de gevel. Dezelfde mag vaker. Sleep het label." },
 ] as const;
 
@@ -84,6 +84,12 @@ export type WorkspaceOpening = {
 };
 export type WorkspaceFacade = { planName: string; number: string; page?: number; x?: number; y?: number };
 export type WorkspaceSize = { number: string; orientation: "width" | "height"; valueMm: string };
+
+/** Label under or beside a window. A saved manual value stays. An empty one is ???, never a guessed figure. */
+export function measureLabel(saved: string | undefined): string {
+  const value = (saved ?? "").trim();
+  return value || "???";
+}
 /** Offset of a measure label from the window, as a fraction of the clip. Absent means the default place. */
 export type WorkspaceMeasurePlace = { number: string; orientation: "width" | "height"; dx: number; dy: number };
 export type WorkspaceRaaminfo = { number: string; category: string; text: string };
