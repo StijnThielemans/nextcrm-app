@@ -15,6 +15,11 @@ import type { StaatLijn, VorderingView } from "@/lib/projectleiding/vordering";
 const column = "flex min-w-0 flex-col gap-1";
 const heading = "text-[11px] font-medium text-muted-foreground";
 const emptyBox = "flex min-h-24 items-center justify-center rounded-md border border-dashed border-[hsl(215_16%_76%)] px-2 py-3 text-center text-[11px] text-muted-foreground";
+const columnCompact = "flex w-16 min-w-12 shrink flex-col gap-0.5";
+const noteCompact = "flex w-36 min-w-28 shrink flex-col gap-0.5";
+const headingCompact = "line-clamp-2 text-[10px] font-medium leading-tight text-muted-foreground";
+const emptyCompact = "flex h-14 items-center justify-center overflow-hidden rounded border border-dashed border-[hsl(215_16%_76%)] px-0.5 text-center text-[10px] leading-tight text-muted-foreground";
+const thumb = "block h-14 w-auto max-h-14 max-w-full rounded border bg-white object-contain";
 
 function planSrc(picture: FichePicture): string {
   const params = new URLSearchParams({
@@ -106,11 +111,13 @@ function PlanColumn({
   testId,
   picture,
   empty,
+  compact = false,
 }: {
   title: string;
   testId: string;
   picture: FichePicture | null;
   empty: string;
+  compact?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const key = picture ? `${picture.documentId}:${picture.page}:${picture.clip.x}:${picture.clip.y}:${picture.clip.w}:${picture.clip.h}` : "";
@@ -120,10 +127,10 @@ function PlanColumn({
   }, [key]);
 
   return (
-    <div className={column} data-testid={testId} data-empty={picture && !failed ? "false" : "true"}>
-      <h3 className={heading}>{title}</h3>
+    <div className={compact ? columnCompact : column} data-testid={testId} data-empty={picture && !failed ? "false" : "true"}>
+      <h3 className={compact ? headingCompact : heading} title={title}>{title}</h3>
       {!picture || failed ? (
-        <p className={emptyBox}>{failed ? "De tekening kon niet worden getoond." : empty}</p>
+        <p className={compact ? emptyCompact : emptyBox}>{failed ? "De tekening kon niet worden getoond." : empty}</p>
       ) : (
         <div ref={frame.frameRef} className="relative max-w-full self-start">
           {/* The crop is a slice of the plan stored on the dossier. */}
@@ -132,7 +139,7 @@ function PlanColumn({
             ref={frame.imgRef}
             src={planSrc(picture)}
             alt={title}
-            className="block h-auto max-h-72 w-auto max-w-full rounded border bg-white"
+            className={compact ? thumb : "block h-auto max-h-72 w-auto max-w-full rounded border bg-white"}
             onLoad={() => frame.measure()}
             onError={() => setFailed(true)}
           />
@@ -155,11 +162,13 @@ function PhotoColumn({
   testId,
   photo,
   empty,
+  compact = false,
 }: {
   title: string;
   testId: string;
   photo: FichePhoto | null;
   empty: string;
+  compact?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -167,15 +176,15 @@ function PhotoColumn({
   }, [photo?.url]);
 
   return (
-    <div className={column} data-testid={testId} data-empty={photo && !failed ? "false" : "true"}>
-      <h3 className={heading}>{title}</h3>
+    <div className={compact ? columnCompact : column} data-testid={testId} data-empty={photo && !failed ? "false" : "true"}>
+      <h3 className={compact ? headingCompact : heading} title={title}>{title}</h3>
       {!photo || failed ? (
-        <p className={emptyBox}>{empty}</p>
+        <p className={compact ? emptyCompact : emptyBox}>{empty}</p>
       ) : (
         <PhotoWithNumbers
           src={photo.url}
           alt={photo.name}
-          maxHeightClass="max-h-72"
+          maxHeightClass={compact ? "max-h-14" : "max-h-72"}
           badgeTestId="raamfiche-photo-number"
           onError={() => setFailed(true)}
           marks={photo.marks.flatMap((mark) => {
@@ -196,30 +205,21 @@ function PhotoColumn({
   );
 }
 
-function PartTitle({ children }: { children: string }) {
-  return (
-    <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
-      <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-      {children}
-    </h3>
-  );
-}
-
-function PositieKnipsel({ projectId, line }: { projectId: string; line: StaatLijn }) {
+function PositieKnipsel({ projectId, line, compact = false }: { projectId: string; line: StaatLijn; compact?: boolean }) {
   const [failed, setFailed] = useState(false);
   if (!line.pdfId || !line.positionId) return null;
   return (
-    <div className={column} data-testid="raam-knipsel" data-number={line.nummer}>
-      <h3 className={heading}>Foto of knipsel</h3>
+    <div className={compact ? columnCompact : column} data-testid="raam-knipsel" data-number={line.nummer}>
+      <h3 className={compact ? headingCompact : heading} title="Foto of knipsel">Foto of knipsel</h3>
       {failed ? (
-        <p className="whitespace-pre-wrap text-[13px] text-muted-foreground">{line.tekst || "De tekening kon niet worden getoond."}</p>
+        <p className={compact ? "line-clamp-3 text-[10px] leading-tight text-muted-foreground" : "whitespace-pre-wrap text-[13px] text-muted-foreground"}>{line.tekst || "De tekening kon niet worden getoond."}</p>
       ) : (
         // The crop is the window drawing already on the won quote.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={`/api/crm/dossiers/${projectId}/quotes/${line.pdfId}/positions/${line.positionId}/image`}
           alt={line.titel || line.nummer}
-          className="block h-auto max-h-72 w-auto max-w-full rounded border bg-white"
+          className={compact ? thumb : "block h-auto max-h-72 w-auto max-w-full rounded border bg-white"}
           onError={() => setFailed(true)}
         />
       )}
@@ -232,28 +232,34 @@ function FicheVelden({
   renovation,
   projectId,
   locked,
+  compact = false,
 }: {
   fiche: Raamfiche;
   renovation: boolean;
   projectId: string;
   locked: boolean;
+  compact?: boolean;
 }) {
   return (
-    <div className={`grid w-full grid-cols-1 gap-3 ${renovation ? "xl:grid-cols-4" : "xl:grid-cols-6"}`} data-testid="raamfiche-velden">
+    <div
+      className={compact ? "contents" : `grid w-full grid-cols-1 gap-3 ${renovation ? "xl:grid-cols-4" : "xl:grid-cols-6"}`}
+      data-testid="raamfiche-velden"
+      data-compact={compact ? "true" : undefined}
+    >
       {renovation ? (
         <>
-          <PhotoColumn title="Foto calculatie" testId="raamfiche-calculatie" photo={fiche.calculatiePhoto} empty="Geen foto calculatie" />
-          <PhotoColumn title="Foto projectleiding" testId="raamfiche-project" photo={fiche.projectPhoto} empty="Geen foto projectleiding" />
+          <PhotoColumn title="Foto calculatie" testId="raamfiche-calculatie" photo={fiche.calculatiePhoto} empty="Geen foto calculatie" compact={compact} />
+          <PhotoColumn title="Foto projectleiding" testId="raamfiche-project" photo={fiche.projectPhoto} empty="Geen foto projectleiding" compact={compact} />
         </>
       ) : (
         <>
-          <PlanColumn title="Situering op het grondplan" testId="raamfiche-situering" picture={fiche.situering} empty="Geen grondplan" />
-          <PlanColumn title="Detail op het grondplan" testId="raamfiche-detail" picture={fiche.detail} empty="Geen detail" />
-          <PlanColumn title="Gevel/snede" testId="raamfiche-facade" picture={fiche.facade} empty="Geen gevel of snede" />
-          <PhotoColumn title="Werffoto met nummer" testId="raamfiche-photo" photo={fiche.photo} empty="Geen werffoto met dit nummer" />
+          <PlanColumn title="Situering op het grondplan" testId="raamfiche-situering" picture={fiche.situering} empty="Geen grondplan" compact={compact} />
+          <PlanColumn title="Detail op het grondplan" testId="raamfiche-detail" picture={fiche.detail} empty="Geen detail" compact={compact} />
+          <PlanColumn title="Gevel/snede" testId="raamfiche-facade" picture={fiche.facade} empty="Geen gevel of snede" compact={compact} />
+          <PhotoColumn title="Werffoto met nummer" testId="raamfiche-photo" photo={fiche.photo} empty="Geen werffoto met dit nummer" compact={compact} />
         </>
       )}
-      <NoteColumn fiche={fiche} projectId={projectId} locked={locked} />
+      <NoteColumn fiche={fiche} projectId={projectId} locked={locked} compact={compact} />
     </div>
   );
 }
@@ -262,10 +268,12 @@ function NoteColumn({
   fiche,
   projectId,
   locked,
+  compact = false,
 }: {
   fiche: Raamfiche;
   projectId: string;
   locked: boolean;
+  compact?: boolean;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(fiche.note);
@@ -289,14 +297,16 @@ function NoteColumn({
   }
 
   return (
-    <div className={column} data-testid="raamfiche-note">
-      <h3 className={heading}>Opmerking</h3>
+    <div className={compact ? noteCompact : column} data-testid="raamfiche-note">
+      <h3 className={compact ? headingCompact : heading}>Opmerking</h3>
       <textarea
         value={draft}
         maxLength={4000}
         disabled={locked || busy}
         data-testid="raamfiche-note-input"
-        className="min-h-28 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 py-1 text-[13px] outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60"
+        className={compact
+          ? "h-8 min-h-8 w-full resize-y overflow-auto rounded border border-[hsl(215_16%_76%)] bg-transparent px-1.5 py-1 text-[12px] outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60"
+          : "min-h-28 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 py-1 text-[13px] outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60"}
         onChange={(event) => setDraft(event.target.value)}
       />
       <button
@@ -619,13 +629,14 @@ export function Raamfiches({
       {vordering ? (
         <VorderingWerkblad
           view={vordering}
+          kleinFiguur
           samen={({ lijn, contract, leeg, meerwerk, voet }) => {
             const numbers = ramenNummers(board.fiches, checklist, contract);
             const ficheLabel = "Raamfiches";
             const checkLabel = "Checklist na plaatsing";
             const vordLabel = "Vordering";
             return (
-              <div className="space-y-4" data-testid="ramen-samen">
+              <div className="space-y-0" data-testid="ramen-samen">
                 {numbers.length === 0 ? (
                   <p className="text-[13px] text-muted-foreground" data-testid="raamfiches-empty">{message ?? "Nog geen raamnummers op dit project."}</p>
                 ) : numbers.map((number) => {
@@ -635,47 +646,39 @@ export function Raamfiches({
                   const lines = contract.filter((line) => line.nummer.trim() === number);
                   const knipsels = lines.filter((line) => line.pdfId && line.positionId);
                   return (
-                    <article key={number} className="space-y-3 border-t border-[hsl(215_14%_88%)] pt-3" data-testid="raam-lijn" data-number={number}>
-                      <h3 className="text-sm font-medium">{number}</h3>
-                      <div data-part="fiche">
-                        <PartTitle>{ficheLabel}</PartTitle>
-                        {item ? <FicheVelden fiche={item} renovation={renovation} projectId={projectId} locked={locked} /> : null}
-                        {knipsels.length > 0 ? (
-                          <div className="mt-3 flex flex-wrap gap-3">
-                            {knipsels.map((line) => <PositieKnipsel key={line.key} projectId={projectId} line={line} />)}
-                          </div>
-                        ) : null}
+                    <article key={number} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-[hsl(215_14%_88%)] py-1 xl:flex-nowrap" data-testid="raam-lijn" data-number={number}>
+                      <h3 className="w-12 shrink-0 text-sm font-medium">{number}</h3>
+                      <div className="contents" data-part="fiche">
+                        <span className="sr-only">{ficheLabel}</span>
+                        {item ? <FicheVelden fiche={item} renovation={renovation} projectId={projectId} locked={locked} compact /> : null}
+                        {knipsels.map((line) => <PositieKnipsel key={line.key} projectId={projectId} line={line} compact />)}
                         {!item && knipsels.length === 0 ? <p className="text-[13px] text-muted-foreground">—</p> : null}
                       </div>
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        <div data-part="checklist">
-                          <PartTitle>{checkLabel}</PartTitle>
-                          <div className="grid items-center gap-2 md:grid-cols-[4.5rem_minmax(0,1fr)]" data-testid="checklist-row" data-number={number}>
-                            <label className="flex items-center gap-1.5 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={shown.ok}
-                                disabled={locked || checklistBusy}
-                                data-testid="checklist-ok"
-                                onChange={(event) => zetChecklistRij(number, { ok: event.target.checked })}
-                              />
-                              OK
-                            </label>
-                            <input
-                              value={shown.notes}
-                              maxLength={2000}
-                              disabled={locked || checklistBusy}
-                              placeholder="Opmerking"
-                              data-testid="checklist-note"
-                              className="h-8 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60"
-                              onChange={(event) => zetChecklistRij(number, { notes: event.target.value })}
-                            />
-                          </div>
-                        </div>
-                        <div data-part="vordering">
-                          <PartTitle>{vordLabel}</PartTitle>
-                          {lines.length > 0 ? <div className="space-y-2">{lines.map(lijn)}</div> : <p className="text-[13px] text-muted-foreground">—</p>}
-                        </div>
+                      <div className="flex min-w-[9rem] max-w-full shrink flex-wrap items-center gap-1.5 xl:w-48 xl:flex-nowrap" data-part="checklist" data-testid="checklist-row" data-number={number}>
+                        <span className="sr-only">{checkLabel}</span>
+                        <label className="flex items-center gap-1.5 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={shown.ok}
+                            disabled={locked || checklistBusy}
+                            data-testid="checklist-ok"
+                            onChange={(event) => zetChecklistRij(number, { ok: event.target.checked })}
+                          />
+                          OK
+                        </label>
+                        <input
+                          value={shown.notes}
+                          maxLength={2000}
+                          disabled={locked || checklistBusy}
+                          placeholder="Opmerking"
+                          data-testid="checklist-note"
+                          className="h-8 min-w-[7rem] flex-1 rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-sm outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60"
+                          onChange={(event) => zetChecklistRij(number, { notes: event.target.value })}
+                        />
+                      </div>
+                      <div className="min-w-[10rem] max-w-full shrink xl:w-56" data-part="vordering">
+                        <span className="sr-only">{vordLabel}</span>
+                        {lines.length > 0 ? <div className="space-y-1">{lines.map(lijn)}</div> : <p className="text-[13px] text-muted-foreground">—</p>}
                       </div>
                     </article>
                   );

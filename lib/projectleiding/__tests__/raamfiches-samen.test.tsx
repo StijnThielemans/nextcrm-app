@@ -190,4 +190,40 @@ describe("samengevoegde raamlijn", () => {
     expect(part(renovatie, "11", "checklist")).toContain('data-testid="checklist-note"');
     expect(part(renovatie, "11", "vordering")).toContain('data-testid="vordering-procent-quote-1:0"');
   });
+
+  it("zet fiche, knipsel, checklist en vordering van één positie op één rij", () => {
+    const markup = html([fiche("11", true)]);
+    const marker = markup.indexOf('data-testid="raam-lijn"');
+    const open = markup.slice(markup.lastIndexOf("<article", marker), markup.indexOf(">", marker) + 1);
+    expect(open).toContain("flex-wrap");
+    expect(open).toContain("xl:flex-nowrap");
+    const fichePart = part(markup, "11", "fiche");
+    expect(fichePart).toContain('data-compact="true"');
+    for (const label of NIEUWBOUW_VELDEN) expect(fichePart).toContain(label);
+    expect(fichePart).toContain('data-testid="raamfiche-note"');
+    expect(fichePart).toContain('data-testid="raamfiche-save"');
+    expect(fichePart).toContain("dorpel");
+    expect(fichePart).toContain('data-testid="raam-knipsel"');
+    expect(fichePart).toContain("max-h-14");
+    expect(fichePart).not.toContain("max-h-72");
+    const checkPart = part(markup, "11", "checklist");
+    expect(checkPart).toContain('data-testid="checklist-ok"');
+    expect(checkPart).toContain("checked");
+    expect(checkPart).toContain('data-testid="checklist-note"');
+    expect(checkPart).toContain("nakijken");
+    const vordPart = part(markup, "11", "vordering");
+    expect(vordPart).toContain('data-testid="vordering-procent-quote-1:0"');
+    expect(vordPart).toContain("1.160,09");
+    expect(vordPart).toContain('data-figuur="klein"');
+    expect(vordPart).toContain("max-h-12");
+    expect(vordPart).not.toContain("max-h-72");
+    expect(markup).toContain('data-testid="checklist-save"');
+
+    const renovatie = html([fiche("11", false)], "renovatie");
+    const ficheRenovatie = part(renovatie, "11", "fiche");
+    expect(ficheRenovatie).toContain('data-compact="true"');
+    for (const label of RENOVATIE_VELDEN) expect(ficheRenovatie).toContain(label);
+    for (const label of NIEUWBOUW_VELDEN) expect(ficheRenovatie).not.toContain(label);
+    expect(part(renovatie, "11", "vordering")).toContain("max-h-12");
+  });
 });
