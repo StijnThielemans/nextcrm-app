@@ -26,6 +26,10 @@ const ACCEPTED_TYPES: Record<string, string[]> = {
   "image/heif": [".heif"],
   "application/msword": [".doc"],
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+  "application/vnd.ms-excel": [".xls"],
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+  "message/rfc822": [".eml"],
+  "application/vnd.ms-outlook": [".msg"],
   "text/plain": [".txt"],
 };
 
@@ -198,7 +202,7 @@ export function BulkUploadModal({ accountId }: BulkUploadModalProps) {
           <input {...getInputProps()} />
           <p className="font-medium">Drop files here or click to browse</p>
           <p className="text-sm text-muted-foreground mt-1">
-            PDF, DOCX, DOC, TXT, Images — up to 64MB each
+            PDF, DOCX, DOC, XLS, XLSX, EML, MSG, TXT, Images — up to 64MB each
           </p>
         </div>
 

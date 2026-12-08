@@ -365,7 +365,7 @@ export function DossierFiles({
             className="sr-only"
             type="file"
             multiple
-            accept="application/pdf,image/*,.heic,.heif,image/heic,image/heif,.doc,.docx,.txt"
+            accept="application/pdf,image/*,.heic,.heif,image/heic,image/heif,.doc,.docx,.txt,.xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.eml,.msg,message/rfc822,application/vnd.ms-outlook"
             onChange={(event) => {
               queueFiles(event.target.files);
               event.target.value = "";
