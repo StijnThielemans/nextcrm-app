@@ -86,7 +86,7 @@ function expand(node: unknown): unknown {
   const el = node as El;
   if (typeof el.type === "function") {
     const name = (el.type as { name?: string }).name;
-    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock" || name === "ProjectInhoud" || name === "ProjectFactuur" || name === "ProjectIdentity" || name === "ReadRow") {
+    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock" || name === "ProjectInhoud" || name === "ProjectFactuur" || name === "ProjectIdentity" || name === "ReadRow" || name === "GridValue" || name === "DossierPlanningAppointments" || name === "ServiceDossierBlock" || name === "PlanningWorkDays" || name === "WorkDayField" || name === "Choice" || name === "TextField" || name === "Flag") {
       if (name === "ProjectDossierFields") resetHooks();
       return expand((el.type as (props: unknown) => unknown)(el.props));
     }
@@ -304,6 +304,104 @@ describe("project dossier blocks", () => {
     expect(textOf(remark)).toContain("—");
     expect(find(tree, (props) => props["data-testid"] === "facturatie-flow")).toBeUndefined();
     expect(sectionIds).not.toContain("project-section-notities");
+  });
+
+  it("keeps Plaatsing, Planning and Dienst na verkoop in one subdivided bar", async () => {
+    const sample = project();
+    const raw = await ProjectScreen({
+      project: sample,
+      tasks: [],
+      assignees: [],
+      currentUserId: "user-1",
+    });
+    const tree = expand(raw);
+    const bar = find(tree, (props) => props["data-testid"] === "project-execution-bar");
+    expect(String(bar?.props.className)).toContain("tilo-frame");
+    expect(String(bar?.props.className)).toContain("overflow-hidden");
+
+    const frames: string[] = [];
+    walk(bar, (el) => {
+      if (String(el.props.className ?? "").split(/\s+/).includes("tilo-frame")) {
+        frames.push(String(el.props["data-testid"] ?? ""));
+      }
+    });
+    expect(frames).toEqual(["project-execution-bar"]);
+
+    const split = find(bar, (props) => String(props.className ?? "").includes("xl:grid-cols-2"));
+    expect(String(split?.props.className)).toContain("gap-px");
+    expect(find(split, (props) => props["data-testid"] === "project-part-plaatsing")).toBeDefined();
+    expect(find(split, (props) => props["data-testid"] === "project-part-planning")).toBeDefined();
+    expect(find(split, (props) => props["data-testid"] === "project-part-service")).toBeUndefined();
+    const servicePart = find(bar, (props) => props["data-testid"] === "project-part-service");
+    expect(servicePart).toBeDefined();
+
+    const fields: string[] = [];
+    walk(bar, (el) => {
+      const field = el.props["data-field"];
+      if (typeof field === "string") fields.push(field);
+    });
+    expect(fields).toEqual(expect.arrayContaining([
+      "installation-date",
+      "installation-crew",
+      "truck",
+      "parking-ban",
+      "aerial-platform",
+      "spider",
+      "moving-lift",
+      "finishes",
+      "traffic-signs",
+      "work-days-chassis",
+      "work-days-glass",
+      "plan-start-chassis",
+      "plan-end-chassis",
+      "plan-start-glass",
+      "plan-end-glass",
+    ]));
+    expect(find(bar, (props) => props["data-testid"] === "project-appointments")).toBeDefined();
+    expect(textOf(bar)).toContain("Afspraken");
+    expect(textOf(bar)).toContain("Folies kleven");
+    expect(textOf(bar)).toContain("Afkitten");
+    expect(textOf(bar)).toContain("Alarmcontacten");
+    const service = find(bar, (props) => props["data-testid"] === "service-dossier-block");
+    expect(String(service?.props.className ?? "")).not.toContain("tilo-frame");
+    const serviceText = textOf(service);
+    expect(serviceText).toContain("Dienst na verkoop");
+    expect(serviceText).toContain("Nieuw dossier dienst na verkoop");
+    expect(serviceText).toContain("Nummer");
+    expect(serviceText).toContain("Melding");
+    expect(serviceText).toContain("Status");
+    expect(serviceText).toContain("Volgende actie");
+    expect(serviceText).toContain("Geplande afspraak");
+    expect(serviceText).toContain("Nog geen servicedossier.");
+
+    function findNamed(node: unknown, name: string, seen = new Set<unknown>()): El | undefined {
+      if (node == null || typeof node !== "object" || seen.has(node)) return undefined;
+      seen.add(node);
+      if (Array.isArray(node)) {
+        for (const item of node) {
+          const found = findNamed(item, name, seen);
+          if (found) return found;
+        }
+        return undefined;
+      }
+      if ("type" in node && "props" in node) {
+        const el = node as El;
+        if (typeof el.type === "function" && (el.type as { name?: string }).name === name) return el;
+        return findNamed(el.props, name, seen);
+      }
+      for (const value of Object.values(node as Record<string, unknown>)) {
+        const found = findNamed(value, name, seen);
+        if (found) return found;
+      }
+      return undefined;
+    }
+    const serviceBlock = findNamed(raw, "ServiceDossierBlock");
+    expect(serviceBlock?.props.bare).toBe(true);
+    expect(serviceBlock?.props.newHref).toBe("/dienst-na-verkoop/dossiers/nieuw?project=p1&origin=site");
+    expect(serviceBlock?.props.rows).toEqual([]);
+    expect(findNamed(raw, "DossierPlanningAppointments")?.props.bare).toBe(true);
+    expect(find(tree, (props) => props["data-testid"] === "project-section-raamfiches")).toBeDefined();
+    expect(find(bar, (props) => props["data-testid"] === "project-section-raamfiches")).toBeUndefined();
   });
 
   it("locks only a lost project and still passes the saved material rows", async () => {

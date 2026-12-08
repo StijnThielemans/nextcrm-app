@@ -5,19 +5,23 @@ export function ServiceDossierBlock({
   rows,
   openCount,
   newHref,
+  bare = false,
 }: {
   rows: ServiceRow[];
   openCount: number;
   newHref: string;
+  /** Drop the own frame when this block sits in a shared bar. Title, table and link stay. */
+  bare?: boolean;
 }) {
+  const Heading = bare ? "h3" : "h2";
   return (
-    <section className="tilo-frame p-3 text-sm" data-testid="service-dossier-block">
+    <section className={bare ? "min-w-0 text-sm" : "tilo-frame p-3 text-sm"} data-testid="service-dossier-block">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-medium">
+        <Heading className={`flex items-center gap-2 font-medium ${bare ? "text-xs" : "text-sm"}`}>
           <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
           Dienst na verkoop
           <span className="text-muted-foreground">· {openCount} open</span>
-        </h2>
+        </Heading>
         <Link href={newHref} className="text-sm underline underline-offset-4">
           + Nieuw dossier dienst na verkoop
         </Link>
