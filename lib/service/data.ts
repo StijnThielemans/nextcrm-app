@@ -33,6 +33,7 @@ import {
   approvalKey,
   assertProjectCustomer,
   brusselsToday,
+  executionProjectClosed,
   formatDuration,
   interventionAddress,
   isOpenStatus,
@@ -126,8 +127,6 @@ export type ProjectHit = {
   country: string | null;
   closed: boolean;
 };
-
-const CLOSED_PROJECT = new Set(["VERLOREN", "GEWONNEN"]);
 
 export type ServiceRow = {
   id: string;
@@ -344,7 +343,7 @@ export async function searchProjects(user: AuthzUser, rawQuery: string): Promise
       postalCode: row.project_postal_code,
       city: row.project_city,
       country: row.project_country,
-      closed: CLOSED_PROJECT.has(row.dossier_status ?? ""),
+      closed: executionProjectClosed(row.dossier_status),
     }];
   });
 }
@@ -1380,7 +1379,7 @@ export async function loadNewDossierContext(user: AuthzUser, query: {
         postalCode: row.project_postal_code,
         city: row.project_city,
         country: row.project_country,
-        closed: CLOSED_PROJECT.has(row.dossier_status ?? ""),
+        closed: executionProjectClosed(row.dossier_status),
       };
     } catch (error) {
       if (!(error instanceof ServiceError)) throw error;

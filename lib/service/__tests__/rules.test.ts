@@ -4,6 +4,7 @@ import {
   approvalDecision,
   approvalKey,
   assertProjectCustomer,
+  executionProjectClosed,
   formatDuration,
   isOpenStatus,
   matchesBucket,
@@ -27,6 +28,12 @@ describe("dienst na verkoop rules", () => {
     expect(statusAfterApproval("GEPLAND")).toBe("GEPLAND");
     expect(isOpenStatus("TE_BEOORDELEN")).toBe(true);
     expect(isOpenStatus("AFGEROND")).toBe(false);
+  });
+
+  it("keeps a won execution project open in the service picker", () => {
+    expect(executionProjectClosed("GEWONNEN")).toBe(false);
+    expect(executionProjectClosed("VERLOREN")).toBe(true);
+    expect(executionProjectClosed(null)).toBe(false);
   });
 
   it("refuses a project that belongs to another customer", () => {
