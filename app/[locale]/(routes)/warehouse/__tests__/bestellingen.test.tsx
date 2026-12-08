@@ -19,7 +19,7 @@ jest.mock("@/actions/crm/projectleiding/order-follow", () => ({
   saveOrderDeliveryDateAction: jest.fn(),
 }));
 
-import { WarehouseOrders } from "../WarehouseOrders";
+import { WarehouseOrders, WarehouseOrdersList, warehouseProjectsMatchingWerf } from "../WarehouseOrders";
 
 const bestelling = "11111111-1111-4111-8111-111111111111";
 const confirmation = "22222222-2222-4222-8222-222222222222";
@@ -57,6 +57,48 @@ describe("Warehouse bestellingen", () => {
     expect(html).toContain("bevestiging.pdf");
     expect(html).toContain("leverbon.pdf");
     expect(html).toContain("Sleep een bestelling in Bestanden.");
+    const windows = html.match(/<details\b[^>]*>/g) ?? [];
+    expect(windows).toHaveLength(2);
+    for (const tag of windows) {
+      expect(tag).not.toMatch(/\sopen(?:[\s=/>]|$)/);
+    }
+  });
+
+  it("starts closed and filters the list on the werf name", () => {
+    const other: WarehouseProjectOrders = {
+      ...project,
+      id: "proj-2",
+      projectNumber: "1000000127",
+      name: "Nieuwbouw Hal",
+      customerName: "Renovatie",
+      documents: [],
+    };
+    const projects = [project, other];
+
+    expect(warehouseProjectsMatchingWerf(projects, "Renovatie").map((item) => item.id)).toEqual(["proj-1"]);
+    expect(warehouseProjectsMatchingWerf(projects, "hal").map((item) => item.id)).toEqual(["proj-2"]);
+    expect(warehouseProjectsMatchingWerf(projects, "1000000127").map((item) => item.id)).toEqual(["proj-2"]);
+    expect(warehouseProjectsMatchingWerf(projects, "   ")).toHaveLength(2);
+    expect(warehouseProjectsMatchingWerf(projects, "onbekend")).toEqual([]);
+
+    const filtered = renderToStaticMarkup(<WarehouseOrdersList projects={projects} query="Renovatie" />);
+    const windows = filtered.match(/<details\b[^>]*>/g) ?? [];
+    expect(windows).toHaveLength(1);
+    for (const tag of windows) {
+      expect(tag).not.toMatch(/\sopen(?:[\s=/>]|$)/);
+    }
+    expect(filtered).toContain('data-werf="Renovatie"');
+    expect(filtered).not.toContain('data-werf="Nieuwbouw Hal"');
+    expect(filtered).toContain('data-testid="warehouse-werf-search"');
+    expect(filtered).toContain('value="Renovatie"');
+    expect(filtered).toContain("Bestelling");
+    expect(filtered).toContain("Orderbevestiging");
+    expect(filtered).toContain("Leverbonnen");
+
+    const closed = renderToStaticMarkup(<WarehouseOrders projects={projects} />);
+    expect(closed.match(/<details\b[^>]*>/g)).toHaveLength(2);
+    expect(closed).not.toMatch(/<details\b[^>]*\sopen[\s=/>]/);
+    expect(closed).toContain("Zoek werf");
   });
 });
 
