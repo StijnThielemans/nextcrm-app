@@ -85,11 +85,13 @@ function DocumentFileLine({
   const [orderLink, setOrderLink] = useState("");
   const prefix = documentOrderPrefix(doc, documents);
   const bestellingen = documents.filter((file) => file.category === "BESTELLINGEN");
+  const bevestigingen = documents.filter((file) => file.category === "ORDERBEVESTIGING");
   const filingDecision = orderUploadDecision({
     category: pendingCategory,
     supplier,
     orderLink,
     bestellingIds: bestellingen.map((file) => file.id),
+    confirmationIds: bevestigingen.map((file) => file.id),
   });
 
   return (
@@ -100,7 +102,7 @@ function DocumentFileLine({
           <span
             className="font-medium"
             data-order-supplier={doc.category === "BESTELLINGEN" ? prefix : undefined}
-            data-order-link={doc.category === "ORDERBEVESTIGING" ? (doc.orderLink ?? "") : undefined}
+            data-order-link={doc.category === "ORDERBEVESTIGING" || doc.category === "LEVERBONNEN" ? (doc.orderLink ?? "") : undefined}
           >
             {prefix}{" "}
           </span>
@@ -150,7 +152,7 @@ function DocumentFileLine({
                     setPendingCategory("");
                     return;
                   }
-                  if (next === "BESTELLINGEN" || next === "ORDERBEVESTIGING") {
+                  if (next === "BESTELLINGEN" || next === "ORDERBEVESTIGING" || next === "LEVERBONNEN") {
                     setPendingCategory(next);
                     setSupplier("");
                     setOrderLink("");
@@ -200,6 +202,24 @@ function DocumentFileLine({
                     <option key={order.id} value={order.id}>{[order.supplier, order.name].filter(Boolean).join(" ")}</option>
                   ))}
                   <option value={LOS_BESTELD}>{LOS_BESTELD_LABEL}</option>
+                </select>
+              </label>
+            ) : null}
+            {pendingCategory === "LEVERBONNEN" ? (
+              <label className="block space-y-1 text-sm">
+                <span>Orderbevestiging</span>
+                <select
+                  aria-label="Orderbevestiging"
+                  data-testid="delivery-note-link"
+                  className="flex h-8 w-full rounded-md border bg-transparent px-2 text-xs"
+                  value={orderLink}
+                  disabled={busy}
+                  onChange={(event) => setOrderLink(event.target.value)}
+                >
+                  <option value="">Koppel aan een orderbevestiging</option>
+                  {bevestigingen.map((file) => (
+                    <option key={file.id} value={file.id}>{file.name}</option>
+                  ))}
                 </select>
               </label>
             ) : null}
@@ -426,11 +446,13 @@ export function DossierFiles({
   }
 
   const bestellingen = documents.filter((file) => file.category === "BESTELLINGEN");
+  const bevestigingen = documents.filter((file) => file.category === "ORDERBEVESTIGING");
   const uploadDecision = orderUploadDecision({
     category,
     supplier,
     orderLink,
     bestellingIds: bestellingen.map((file) => file.id),
+    confirmationIds: bevestigingen.map((file) => file.id),
   });
 
   async function storeQueued() {
@@ -440,6 +462,7 @@ export function DossierFiles({
       supplier,
       orderLink,
       bestellingIds: documents.filter((file) => file.category === "BESTELLINGEN").map((file) => file.id),
+      confirmationIds: documents.filter((file) => file.category === "ORDERBEVESTIGING").map((file) => file.id),
     });
     if (files.length === 0 || !category || !decision.upload) {
       if (category && !decision.upload) setError(orderUploadMessage(decision.reason));
@@ -571,6 +594,23 @@ export function DossierFiles({
                   <option key={order.id} value={order.id}>{[order.supplier, order.name].filter(Boolean).join(" ")}</option>
                 ))}
                 <option value={LOS_BESTELD}>{LOS_BESTELD_LABEL}</option>
+              </select>
+            </label>
+          ) : null}
+          {category === "LEVERBONNEN" ? (
+            <label className="block space-y-1 text-sm">
+              <span>Orderbevestiging</span>
+              <select
+                aria-label="Orderbevestiging"
+                data-testid="delivery-note-link"
+                className="flex h-9 w-full rounded-md border bg-transparent px-2"
+                value={orderLink}
+                onChange={(event) => setOrderLink(event.target.value)}
+              >
+                <option value="">Koppel aan een orderbevestiging</option>
+                {bevestigingen.map((file) => (
+                  <option key={file.id} value={file.id}>{file.name}</option>
+                ))}
               </select>
             </label>
           ) : null}

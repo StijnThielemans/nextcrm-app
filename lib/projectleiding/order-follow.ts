@@ -20,7 +20,12 @@ const MONTHS: Record<string, number> = {
   december: 12,
 };
 
-const LEVERING = /lever(?:ing|datum|tijd)|aflever|delivery/i;
+/** Verwachte leverdatum or Voorziene leverdatum. Other dates in the PDF are not used. */
+const VERWACHTE_LEVERDATUM = /\b(?:verwachte|voorziene)\s+leverdatum\b/i;
+/** Totaal excl. btw, including “totaal excl BTW”, “excl. btw” and “exclusief btw”. */
+const TOTAAL_EXCL_BTW = /\btotaal\s+(?:exclusief|excl\.?)\s*btw\b/i;
+const EXCL_BTW = /\b(?:exclusief|excl\.?)\s*btw\b/i;
+const INCL_BTW = /\b(?:inclusief|incl\.?)\s*btw\b/i;
 
 export type OrderFollowFile = {
   id: string;
@@ -32,18 +37,26 @@ export type OrderFollowFile = {
   orderLink?: string | null;
   pdfDate?: string | null;
   pdfPrice?: string | null;
+  /** Day the bestelling was filed. Absent means the box shows no sent date. */
+  sentDate?: string | null;
 };
 
 export type OrderFollowRow = {
   id: string;
   name: string;
-  kind: "Bestelling" | "Orderbevestiging";
+  kind: "Bestelling" | "Orderbevestiging" | "Leverbon";
   status: "SENT" | "DELIVERED" | null;
   deliveryDate: string | null;
   supplier: OrderSupplier | null;
   orderLink: string | null;
   pdfDate: string | null;
   pdfPrice: string | null;
+  sentDate: string | null;
+};
+
+export type OrderFollowSlot = {
+  row: OrderFollowRow | null;
+  notes: OrderFollowRow[];
 };
 
 export type OrderFollowGroup = {
@@ -51,7 +64,7 @@ export type OrderFollowGroup = {
   supplier: OrderSupplier | null;
   loose: boolean;
   order: OrderFollowRow | null;
-  confirmations: OrderFollowRow[];
+  confirmations: OrderFollowSlot[];
 };
 
 export function isDeliveryDate(value: string | null | undefined): value is string {
@@ -79,6 +92,26 @@ function tagString(tags: unknown, key: string): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+/** Calendar day in Europe/Brussels. */
+export function filingDay(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Brussels",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+/** Stored sent day, or the day the file was created. Nothing is filled in when both are missing. */
+export function bestellingSentDate(stored: string | null | undefined, createdAt?: Date | string | null): string | null {
+  if (isDeliveryDate(stored)) return stored;
+  if (createdAt == null || createdAt === "") return null;
+  const date = createdAt instanceof Date ? createdAt : new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return null;
+  const day = filingDay(date);
+  return isDeliveryDate(day) ? day : null;
+}
+
 /** Supplier, link, PDF date and PDF price stored on the document. Nothing is filled in when a key is absent. */
 export function orderMetaFromTags(tags: unknown): {
   supplier: OrderSupplier | null;
@@ -86,17 +119,20 @@ export function orderMetaFromTags(tags: unknown): {
   pdfDate: string | null;
   pdfPrice: string | null;
   deliveryDate: string | null;
+  sentDate: string | null;
 } {
   const supplier = tagString(tags, "orderSupplier");
   const link = tagString(tags, "orderLink");
   const price = tagString(tags, "orderPdfPrice");
   const pdfDate = tagString(tags, "orderPdfDate");
+  const sent = tagString(tags, "orderSentDate");
   return {
     supplier: isOrderSupplier(supplier) ? supplier : null,
     orderLink: link === LOS_BESTELD || (link != null && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(link)) ? link : null,
     pdfDate: isDeliveryDate(pdfDate) ? pdfDate : null,
     pdfPrice: price && /^\d+\.\d{2}$/.test(price) ? price : null,
     deliveryDate: deliveryDateFromTags(tags),
+    sentDate: isDeliveryDate(sent) ? sent : null,
   };
 }
 
@@ -116,6 +152,14 @@ export function tagsWithSupplier(tags: unknown, supplier: OrderSupplier): Record
 
 export function tagsWithOrderLink(tags: unknown, orderLink: string): Record<string, unknown> {
   return { ...copyTags(tags), orderLink };
+}
+
+/** Writes the filing day once. A day already stored on the bestelling stays. */
+export function tagsWithSentDate(tags: unknown, date: string): Record<string, unknown> {
+  const base = copyTags(tags);
+  const current = tagString(base, "orderSentDate");
+  if (isDeliveryDate(current) || !isDeliveryDate(date)) return base;
+  return { ...base, orderSentDate: date };
 }
 
 /** Writes a date or price only when the PDF stated one. Other tag keys stay. */
@@ -163,14 +207,18 @@ function withoutMoney(line: string): string {
     .trim();
 }
 
-/** Dates and lines that the file itself states about delivery. Nothing is filled in when the text has none. */
+function pdfLines(text: string): string[] {
+  return text.split(/\r?\n/).map((line) => line.replace(/\u00a0/g, " ").trim()).filter(Boolean);
+}
+
+/** Lines that name Verwachte leverdatum or Voorziene leverdatum. Other delivery wording is left out. */
 export function deliveryHintsFromText(text: string): { date: string | null; lines: string[] } {
-  const raw = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const raw = pdfLines(text);
   const lines: string[] = [];
   let date: string | null = null;
   for (let index = 0; index < raw.length; index += 1) {
     const line = raw[index] ?? "";
-    if (!LEVERING.test(line)) continue;
+    if (!VERWACHTE_LEVERDATUM.test(line)) continue;
     const shown = withoutMoney(line).slice(0, 160);
     if (shown) lines.push(shown);
     if (!date) date = dateIn(line) ?? dateIn(raw[index + 1] ?? "");
@@ -179,7 +227,6 @@ export function deliveryHintsFromText(text: string): { date: string | null; line
   return { date, lines };
 }
 
-const ORDER_DATE = /\b(?:order\s*datum|orderdatum|documentdatum|bevestigingsdatum|factuurdatum|datum)\b/i;
 const MONEY = /(?:€|eur)?\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2})\s*(?:€|eur)?/gi;
 
 function belgianAmount(raw: string): string | null {
@@ -207,13 +254,31 @@ function isAmountLine(line: string): boolean {
   return rest.length === 0;
 }
 
-function priceRank(line: string): number {
-  if (/regeltotaal|lijntotaal|lijn\s*totaal/i.test(line)) return 0;
-  if (/te\s+betalen|totaal\s*incl|eindtotaal|grand\s+total|amount\s+due/i.test(line)) return 4;
-  if (/totaalbedrag|orderbedrag|factuurbedrag/i.test(line)) return 3;
-  if (/\btotaal\b/i.test(line) && !/subtotaal/i.test(line)) return 2;
-  if (/subtotaal|\bnetto\b/i.test(line)) return 1;
-  return 0;
+type ExclHit = { rank: number; index: number; length: number };
+
+/** A totaal-excl label wins. A bare “excl. btw” or “exclusief btw” counts only when the line is that label. */
+function exclHit(line: string): ExclHit | null {
+  const totaal = TOTAAL_EXCL_BTW.exec(line);
+  if (totaal) return { rank: 2, index: totaal.index, length: totaal[0].length };
+  const bare = EXCL_BTW.exec(line);
+  if (!bare) return null;
+  const rest = line
+    .replace(EXCL_BTW, "")
+    .replace(/€/g, "")
+    .replace(/\beur\b/gi, "")
+    .replace(/\b(?:prijs|bedrag|netto)\b/gi, "")
+    .replace(/\d{1,3}(?:\.\d{3})+,\d{2}/g, "")
+    .replace(/\d+,\d{2}/g, "")
+    .replace(/[\s.:;\-–]/g, "");
+  if (rest.length > 0) return null;
+  return { rank: 1, index: bare.index, length: bare[0].length };
+}
+
+function amountBesideLabel(line: string, hit: ExclHit): string | null {
+  const after = line.slice(hit.index + hit.length);
+  const incl = INCL_BTW.exec(after);
+  const region = incl ? after.slice(0, incl.index) : after;
+  return amountOn(region) ?? amountOn(line.slice(0, hit.index));
 }
 
 function confirmationPrice(lines: readonly string[]): string | null {
@@ -221,37 +286,37 @@ function confirmationPrice(lines: readonly string[]): string | null {
   let best: string | null = null;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
-    const rank = priceRank(line);
-    if (rank === 0) continue;
+    const hit = exclHit(line);
+    if (!hit) continue;
     const next = lines[index + 1] ?? "";
-    const amount = amountOn(line) ?? (isAmountLine(next) ? amountOn(next) : null);
+    const nextIsAmount = isAmountLine(next) && !exclHit(next) && !INCL_BTW.test(next);
+    const amount = amountBesideLabel(line, hit) ?? (nextIsAmount ? amountOn(next) : null);
     if (!amount) continue;
-    if (rank >= bestRank) {
-      bestRank = rank;
+    if (hit.rank >= bestRank) {
+      bestRank = hit.rank;
       best = amount;
     }
   }
   return best;
 }
 
-/**
- * Date and price the order confirmation itself states.
- * A missing price stays null. Line quantities are not added up into a price.
- */
-export function confirmationFactsFromText(text: string): { date: string | null; price: string | null } {
-  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  let date: string | null = null;
-  let delivery: string | null = null;
+function confirmationDate(lines: readonly string[]): string | null {
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
-    const next = lines[index + 1] ?? "";
-    if (LEVERING.test(line)) {
-      if (!delivery) delivery = dateIn(line) ?? dateIn(next);
-      continue;
-    }
-    if (!date && ORDER_DATE.test(line)) date = dateIn(line) ?? dateIn(next);
+    if (!VERWACHTE_LEVERDATUM.test(line)) continue;
+    const found = dateIn(line) ?? dateIn(lines[index + 1] ?? "");
+    if (found) return found;
   }
-  return { date: date ?? delivery, price: confirmationPrice(lines) };
+  return null;
+}
+
+/**
+ * Totaal excl. btw and Verwachte or Voorziene leverdatum, only when those labels are in the file.
+ * Another total or another date is not used. Line quantities are not added up into a price.
+ */
+export function confirmationFactsFromText(text: string): { date: string | null; price: string | null } {
+  const lines = pdfLines(text);
+  return { date: confirmationDate(lines), price: confirmationPrice(lines) };
 }
 
 export function shownOrderPrice(value: string | null | undefined): string | null {
@@ -284,6 +349,7 @@ export function orderFollowRows(documents: readonly OrderFollowFile[]): OrderFol
       orderLink: knownLink(document.orderLink),
       pdfDate: isDeliveryDate(document.pdfDate) ? document.pdfDate : null,
       pdfPrice: knownPrice(document.pdfPrice),
+      sentDate: document.category === "BESTELLINGEN" && isDeliveryDate(document.sentDate) ? document.sentDate : null,
     };
     if (document.category === "BESTELLINGEN") {
       rows.push({
@@ -292,6 +358,17 @@ export function orderFollowRows(documents: readonly OrderFollowFile[]): OrderFol
         kind: "Bestelling",
         status: document.followStatus === ORDER_DELIVERED_STATUS ? ORDER_DELIVERED_STATUS : BESTELLING_FILE_STATUS,
         deliveryDate: null,
+        ...shared,
+      });
+      continue;
+    }
+    if (document.category === "LEVERBONNEN") {
+      rows.push({
+        id: document.id,
+        name: document.name,
+        kind: "Leverbon",
+        status: document.followStatus === ORDER_DELIVERED_STATUS ? ORDER_DELIVERED_STATUS : null,
+        deliveryDate: isDeliveryDate(document.deliveryDate) ? document.deliveryDate : null,
         ...shared,
       });
       continue;
@@ -309,25 +386,54 @@ export function orderFollowRows(documents: readonly OrderFollowFile[]): OrderFol
   return rows;
 }
 
-/** Bestelling with the order confirmations that point at it. LOS besteld stands apart. */
+function notesFor(confirmationId: string, notes: readonly OrderFollowRow[], used: Set<string>): OrderFollowRow[] {
+  const linked = notes.filter((note) => note.orderLink === confirmationId);
+  for (const note of linked) used.add(note.id);
+  return linked;
+}
+
+/** Bestelling, then the confirmations that point at it, then the leverbonnen that point at those. */
 export function orderFollowGroups(documents: readonly OrderFollowFile[]): OrderFollowGroup[] {
   const rows = orderFollowRows(documents);
   const orders = rows.filter((row) => row.kind === "Bestelling");
   const confirmations = rows.filter((row) => row.kind === "Orderbevestiging");
-  const used = new Set<string>();
-  const groups: OrderFollowGroup[] = orders.map((order) => {
-    const linked = confirmations.filter((row) => row.orderLink === order.id);
-    for (const row of linked) used.add(row.id);
-    return { key: order.id, supplier: order.supplier, loose: false, order, confirmations: linked };
-  });
+  const notes = rows.filter((row) => row.kind === "Leverbon");
+  const usedConfirmations = new Set<string>();
+  const usedNotes = new Set<string>();
+  const slot = (row: OrderFollowRow): OrderFollowSlot => {
+    usedConfirmations.add(row.id);
+    return { row, notes: notesFor(row.id, notes, usedNotes) };
+  };
+  const groups: OrderFollowGroup[] = orders.map((order) => ({
+    key: order.id,
+    supplier: order.supplier,
+    loose: false,
+    order,
+    confirmations: confirmations.filter((row) => row.orderLink === order.id).map(slot),
+  }));
   const loose = confirmations.filter((row) => row.orderLink === LOS_BESTELD);
-  for (const row of loose) used.add(row.id);
   if (loose.length > 0) {
-    groups.push({ key: LOS_BESTELD, supplier: null, loose: true, order: null, confirmations: loose });
+    groups.push({
+      key: LOS_BESTELD,
+      supplier: null,
+      loose: true,
+      order: null,
+      confirmations: loose.map(slot),
+    });
   }
   for (const row of confirmations) {
-    if (used.has(row.id)) continue;
-    groups.push({ key: row.id, supplier: null, loose: false, order: null, confirmations: [row] });
+    if (usedConfirmations.has(row.id)) continue;
+    groups.push({ key: row.id, supplier: null, loose: false, order: null, confirmations: [slot(row)] });
+  }
+  const orphan = notes.filter((row) => !usedNotes.has(row.id));
+  if (orphan.length > 0) {
+    groups.push({
+      key: "leverbon",
+      supplier: null,
+      loose: false,
+      order: null,
+      confirmations: [{ row: null, notes: orphan }],
+    });
   }
   return groups;
 }

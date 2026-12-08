@@ -242,6 +242,7 @@ export const SALES_ERROR_TEXT: Record<string, string> = {
   categoryRequired: "Kies een documentcategorie.",
   supplierRequired: "Kies eerst een leverancier.",
   orderLinkRequired: "Koppel de orderbevestiging aan een bestelling, of duid LOS besteld aan.",
+  deliveryNoteLinkRequired: "Koppel de leverbon aan een orderbevestiging.",
   fileType: "Dit bestandstype is niet toegestaan.",
   mailInvalid: "Dit is geen leesbare e-mail (.eml of .msg).",
   mailNoFile: "Sla de mail eerst op als .eml of .msg.",

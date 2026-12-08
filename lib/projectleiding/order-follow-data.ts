@@ -52,14 +52,14 @@ async function openProject(user: AuthzUser, projectId: string) {
   return project;
 }
 
-async function confirmationOnProject(projectId: string, documentId: string) {
+async function confirmationOnProject(projectId: string, documentId: string, category: "ORDERBEVESTIGING" | "LEVERBONNEN") {
   const id = documentId.trim();
   if (!id) throw new SalesError("notFound");
   const document = await prismadb.documents.findFirst({
     where: {
       id,
       deletedAt: null,
-      filing_category: "ORDERBEVESTIGING",
+      filing_category: category,
       opportunities: { some: { opportunity_id: projectId } },
     },
     select: {
@@ -144,7 +144,7 @@ export async function rememberConfirmationFacts(documentId: string) {
 /** Reads a delivery date from the order confirmation itself. */
 export async function analyzeOrderConfirmation(user: AuthzUser, projectId: string, documentId: string) {
   await openProject(user, projectId);
-  const document = await confirmationOnProject(projectId, documentId);
+  const document = await confirmationOnProject(projectId, documentId, "ORDERBEVESTIGING");
   let text: string | null;
   try {
     text = await confirmationText(document);
@@ -161,7 +161,7 @@ export async function analyzeOrderConfirmation(user: AuthzUser, projectId: strin
 export async function saveOrderDeliveryDate(user: AuthzUser, projectId: string, documentId: string, date: string) {
   await openProject(user, projectId);
   if (!isDeliveryDate(date)) throw new SalesError("invalid");
-  const document = await confirmationOnProject(projectId, documentId);
+  const document = await confirmationOnProject(projectId, documentId, "LEVERBONNEN");
   if (document.status === ORDER_DELIVERED_STATUS) return;
   const tags = tagsWithDeliveryDate(document.tags, date);
   const saved = await prismadb.documents.updateMany({
@@ -182,7 +182,7 @@ export async function saveOrderDeliveryDate(user: AuthzUser, projectId: string, 
 export async function markOrderDelivered(user: AuthzUser, projectId: string, documentId: string, date: string) {
   await openProject(user, projectId);
   if (!isDeliveryDate(date)) throw new SalesError("invalid");
-  const document = await confirmationOnProject(projectId, documentId);
+  const document = await confirmationOnProject(projectId, documentId, "LEVERBONNEN");
   if (document.status === ORDER_DELIVERED_STATUS) return;
   const tags = tagsWithDeliveryDate(document.tags, date);
   const saved = await prismadb.documents.updateMany({
