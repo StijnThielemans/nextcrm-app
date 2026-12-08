@@ -9,6 +9,7 @@ import {
   placePhotoBadges,
   wheelZoom,
   zoomPercent,
+  type PhotoBadgePreset,
   type PlacedPhotoBadge,
 } from "@/lib/projectleiding/werffoto-numbering";
 
@@ -52,6 +53,7 @@ export function PhotoNumberBadges({
   displayWidth,
   displayHeight,
   badgeTestId = "photo-number",
+  preset = "editor",
 }: {
   marks: readonly PhotoNumberMark[];
   naturalWidth: number;
@@ -59,8 +61,10 @@ export function PhotoNumberBadges({
   displayWidth: number;
   displayHeight: number;
   badgeTestId?: string;
+  /** Dossier photos use a much smaller mark than the numbering editor. */
+  preset?: PhotoBadgePreset;
 }) {
-  const placed = placePhotoBadges(marks, naturalWidth, naturalHeight, displayWidth, displayHeight);
+  const placed = placePhotoBadges(marks, naturalWidth, naturalHeight, displayWidth, displayHeight, preset);
   return (
     <>
       <svg
@@ -83,7 +87,7 @@ export function PhotoNumberBadges({
       {placed.map((badge, index) => {
         const mark = marks[index];
         const quiet = mark?.active === false;
-        const size = photoBadgeSize(badge.number);
+        const size = photoBadgeSize(badge.number, preset);
         return (
           <span
             key={`${badge.number}-badge-${index}`}
@@ -91,13 +95,13 @@ export function PhotoNumberBadges({
             data-number={badge.number}
             data-active={quiet ? "false" : "true"}
             data-moved={badge.moved ? "true" : "false"}
-            className="pointer-events-none absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-[#f23d36] font-bold leading-none text-white shadow"
+            className={`pointer-events-none absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#f23d36] font-bold leading-none text-white ${preset === "dossier" ? "border border-white" : "border-2 border-white shadow"}`}
             style={{
               left: percent(badge.badgeX, naturalWidth),
               top: percent(badge.badgeY, naturalHeight),
               width: size.width,
               height: size.height,
-              fontSize: badge.number.length > 3 ? 10 : 12,
+              fontSize: size.fontSize,
               opacity: quiet ? 0.7 : 1,
             }}
           >
@@ -152,6 +156,7 @@ export function PhotoWithNumbers({
   labels = [],
   maxHeightClass,
   badgeTestId = "photo-number",
+  preset = "editor",
   zoomable = false,
   onError,
   onPlace,
@@ -162,6 +167,7 @@ export function PhotoWithNumbers({
   labels?: readonly PhotoInfoLabel[];
   maxHeightClass: string;
   badgeTestId?: string;
+  preset?: PhotoBadgePreset;
   zoomable?: boolean;
   onError?: () => void;
   onPlace?: (x: number, y: number) => void;
@@ -309,6 +315,7 @@ export function PhotoWithNumbers({
                 displayWidth={display.width}
                 displayHeight={display.height}
                 badgeTestId={badgeTestId}
+                preset={preset}
               />
               <LabelChips labels={labels} naturalWidth={natural.width} naturalHeight={natural.height} />
             </>

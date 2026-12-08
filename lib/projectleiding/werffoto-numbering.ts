@@ -156,10 +156,26 @@ export function photoNumberPercent(
   return { left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` };
 }
 
-/** Screen size of a number badge. Kept in CSS pixels so the text stays readable. */
-export function photoBadgeSize(number: string): { width: number; height: number } {
+export type PhotoBadgePreset = "editor" | "dossier";
+
+/**
+ * Screen size of a number badge, in CSS pixels.
+ * The editor keeps the large badge. On a project-dossier photo the same number is a small mark, so the window stays visible.
+ */
+export function photoBadgeSize(number: string, preset: PhotoBadgePreset = "editor"): { width: number; height: number; fontSize: number } {
   const text = number.trim();
-  return { width: Math.max(28, Math.ceil(text.length * 7.5 + 14)), height: 22 };
+  if (preset === "dossier") {
+    return {
+      width: Math.max(14, Math.ceil(text.length * 3.2 + 6)),
+      height: 10,
+      fontSize: 7,
+    };
+  }
+  return {
+    width: Math.max(28, Math.ceil(text.length * 7.5 + 14)),
+    height: 22,
+    fontSize: text.length > 3 ? 10 : 12,
+  };
 }
 
 export type PlacedPhotoBadge = {
@@ -182,6 +198,7 @@ export function placePhotoBadges(
   imageHeight: number,
   displayWidth: number,
   displayHeight: number,
+  preset: PhotoBadgePreset = "editor",
 ): PlacedPhotoBadge[] {
   const fallback = marks.map((mark) => ({
     number: mark.number,
@@ -196,7 +213,7 @@ export function placePhotoBadges(
   const sy = displayHeight / imageHeight;
   const gap = 4;
   const items = marks.map((mark, index) => {
-    const size = photoBadgeSize(mark.number);
+    const size = photoBadgeSize(mark.number, preset);
     return {
       number: mark.number,
       index,

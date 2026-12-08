@@ -7,6 +7,7 @@ import { previewWerfficheAction, savePostInstallChecklistAction, saveRaamficheNo
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildRaamfichePdf } from "@/lib/projectleiding/raamfiche-pdf";
 import { PhotoWithNumbers } from "@/app/[locale]/(routes)/projectleiding/werffotos/PhotoWithNumbers";
+import { PlanNumberMark, dossierPaintRadius } from "@/lib/projectleiding/dossier-number-mark";
 import type { PostInstallRow } from "@/lib/projectleiding/post-install-checklist";
 import { ramenNummers, type FichePhoto, type FichePicture, type Raamfiche, type RaamficheBoard } from "@/lib/projectleiding/raamfiches";
 import { VorderingWerkblad } from "./Vordering";
@@ -94,13 +95,13 @@ function Marks({ picture }: { picture: FichePicture }) {
         ) : null)}
       </svg>
       {picture.marks.map((mark) => (
-        <span
+        <PlanNumberMark
           key={`${mark.number}-${mark.x}-${mark.y}`}
-          className={`pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#f23d36] bg-white text-[10px] font-bold text-[#f23d36] ${mark.active ? "ring-2 ring-[#f23d36]/40" : ""}`}
-          style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%` }}
-        >
-          {mark.number}
-        </span>
+          number={mark.number}
+          x={mark.x}
+          y={mark.y}
+          active={mark.active}
+        />
       ))}
     </>
   );
@@ -186,6 +187,7 @@ function PhotoColumn({
           alt={photo.name}
           maxHeightClass={compact ? "max-h-48" : "max-h-72"}
           badgeTestId="raamfiche-photo-number"
+          preset="dossier"
           onError={() => setFailed(true)}
           marks={photo.marks.flatMap((mark) => {
             const number = mark.number.trim();
@@ -810,11 +812,11 @@ async function jpegOf(image: HTMLImageElement, draw: (ctx: CanvasRenderingContex
 }
 
 function paintNumber(ctx: CanvasRenderingContext2D, number: string, x: number, y: number) {
-  const radius = Math.max(11, Math.min(16, 10 + number.length));
+  const radius = dossierPaintRadius(number);
   ctx.beginPath();
   ctx.fillStyle = "#ffffff";
   ctx.strokeStyle = "#f23d36";
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1;
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
