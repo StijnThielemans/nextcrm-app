@@ -281,7 +281,22 @@ describe("project dossier blocks", () => {
     const full = find(tree, (props) => props["data-testid"] === "project-column-full");
     expect(String(full?.props.className)).toContain("md:col-span-2");
     expect(sectionIdsUnder(full)).toEqual(["project-section-raamfiches"]);
-    expect(find(find(tree, (props) => props["data-testid"] === "project-parties"), (props) => props["data-testid"] === "project-inhoud")).toBeDefined();
+    const parties = find(tree, (props) => props["data-testid"] === "project-parties");
+    expect(find(parties, (props) => props["data-testid"] === "project-inhoud")).toBeDefined();
+    expect(find(parties, (props) => props["data-testid"] === "project-identity")).toBeDefined();
+    expect(find(parties, (props) => props.testId === "customer-address")).toBeDefined();
+    expect(find(parties, (props) => props.testId === "site-address")).toBeDefined();
+    expect(find(parties, (props) => props.testId === "billing-address")).toBeDefined();
+    expect(find(parties, (props) => props.testId === "project-contact")).toBeDefined();
+    const partyClasses: string[] = [];
+    walk(parties, (el) => {
+      if (typeof el.props.className === "string") partyClasses.push(el.props.className);
+    });
+    const partyClass = partyClasses.join(" ");
+    expect(partyClass).toContain("items-start");
+    expect(partyClass).toContain("self-start");
+    expect(partyClass).not.toContain("min-h-");
+    expect(String(find(tree, (props) => props["data-testid"] === "project-section-raamfiches")?.props.className ?? "")).not.toContain("items-start");
     expect(find(tree, (props) => props["data-testid"] === "project-factuur")?.props["data-empty"]).toBe("true");
     const remark = find(tree, (props) => props["data-testid"] === "project-remark");
     expect(remark?.props["data-field"]).toBe("remark");

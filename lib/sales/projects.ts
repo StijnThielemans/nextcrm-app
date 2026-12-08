@@ -280,6 +280,15 @@ function note(value: string | null | undefined): string | null {
   return text || null;
 }
 
+/**
+ * Remark shown on an existing project. A remark already stored on the project stays,
+ * so a later dossier edit does not replace it. An empty project copy shows the dossier
+ * text and does not write that text onto the project.
+ */
+export function visibleProjectRemark(projectRemark: string | null | undefined, dossierRemark: string | null | undefined): string | null {
+  return note(projectRemark) ?? note(dossierRemark);
+}
+
 function contactName(contact: { first_name: string | null; last_name: string | null } | undefined): string | null {
   if (!contact) return null;
   const name = [contact.first_name, contact.last_name].map((part) => part?.trim() ?? "").filter(Boolean).join(" ");
@@ -517,7 +526,10 @@ export type ProjectScreenData = {
   /** The customer record stores one address. Billing uses that same street. */
   billingAddress: ProjectScreenAddress;
   projectNotes: string | null;
-  /** Opmerking gekopieerd bij het aanmaken van het project. Leeg als er toen geen tekst was. */
+  /**
+   * Opmerking on the project card. The copy made when the project was created wins.
+   * When that copy is empty, this is the dossier remark, shown only — nothing is written back.
+   */
   projectRemark: string | null;
   nextStep: string | null;
   quotes: ProjectScreenQuote[];
@@ -598,6 +610,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       project_country: true,
       internal_notes: true,
       project_remark: true,
+      dossier_remark: true,
       next_step: true,
       accepted_quote_id: true,
       assigned_account: {
@@ -755,7 +768,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       email: null,
     },
     projectNotes: row.internal_notes,
-    projectRemark: note(row.project_remark),
+    projectRemark: visibleProjectRemark(row.project_remark, row.dossier_remark),
     nextStep: row.next_step,
     quotes: row.quote_families.flatMap((family) => family.quotes.map((quote) => ({
       id: quote.id,

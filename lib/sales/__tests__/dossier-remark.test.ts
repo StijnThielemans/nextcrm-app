@@ -15,7 +15,7 @@ jest.mock("@/lib/prisma", () => ({
 
 import { prismadb } from "@/lib/prisma";
 import { SalesError } from "../errors";
-import { createProjectFromWonDossier } from "../projects";
+import { createProjectFromWonDossier, visibleProjectRemark } from "../projects";
 import { setDossierRemark } from "../service";
 
 const user = { id: "admin-1", role: "admin" as const, name: "Admin" };
@@ -119,5 +119,21 @@ describe("createProjectFromWonDossier remark copy", () => {
     const again = await createProjectFromWonDossier(user, "d1");
     expect(again).toMatchObject({ created: false, number: "1000000226", remark: null });
     expect(updateInTx).not.toHaveBeenCalled();
+  });
+});
+
+describe("visibleProjectRemark", () => {
+  it("shows the dossier text when the project copy is empty", () => {
+    expect(visibleProjectRemark(null, "  Dorpel links  ")).toBe("Dorpel links");
+    expect(visibleProjectRemark("   ", "Dorpel links")).toBe("Dorpel links");
+  });
+
+  it("keeps a project remark that was already set", () => {
+    expect(visibleProjectRemark("Eigen tekst", "Later gewijzigd")).toBe("Eigen tekst");
+  });
+
+  it("stays empty when neither side has text", () => {
+    expect(visibleProjectRemark(null, "  ")).toBeNull();
+    expect(visibleProjectRemark(undefined, null)).toBeNull();
   });
 });
