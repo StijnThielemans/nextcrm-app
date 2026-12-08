@@ -2,7 +2,8 @@
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { UrenBoard as Board } from "@/lib/uren/types";
+import { placeForClockIn, readableAddress, reverseGeocode } from "@/lib/uren/address";
+import type { UrenBoard as Board, UrenPunchView } from "@/lib/uren/types";
 import { EMPTY_REGELING } from "@/lib/uren/prestaties";
 
 jest.mock("next-intl", () => ({
@@ -88,5 +89,78 @@ describe("urenscherm", () => {
     expect(html).not.toContain("badge");
     expect(html).not.toContain("/api/terminals/datafox");
     expect(html).not.toContain("08:00");
+  });
+
+  it("toont een adres bij een inklok met coördinaten", async () => {
+    const point = { latitude: 50.84673, longitude: 4.35247 };
+    const address = await reverseGeocode(point, async (input) => {
+      const url = input instanceof URL ? input : new URL(String(input));
+      expect(url.searchParams.get("lat")).toBe(String(point.latitude));
+      expect(url.searchParams.get("lon")).toBe(String(point.longitude));
+      return Response.json({
+        address: {
+          house_number: "29",
+          road: "Grote Markt",
+          neighbourhood: "Centrumwijk",
+          suburb: "Vijfhoek",
+          city_district: "Brussel",
+          city: "Brussel",
+          postcode: "1000",
+          country: "België",
+        },
+      });
+    });
+    expect(address).toBe("Grote Markt 29, 1000 Brussel");
+
+    const place = await placeForClockIn("in", point, null, async () => address);
+    expect(place?.address).toBe(address);
+
+    const punch: UrenPunchView = {
+      id: "in-1",
+      userId: "me",
+      label: "Ideler Yannick",
+      kind: "in",
+      source: "phone",
+      at: "2026-12-08T07:12:00.000Z",
+      day: "2026-12-08",
+      timeLabel: "08:12",
+      address: place?.address ?? null,
+    };
+    const html = renderToStaticMarkup(
+      createElement(UrenBoard, {
+        initial: {
+          ...empty,
+          isAdmin: true,
+          punches: [punch],
+          recent: [{ ...punch, id: "in-admin" }],
+        },
+      }),
+    );
+    expect(html).toContain("Grote Markt 29, 1000 Brussel");
+    expect(html.match(/data-testid="uren-address"/g)).toHaveLength(2);
+  });
+
+  it("verzint geen adres zonder locatie", async () => {
+    expect(readableAddress({})).toBeNull();
+    const place = await placeForClockIn("in", null, null, async () => "Verzonnenstraat 1");
+    expect(place).toBeNull();
+    const out = await placeForClockIn("out", { latitude: 50.84673, longitude: 4.35247 }, null, async () => "Verzonnenstraat 1");
+    expect(out).toBeNull();
+
+    const bare: UrenPunchView = {
+      id: "in-bare",
+      userId: "me",
+      label: "Ideler Yannick",
+      kind: "in",
+      source: "desktop",
+      at: "2026-12-08T07:12:00.000Z",
+      day: "2026-12-08",
+      timeLabel: "08:12",
+      address: null,
+    };
+    const html = renderToStaticMarkup(createElement(UrenBoard, { initial: { ...empty, punches: [bare] } }));
+    expect(html).not.toContain("uren-address");
+    expect(html).not.toContain("Verzonnenstraat");
+    expect(html).not.toContain("Grote Markt");
   });
 });

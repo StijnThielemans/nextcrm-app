@@ -113,4 +113,36 @@ describe("boeking", () => {
     expect(punches).toHaveLength(1);
     expect(punches[0].source).toBe("phone");
   });
+
+  it("bewaart het adres van een inklok met coördinaten", async () => {
+    const { store, punches } = memory([yannick]);
+    const result = await applyBooking(store, {
+      userId: yannick.id,
+      kind: "in",
+      deviceTime: null,
+      eventId: "web-loc",
+      source: "phone",
+      location: { latitude: 50.84673, longitude: 4.35247, address: "Grote Markt 29, 1000 Brussel" },
+      now: NOW,
+    });
+    expect(result.outcome).toBe("stored");
+    expect(punches[0].latitude).toBe(50.84673);
+    expect(punches[0].longitude).toBe(4.35247);
+    expect(punches[0].address).toBe("Grote Markt 29, 1000 Brussel");
+  });
+
+  it("bewaart geen adres zonder locatie", async () => {
+    const { store, punches } = memory([yannick]);
+    await applyBooking(store, {
+      userId: yannick.id,
+      kind: "in",
+      deviceTime: null,
+      eventId: "web-noloc",
+      source: "desktop",
+      now: NOW,
+    });
+    expect(punches[0].latitude).toBeNull();
+    expect(punches[0].longitude).toBeNull();
+    expect(punches[0].address).toBeNull();
+  });
 });

@@ -3246,6 +3246,11 @@ model TimePunch {
   source        TimePunchSource
   clientEventId String          @map("client_event_id")
   note          String?
+  /// WGS84 van de inklok. Leeg als er geen locatie was.
+  latitude      Float?
+  longitude     Float?
+  /// Leesbaar adres uit die coördinaten. Leeg als er geen locatie was.
+  address       String?
   createdAt     DateTime        @default(now()) @map("created_at")
 
   @@unique([userId, clientEventId], map: "TimePunch_user_event_key")

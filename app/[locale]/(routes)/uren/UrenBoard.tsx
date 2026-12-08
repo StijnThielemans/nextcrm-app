@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { addVakantie, clockPunch, removeVakantie, saveRegeling } from "@/actions/uren/actions";
+import { pickClockLocation, validLatLng } from "@/lib/uren/address";
 import { formatClock, formatDayLabel } from "@/lib/uren/protocol";
 import { formatUrenInput } from "@/lib/uren/prestaties";
 import type { Periode, PunchKind, UrenBoard as Board, UrenPunchView } from "@/lib/uren/types";
@@ -21,6 +22,39 @@ const REGELING_DAGEN = [
 
 function nowLabel(at = new Date()): string {
   return formatClock(at);
+}
+
+function readBrowserPosition(): Promise<{ latitude: number; longitude: number } | null> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (value: { latitude: number; longitude: number } | null) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => finish(null), 8000);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        window.clearTimeout(timer);
+        finish(validLatLng(position.coords));
+      },
+      () => {
+        window.clearTimeout(timer);
+        finish(null);
+      },
+      { enableHighAccuracy: true, maximumAge: 60_000, timeout: 7000 },
+    );
+  });
+}
+
+function Address({ row }: { row: UrenPunchView }) {
+  if (row.kind !== "in" || !row.address) return null;
+  return (
+    <span className="min-w-0 break-words" data-testid="uren-address">
+      {row.address}
+    </span>
+  );
 }
 
 function byDay(punches: UrenPunchView[]): [string, UrenPunchView[]][] {
@@ -53,7 +87,9 @@ export function UrenBoard({ initial }: { initial: Board }) {
   function punch(kind: PunchKind) {
     setMessage("");
     startTransition(async () => {
-      const result = await clockPunch(kind, crypto.randomUUID(), board.periode, board.anchor);
+      const browser = kind === "in" ? await readBrowserPosition() : null;
+      const location = pickClockLocation(null, browser);
+      const result = await clockPunch(kind, crypto.randomUUID(), board.periode, board.anchor, location);
       if (result.board) setBoard(result.board);
       if (!result.ok) setMessage(result.message);
     });
@@ -318,9 +354,10 @@ export function UrenBoard({ initial }: { initial: Board }) {
                 <h3 className="text-sm font-semibold capitalize text-[hsl(var(--tilo-ink))]">{formatDayLabel(day)}</h3>
                 <ul className="mt-1">
                   {rows.map((row) => (
-                    <li key={row.id} className="flex items-baseline justify-between gap-3 border-t border-[hsl(12_14%_88%)] py-2 text-sm">
+                    <li key={row.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-[hsl(12_14%_88%)] py-2 text-sm">
                       <span className="font-medium tabular-nums">{row.timeLabel}</span>
-                      <span className="min-w-0 flex-1">{t(`kind.${row.kind}`)}</span>
+                      <span>{t(`kind.${row.kind}`)}</span>
+                      <Address row={row} />
                       <span className="shrink-0 text-[hsl(var(--tilo-ink))]">{t(`source.${row.source}`)}</span>
                     </li>
                   ))}
@@ -344,6 +381,7 @@ export function UrenBoard({ initial }: { initial: Board }) {
                     <span className="font-medium tabular-nums">{row.timeLabel}</span>
                     <span className="min-w-0 break-words font-medium">{row.label}</span>
                     <span>{t(`kind.${row.kind}`)}</span>
+                    <Address row={row} />
                     <span className="text-[hsl(var(--tilo-ink))]">{t(`source.${row.source}`)}</span>
                   </li>
                 ))}

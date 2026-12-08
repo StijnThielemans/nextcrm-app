@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
 import { prismadb } from "@/lib/prisma";
+import { placeForClockIn } from "@/lib/uren/address";
 import { loadBoard, punchForUser, addVakantie as writeVakantie, removeVakantie as dropVakantie, saveRegeling as writeRegeling } from "@/lib/uren/data";
 import { parseUrenInput } from "@/lib/uren/prestaties";
 import { sourceFromUserAgent } from "@/lib/uren/protocol";
@@ -36,7 +37,13 @@ async function currentBoard(user: PunchUser & { role: string }, query?: ViewQuer
   return loadBoard(user, user.role, new Date(), query ?? {});
 }
 
-export async function clockPunch(kind: string, eventId: string, periode?: string, dag?: string): Promise<UrenActionResult> {
+export async function clockPunch(
+  kind: string,
+  eventId: string,
+  periode?: string,
+  dag?: string,
+  location?: { latitude: number; longitude: number } | null,
+): Promise<UrenActionResult> {
   let user: PunchUser & { role: string };
   try {
     user = await viewer();
@@ -51,11 +58,13 @@ export async function clockPunch(kind: string, eventId: string, periode?: string
     return { ok: false, message: "Ongeldige boeking", board: await currentBoard(user, query) };
   }
   const agent = (await headers()).get("user-agent") || "";
+  const place = await placeForClockIn(kind as PunchKind, location, null);
   const result = await punchForUser({
     user,
     kind: kind as PunchKind,
     eventId: `web-${eventId}`,
     source: sourceFromUserAgent(agent),
+    location: place,
   });
   const board = await currentBoard(user, query);
   refresh();
