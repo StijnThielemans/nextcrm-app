@@ -37,6 +37,7 @@ import {
   createProjectAction,
   reopenDossierAction,
   setProjectleidingActionAction,
+  setDossierRemarkAction,
   deleteOfferteAction,
   markSentAction,
   setQuoteWonAction,
@@ -47,6 +48,7 @@ import { DossierFiles } from "./DossierFiles";
 import { QuotePositionsSection } from "./QuotePositionsSection";
 import { DossierProjectDialog } from "./DossierProjectDialog";
 import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
+import { DOSSIER_REMARK_MAX } from "@/lib/sales/project-overview";
 import { playLostCry } from "@/components/crm/lost-cry";
 import { playWinConfetti } from "@/components/crm/win-confetti";
 import { googleMapsSearchUrl } from "@/lib/sales/maps-link";
@@ -198,6 +200,89 @@ function followUpInDays(days: number) {
   const date = new Date();
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+function DossierRemarkField({
+  dossierId,
+  value,
+  locked,
+}: {
+  dossierId: string;
+  value: string | null;
+  locked: boolean;
+}) {
+  const t = useTranslations("Sales");
+  const router = useRouter();
+  const [text, setText] = useState(value ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const latest = useRef(value ?? "");
+  const saved = useRef(value ?? "");
+  const empty = !text.trim();
+
+  async function persist() {
+    const next = latest.current;
+    if (next.trim() === saved.current.trim()) {
+      setText(saved.current);
+      latest.current = saved.current;
+      setError(null);
+      return;
+    }
+    setPending(true);
+    const result = await setDossierRemarkAction(dossierId, next);
+    setPending(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    const shown = next.trim();
+    saved.current = shown;
+    latest.current = shown;
+    setText(shown);
+    setError(null);
+    router.refresh();
+  }
+
+  return (
+    <div
+      className="grid grid-cols-1 gap-0.5 border-t border-[hsl(215_14%_90%)] py-2 md:grid-cols-[11rem_minmax(0,1fr)] md:items-baseline md:gap-4"
+      data-field="remark"
+      data-empty={empty ? "true" : "false"}
+      data-testid="dossier-remark"
+    >
+      <label className="text-sm text-muted-foreground md:text-[11px]" htmlFor={`dossier-remark-${dossierId}`}>
+        {t("remark")}
+      </label>
+      <div className="min-w-0">
+        {locked ? (
+          <p className="whitespace-pre-wrap break-words text-base leading-snug md:text-[13px]">
+            {empty ? <span className="text-muted-foreground">—</span> : text}
+          </p>
+        ) : (
+          <textarea
+            id={`dossier-remark-${dossierId}`}
+            value={text}
+            maxLength={DOSSIER_REMARK_MAX}
+            rows={3}
+            disabled={pending}
+            aria-label={t("remark")}
+            onChange={(event) => {
+              latest.current = event.target.value;
+              setText(event.target.value);
+              setError(null);
+            }}
+            onBlur={() => {
+              void persist();
+            }}
+            className="min-h-11 w-full max-w-full resize-y break-words rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 py-2 text-base leading-snug outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:min-h-16 md:py-1 md:text-[13px]"
+          />
+        )}
+        {error ? (
+          <p className="mt-1 text-base text-destructive md:text-[13px]" role="alert">{error}</p>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function WinningQuoteChoices({ quotes }: { quotes: DossierDetail["families"][number]["quotes"] }) {
@@ -610,6 +695,7 @@ export function DossierPanel({
                 { label: t("status"), field: "status", value: statusLabel, status: stepper.currentLabel },
               ]}
             />
+            <DossierRemarkField dossierId={dossier.id} value={dossier.remark} locked={dossier.terminal} />
             <label className="flex items-center gap-2 pt-1 text-[13px]" data-testid="projectleiding-action">
               <input
                 type="checkbox"

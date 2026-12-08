@@ -79,6 +79,7 @@ function project(patch: Partial<ProjectScreenData> = {}): ProjectScreenData {
     siteCountry: null,
     billingAddress: address,
     projectNotes: null,
+    projectRemark: null,
     nextStep: null,
     quotes: [],
     documents: [],

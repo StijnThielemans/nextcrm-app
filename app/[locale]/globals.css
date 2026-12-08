@@ -382,6 +382,7 @@ section:has(> [data-testid="raamstudio-dossiers"]) {
 
   [data-mobile-app] button:not([role="checkbox"]):not([role="switch"]),
   [data-mobile-app] select,
+  [data-mobile-app] textarea,
   [data-mobile-app] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]) {
     min-height: 2.75rem;
     font-size: 1rem;

@@ -86,7 +86,7 @@ function expand(node: unknown): unknown {
   const el = node as El;
   if (typeof el.type === "function") {
     const name = (el.type as { name?: string }).name;
-    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock" || name === "ProjectInhoud" || name === "ProjectFactuur") {
+    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock" || name === "ProjectInhoud" || name === "ProjectFactuur" || name === "ProjectIdentity" || name === "ReadRow") {
       if (name === "ProjectDossierFields") resetHooks();
       return expand((el.type as (props: unknown) => unknown)(el.props));
     }
@@ -207,6 +207,7 @@ function project(): ProjectScreenData {
     siteCountry: null,
     billingAddress: address,
     projectNotes: null,
+    projectRemark: null,
     nextStep: null,
     quotes: [],
     documents: [],
@@ -276,6 +277,10 @@ describe("project dossier blocks", () => {
     expect(sectionIdsUnder(full)).toEqual(["project-section-raamfiches"]);
     expect(find(find(tree, (props) => props["data-testid"] === "project-parties"), (props) => props["data-testid"] === "project-inhoud")).toBeDefined();
     expect(find(tree, (props) => props["data-testid"] === "project-factuur")?.props["data-empty"]).toBe("true");
+    const remark = find(tree, (props) => props["data-testid"] === "project-remark");
+    expect(remark?.props["data-field"]).toBe("remark");
+    expect(remark?.props["data-empty"]).toBe("true");
+    expect(textOf(remark)).toContain("—");
     expect(find(tree, (props) => props["data-testid"] === "facturatie-flow")).toBeUndefined();
     expect(sectionIds).not.toContain("project-section-notities");
   });
@@ -294,5 +299,22 @@ describe("project dossier blocks", () => {
       "project-section-notities",
       "project-section-positieoverzicht",
     ]);
+  });
+
+  it("shows the remark copied onto the project in the dossier card", async () => {
+    const copied = project();
+    copied.projectRemark = "Dorpel links";
+    const tree = expand(await ProjectScreen({
+      project: copied,
+      tasks: [],
+      assignees: [],
+      currentUserId: "user-1",
+    }));
+    const remark = find(tree, (props) => props["data-testid"] === "project-remark");
+    expect(remark?.props["data-empty"]).toBe("false");
+    expect(textOf(remark)).toContain("Dorpel links");
+    expect(textOf(remark)).toContain("remark");
+    const identity = find(tree, (props) => props["data-testid"] === "project-identity");
+    expect(textOf(identity)).toContain("Dorpel links");
   });
 });

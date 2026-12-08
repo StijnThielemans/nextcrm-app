@@ -433,6 +433,8 @@ export type ProjectScreenData = {
   /** The customer record stores one address. Billing uses that same street. */
   billingAddress: ProjectScreenAddress;
   projectNotes: string | null;
+  /** Opmerking gekopieerd bij het aanmaken van het project. Leeg als er toen geen tekst was. */
+  projectRemark: string | null;
   nextStep: string | null;
   quotes: ProjectScreenQuote[];
   documents: ProjectDocumentLine[];
@@ -511,6 +513,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       project_city: true,
       project_country: true,
       internal_notes: true,
+      project_remark: true,
       next_step: true,
       accepted_quote_id: true,
       assigned_account: {
@@ -668,6 +671,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       email: null,
     },
     projectNotes: row.internal_notes,
+    projectRemark: note(row.project_remark),
     nextStep: row.next_step,
     quotes: row.quote_families.flatMap((family) => family.quotes.map((quote) => ({
       id: quote.id,
@@ -1035,16 +1039,18 @@ type LockedDossier = {
   id: string;
   dossier_status: string | null;
   execution_project_number: string | null;
+  dossier_remark: string | null;
 };
 
 /**
  * Gives a won dossier its project number. Prices, seller and the other dossier fields stay as they are.
- * A second call returns the number that was already given.
+ * The dossier remark is copied onto the project only this once. A later edit on the dossier does not
+ * overwrite that copy. A second call returns the number that was already given and leaves the remark.
  */
 export async function createProjectFromWonDossier(
   user: AuthzUser,
   dossierId: string,
-): Promise<{ id: string; number: string; created: boolean }> {
+): Promise<{ id: string; number: string; created: boolean; remark: string | null }> {
   denyPartner(user);
   try {
     await assertCanWriteOpportunity(user, dossierId);
@@ -1054,7 +1060,7 @@ export async function createProjectFromWonDossier(
   }
   const result = await prismadb.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<LockedDossier[]>(Prisma.sql`
-      SELECT "id", "dossier_status", "execution_project_number"
+      SELECT "id", "dossier_status", "execution_project_number", "dossier_remark"
       FROM "crm_Opportunities"
       WHERE "id" = ${dossierId}::uuid AND "is_dossier" = true AND "deletedAt" IS NULL
       FOR UPDATE
@@ -1063,25 +1069,30 @@ export async function createProjectFromWonDossier(
     if (!dossier) throw new SalesError("notFound");
     if (!projectCreationAllowed(dossier.dossier_status)) throw new SalesError("projectNotWon");
     if (dossier.execution_project_number) {
-      return { id: dossier.id, number: dossier.execution_project_number, created: false };
+      return { id: dossier.id, number: dossier.execution_project_number, created: false, remark: null };
     }
+    const remark = dossier.dossier_remark?.trim() || null;
     const number = await allocateProjectNumber(tx);
     await tx.crm_Opportunities.update({
       where: { id: dossier.id },
       data: {
         execution_project_number: number,
         project_created_at: new Date(),
+        project_remark: remark,
         updatedBy: user.id,
       },
     });
-    return { id: dossier.id, number, created: true };
+    return { id: dossier.id, number, created: true, remark };
   });
   if (result.created) {
     await writeAuditLog({
       entityType: "opportunity",
       entityId: result.id,
       action: "updated",
-      changes: [{ field: "execution_project_number", old: null, new: result.number }],
+      changes: [
+        { field: "execution_project_number", old: null, new: result.number },
+        { field: "project_remark", old: null, new: result.remark },
+      ],
       userId: user.id,
     });
   }

@@ -27,6 +27,7 @@ jest.mock("@/actions/crm/sales/actions", () => ({
   createProjectAction: jest.fn(),
   reopenDossierAction: jest.fn(),
   setProjectleidingActionAction: jest.fn(),
+  setDossierRemarkAction: jest.fn(),
   deleteOfferteAction: jest.fn(),
   markSentAction: jest.fn(),
   setQuoteWonAction: jest.fn(),
@@ -53,6 +54,7 @@ function dossier(patch: Partial<DossierDetail> = {}): DossierDetail {
     status: "IN_BEHANDELING",
     description: null,
     notes: null,
+    remark: null,
     nextStep: null,
     requestDate: "2026-03-01",
     priceRequestDate: "2026-03-02",
@@ -145,6 +147,17 @@ describe("offertedossier cards", () => {
     expect(frame).toContain('data-field="site-postal" data-empty="true"');
     expect(frame).toContain("—");
     expect(frame).toContain('data-testid="projectleiding-action"');
+    const remark = frame.indexOf('data-field="remark"');
+    const action = frame.indexOf('data-testid="projectleiding-action"');
+    expect(remark).toBeGreaterThan(-1);
+    expect(action).toBeGreaterThan(remark);
+    const area = frame.slice(frame.lastIndexOf("<div", remark), action);
+    expect(area).toContain('data-testid="dossier-remark"');
+    expect(area).toContain("grid-cols-1");
+    expect(area).toContain("md:grid-cols-[11rem_minmax(0,1fr)]");
+    expect(area).toContain("<textarea");
+    expect(area).toContain("text-base");
+    expect(area).toContain('aria-label="remark"');
     expect(page.indexOf('data-testid="dossier-files"')).toBeGreaterThan(frame.length);
 
     const lower = page.indexOf('data-testid="dossier-lower"');
@@ -172,11 +185,15 @@ describe("offertedossier cards", () => {
       status: "VERLOREN",
       terminal: true,
       lostReason: "Prijs",
+      remark: "Dorpel links",
     }));
     expect(page).toContain("OFF-2026-0014");
     expect(page).toContain('data-step="VERLOREN"');
     expect(page).toContain("steps.VERLOREN");
     expect(page).toContain("lost:Prijs");
     expect(page).not.toContain('data-testid="edit-dossier-project"');
+    expect(page).toContain('data-testid="dossier-remark"');
+    expect(page).not.toContain("<textarea");
+    expect(page).toContain("Dorpel links");
   });
 });

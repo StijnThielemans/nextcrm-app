@@ -61,6 +61,7 @@ import {
 } from "./architects";
 import { projectLeaderNameForUser } from "./projectbox";
 import { parseDossierProjectDraft, type DossierProjectInput } from "./dossier-project";
+import { parseDossierRemark } from "./project-overview";
 import { applyQuoteWin, statusAfterWins, winsAfterQuoteRemoved, type QuoteWinState } from "./won-quotes";
 
 function denyPartner(user: AuthzUser) {
@@ -596,6 +597,8 @@ export type DossierDetail = {
   status: string | null;
   description: string | null;
   notes: string | null;
+  /** Opmerking op het offertedossier. Los van de kopie op het project. */
+  remark: string | null;
   nextStep: string | null;
   requestDate: string | null;
   priceRequestDate: string | null;
@@ -747,6 +750,7 @@ export async function getDossier(user: AuthzUser, dossierId: string): Promise<Do
     status: row.dossier_status,
     description: row.description,
     notes: row.internal_notes,
+    remark: row.dossier_remark,
     nextStep: row.next_step,
     requestDate: dayString(row.request_date),
     priceRequestDate: dayString(row.price_request_date),
@@ -872,6 +876,32 @@ export async function addChannelEvent(
     entityId: event.id,
     action: "created",
     changes: [{ field: "channel", old: null, new: input.channel }],
+    userId: user.id,
+  });
+}
+
+/**
+ * Saves the dossier remark only. The project copy is written once, when the project is created.
+ */
+export async function setDossierRemark(user: AuthzUser, dossierId: string, raw: unknown) {
+  const dossier = await loadWritableDossier(user, dossierId);
+  assertOpen(dossier.dossier_status);
+  const remark = parseDossierRemark(raw);
+  const current = await prismadb.crm_Opportunities.findFirst({
+    where: { id: dossierId, is_dossier: true, deletedAt: null },
+    select: { dossier_remark: true },
+  });
+  if (!current) throw new SalesError("notFound");
+  if ((current.dossier_remark ?? null) === remark) return;
+  await prismadb.crm_Opportunities.update({
+    where: { id: dossierId },
+    data: { dossier_remark: remark, updatedBy: user.id },
+  });
+  await writeAuditLog({
+    entityType: "opportunity",
+    entityId: dossierId,
+    action: "updated",
+    changes: [{ field: "dossier_remark", old: current.dossier_remark, new: remark }],
     userId: user.id,
   });
 }

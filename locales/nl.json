@@ -1190,6 +1190,7 @@
     "customerAndDossier": "Klant en dossier",
     "gsm": "Gsm",
     "status": "Status",
+    "remark": "Opmerking",
     "lostReasonLine": "Verliesreden: {reason}",
     "addQuote": "Offerte toevoegen",
     "date": "Datum",

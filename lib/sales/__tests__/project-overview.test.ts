@@ -14,6 +14,7 @@ import {
   knownInstallationCrew,
   knownSeries,
   parseCheckIn,
+  parseDossierRemark,
   parseProjectNotes,
   parseFinishes,
   parseGlassType,
@@ -183,6 +184,13 @@ describe("project overview choices", () => {
       { resource: "yves-dn", day: "2026-12-01" },
       { resource: "yves-dn", day: "2026-12-02" },
     ]);
+  });
+
+  it("keeps an empty dossier remark empty and rejects a text that is too long", () => {
+    expect(parseDossierRemark(null)).toBeNull();
+    expect(parseDossierRemark("")).toBeNull();
+    expect(parseDossierRemark("  Dorpel links  ")).toBe("Dorpel links");
+    expect(() => parseDossierRemark("x".repeat(4001))).toThrow(SalesError);
   });
 
   it("only accepts people from the installation crew", () => {

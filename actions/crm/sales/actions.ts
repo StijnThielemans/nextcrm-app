@@ -29,6 +29,7 @@ import {
   searchArchitects,
   updateDossierFields,
   updateDossierProject,
+  setDossierRemark,
   attachDossierDocument,
   attachOffertePdf,
   changeDossierDocumentCategory,
@@ -210,6 +211,18 @@ export async function updateDossierAction(
     await updateDossierFields(auth.user, dossierId, input);
     refresh();
     return { ok: true };
+  } catch (error) {
+    return await fail(error);
+  }
+}
+
+export async function setDossierRemarkAction(dossierId: string, remark: string) {
+  const auth = await userOrError();
+  if ("error" in auth) return { error: auth.error };
+  try {
+    await setDossierRemark(auth.user, dossierId, remark);
+    refresh();
+    return { ok: true as const };
   } catch (error) {
     return await fail(error);
   }
