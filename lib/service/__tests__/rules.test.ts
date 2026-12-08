@@ -123,7 +123,7 @@ describe("dienst na verkoop rules", () => {
 });
 
 describe("Dienst na verkoop menu", () => {
-  it("sits as its own group under Planning and keeps the existing planning calendar", () => {
+  it("keeps its own screens and the planning calendar", () => {
     const item = getDienstNaVerkoopMenuItem();
     expect(item.title).toBe("Dienst na verkoop");
     expect(item.items?.map((entry) => [entry.title, entry.url])).toEqual([

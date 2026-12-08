@@ -3,8 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { type LucideIcon, ChevronRight } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { type LucideIcon } from "lucide-react"
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -16,11 +15,6 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible"
 
 /**
  * NavMain Component - Task Groups 2.1, 5.3
@@ -28,14 +22,9 @@ import {
  * Primary navigation component for the sidebar.
  * Features:
  * - Renders navigation items with icons and labels
- * - Supports collapsible groups for module dropdowns
+ * - Module groups stay open. Their submenus cannot be collapsed shut.
  * - Active state detection using usePathname()
  * - Supports nested navigation items
- *
- * Task 5.3 Updates (Animation Standardization):
- * - Removed custom duration-200 class from ChevronRight icon
- * - Now uses Tailwind default transition duration (150ms)
- * - Maintains smooth rotation animation with shadcn defaults
  *
  * @param items - Array of navigation items (can be simple or grouped)
  * @param dict - Localization dictionary for labels
@@ -46,7 +35,7 @@ export interface NavItem {
   url?: string
   icon?: LucideIcon
   isActive?: boolean
-  items?: NavSubItem[] // For collapsible groups
+  items?: NavSubItem[]
 }
 
 export interface NavSubItem {
@@ -92,49 +81,40 @@ export function NavMain({ items, dict }: NavMainProps) {
       <SidebarGroupLabel>{dict?.navigation || "Navigation"}</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
-          // Check if this is a collapsible group with sub-items
+          // Groups stay open. The label is not a control, so it cannot fold the submenu shut.
           if (item.items && item.items.length > 0) {
             const hasActive = hasActiveChild(item.items)
 
             return (
-              <Collapsible
-                key={item.title}
-                asChild
-                defaultOpen={hasActive || item.items.some((subItem) => subItem.url.startsWith("/crm") || subItem.url.startsWith("/projectleiding") || subItem.url.startsWith("/planning") || subItem.url.startsWith("/facturatie"))}
-                className="group/collapsible"
-              >
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton
-                      tooltip={item.title}
-                      isActive={hasActive}
-                    >
-                      {item.icon && <item.icon />}
-                      <span>{item.title}</span>
-                      <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      {item.items.map((subItem) => {
-                        const isActive = isRouteActive(subItem.url, subItem.exact)
-                        return (
-                          <SidebarMenuSubItem key={subItem.url}>
-                            <SidebarMenuSubButton
-                              asChild
-                              isActive={isActive}
-                            >
-                              <Link href={subItem.url} onClick={closeMobileMenu}>
-                                <span>{subItem.title}</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        )
-                      })}
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </SidebarMenuItem>
-              </Collapsible>
+              <SidebarMenuItem key={item.title} data-nav-group="open">
+                <SidebarMenuButton
+                  asChild
+                  tooltip={item.title}
+                  isActive={hasActive}
+                >
+                  <div>
+                    {item.icon && <item.icon />}
+                    <span>{item.title}</span>
+                  </div>
+                </SidebarMenuButton>
+                <SidebarMenuSub>
+                  {item.items.map((subItem) => {
+                    const isActive = isRouteActive(subItem.url, subItem.exact)
+                    return (
+                      <SidebarMenuSubItem key={subItem.url}>
+                        <SidebarMenuSubButton
+                          asChild
+                          isActive={isActive}
+                        >
+                          <Link href={subItem.url} onClick={closeMobileMenu}>
+                            <span>{subItem.title}</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    )
+                  })}
+                </SidebarMenuSub>
+              </SidebarMenuItem>
             )
           }
 
