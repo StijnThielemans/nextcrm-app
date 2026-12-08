@@ -375,13 +375,15 @@ export function ProjectDossierFields({
       </Block>
 
       <Block key="plaatsing" id="plaatsing" label={`${p("groupPlacement")} · ${p("tabs.planning")} · Dienst na verkoop`} wide>
-        <div className="space-y-3">
-        <div key="placement" data-testid="project-part-plaatsing">
-        <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
-          <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-          {p("groupPlacement")}
-        </h3>
-        <section className="tilo-frame space-y-1 p-3" data-testid="project-placement">
+        <section className="tilo-frame overflow-hidden" data-testid="project-execution-bar">
+          <div className="grid grid-cols-1 gap-px bg-[hsl(215_14%_84%)] dark:bg-[hsl(210_8%_26%)]">
+            <div className="grid grid-cols-1 items-stretch gap-px bg-[hsl(215_14%_84%)] xl:grid-cols-2 dark:bg-[hsl(210_8%_26%)]">
+              <div key="placement" className={cell} data-testid="project-part-plaatsing">
+                <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+                  <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+                  {p("groupPlacement")}
+                </h3>
+                <div className="space-y-1" data-testid="project-placement">
           <div className={line} data-field="installation-date" data-empty={placed ? "false" : "true"}>
             <div className={labelClass}>{p("installationDate")}</div>
             <div className="min-w-0 text-base leading-snug md:text-[13px]">{placed || "—"}</div>
@@ -438,19 +440,21 @@ export function ProjectDossierFields({
           </div>
           <Flag label={p("trafficSigns")} field="traffic-signs" checked={draft.trafficSigns} disabled={pending} onChange={(trafficSigns) => edit({ trafficSigns }, true, "plaatsing")} />
           {blockError("plaatsing")}
+                </div>
+              </div>
+              <div key="planning-part" className={cell} data-testid="project-part-planning">
+                <h3 key="planning-heading" className="mb-2 flex items-center gap-2 text-xs font-medium">
+                  <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+                  {p("tabs.planning")}
+                </h3>
+                {keyedSlot("planning", planning)}
+              </div>
+            </div>
+            <div key="service" className={cell} data-testid="project-part-service">
+              {service}
+            </div>
+          </div>
         </section>
-        </div>
-        <div key="planning-part" data-testid="project-part-planning">
-          <h3 key="planning-heading" className="mb-2 flex items-center gap-2 text-xs font-medium">
-            <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
-            {p("tabs.planning")}
-          </h3>
-          {keyedSlot("planning", planning)}
-        </div>
-        <div key="service" data-testid="project-part-service">
-          {service}
-        </div>
-        </div>
       </Block>
     </>
   );

@@ -466,23 +466,27 @@ export async function ProjectScreen({
               />
             )}
             planning={(
-              <section className="tilo-frame space-y-3 p-3" data-testid="project-planning">
-                <DossierPlanningAppointments appointments={appointments} testId="project-appointments" />
+              <div className="space-y-3" data-testid="project-planning">
+                <div className="space-y-2">
+                  <h4 className="text-xs font-medium">Afspraken</h4>
+                  <DossierPlanningAppointments bare appointments={appointments} testId="project-appointments" />
+                </div>
                 <PlanningWorkDays
                   projectId={project.id}
                   chassis={project.chassisWorkDays}
                   glass={project.glassWorkDays}
                 />
-                <div data-testid="planning-dates" className="contents">
+                <div data-testid="planning-dates" className="space-y-1">
                   <GridValue label={p("planStartChassis")} field="plan-start-chassis" value={planDate(project.chassisPlanStart)} testId="plan-start-chassis" />
                   <GridValue label={p("planEndChassis")} field="plan-end-chassis" value={planDate(project.chassisPlanEnd)} testId="plan-end-chassis" />
                   <GridValue label={p("planStartGlass")} field="plan-start-glass" value={planDate(project.glassPlanStart)} testId="plan-start-glass" />
                   <GridValue label={p("planEndGlass")} field="plan-end-glass" value={planDate(project.glassPlanEnd)} testId="plan-end-glass" />
                 </div>
-              </section>
+              </div>
             )}
             service={(
               <ServiceDossierBlock
+                bare
                 rows={serviceDossiers?.rows ?? []}
                 openCount={serviceDossiers?.openCount ?? 0}
                 newHref={`/dienst-na-verkoop/dossiers/nieuw?project=${project.id}${project.customerId ? `&account=${project.customerId}` : ""}&origin=site`}
