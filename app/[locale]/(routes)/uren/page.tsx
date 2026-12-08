@@ -30,7 +30,7 @@ export default async function UrenPage(props: { searchParams: Promise<{ periode?
   return (
     <Container
       title="Uren"
-      description="Klok in en uit. De uren staan per dag, per week en per maand."
+      description="Klok in en uit op een project of dienstdossier. Die uren staan daar, en ook per dag, per week en per maand."
     >
       <UrenBoard key={`${board.periode}-${board.anchor}`} initial={board} />
     </Container>

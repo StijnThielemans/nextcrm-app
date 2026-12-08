@@ -22,6 +22,8 @@ export type StoredPunch = {
   latitude: number | null;
   longitude: number | null;
   address: string | null;
+  projectId: string | null;
+  serviceDossierId: string | null;
 };
 
 export type UrenPunchView = {
@@ -34,6 +36,7 @@ export type UrenPunchView = {
   day: string;
   timeLabel: string;
   address: string | null;
+  doel: string | null;
 };
 
 export type UrenPerson = {
@@ -92,6 +95,40 @@ export type VakantieView = {
   dayLabel: string;
 };
 
+export type ClockDoelKind = "project" | "dienst";
+
+export type ClockDoel = {
+  id: string;
+  kind: ClockDoelKind;
+  label: string;
+};
+
+export type DoelUrenSpan = {
+  userId: string;
+  label: string;
+  day: string;
+  dayLabel: string;
+  from: string;
+  to: string;
+  minutes: number;
+  minutesLabel: string;
+};
+
+export type DoelUrenOpen = {
+  userId: string;
+  label: string;
+  since: string;
+  dayLabel: string;
+};
+
+/** Echte inklok-uitklok op één project of dienstdossier. Een open inklok heeft geen einduur. */
+export type DoelUren = {
+  spans: DoelUrenSpan[];
+  open: DoelUrenOpen[];
+  totalMinutes: number | null;
+  totalLabel: string | null;
+};
+
 export type UrenBoard = {
   viewerName: string;
   presence: Presence;
@@ -108,4 +145,6 @@ export type UrenBoard = {
   prestaties: PrestatiePersoon[];
   regeling: Regeling;
   vakanties: VakantieView[];
+  doelen: ClockDoel[];
+  openDoel: ClockDoel | null;
 };

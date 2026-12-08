@@ -3,6 +3,15 @@ import { prismadb } from "@/lib/prisma";
 import { shownAddress, type ClockPlace } from "@/lib/uren/address";
 import { applyBooking, DuplicateEventError, type PunchStore } from "@/lib/uren/apply";
 import {
+  dienstDoelLabel,
+  EMPTY_DOEL_UREN,
+  prestatiesOpDoel,
+  projectDoelLabel,
+  targetForPunch,
+  type ClockTarget,
+  type DoelPunch,
+} from "@/lib/uren/doel";
+import {
   addCalendarDays,
   brusselsDayKey,
   brusselsDayStart,
@@ -20,7 +29,7 @@ import {
   shiftAnchor,
 } from "@/lib/uren/prestaties";
 import { allowedKinds, statusFromPunches } from "@/lib/uren/state";
-import type { PunchKind, PunchSource, PunchUser, Regeling, StoredPunch, UrenBoard, UrenPunchView } from "@/lib/uren/types";
+import type { ClockDoel, DoelUren, PunchKind, PunchSource, PunchUser, Regeling, StoredPunch, UrenBoard, UrenPunchView } from "@/lib/uren/types";
 
 const HISTORY_DAYS = 14;
 
@@ -31,8 +40,23 @@ type PunchRow = {
   serverTime: Date;
   source: PunchSource;
   address?: string | null;
+  doel?: string | null;
   user?: { id: string; name: string | null; email: string };
 };
+
+const DOEL_SELECT = {
+  project: { select: { execution_project_number: true, name: true, project_city: true } },
+  serviceDossier: { select: { number: true, title: true } },
+} as const;
+
+function doelLabelOf(row: {
+  project?: { execution_project_number: string | null; name: string | null; project_city: string | null } | null;
+  serviceDossier?: { number: string; title: string | null } | null;
+}): string | null {
+  if (row.project) return projectDoelLabel(row.project.execution_project_number, row.project.name, row.project.project_city);
+  if (row.serviceDossier) return dienstDoelLabel(row.serviceDossier.number, row.serviceDossier.title);
+  return null;
+}
 
 function viewOf(row: PunchRow): UrenPunchView {
   return {
@@ -45,6 +69,7 @@ function viewOf(row: PunchRow): UrenPunchView {
     day: brusselsDayKey(row.serverTime),
     timeLabel: formatClock(row.serverTime),
     address: shownAddress(row.kind, row.address),
+    doel: row.doel ?? null,
   };
 }
 
@@ -91,6 +116,8 @@ const store: PunchStore = {
           latitude: row.latitude,
           longitude: row.longitude,
           address: row.address,
+          projectId: row.projectId,
+          serviceDossierId: row.serviceDossierId,
         },
         select: { id: true },
       });
@@ -131,16 +158,39 @@ export async function loadBoard(
   const anchor = parseAnchor(query.dag, today);
   const bounds = periodeBounds(anchor, periode);
   const historyStart = brusselsDayStart(addCalendarDays(today, -(HISTORY_DAYS - 1)));
+  const aroundWindow = punchesWindow(now);
   const around = await prismadb.timePunch.findMany({
-    where: { userId: viewer.id, serverTime: { gte: punchesWindow(now).start, lt: punchesWindow(now).end } },
+    where: { userId: viewer.id, serverTime: { gte: aroundWindow.start, lt: aroundWindow.end } },
     orderBy: { serverTime: "asc" },
-    select: { kind: true },
+    select: {
+      kind: true,
+      projectId: true,
+      serviceDossierId: true,
+      ...DOEL_SELECT,
+    },
   });
   const presence = statusFromPunches(around.map((row) => row.kind));
+  const openTarget = targetForPunch(presence === "away" ? "out" : "break_end", null, around);
+  const openRow = presence === "away" ? null : [...around].reverse().find((row) => row.kind === "in") ?? null;
+  const openDoel: ClockDoel | null = openRow && (openTarget.projectId || openTarget.serviceDossierId)
+    ? {
+        id: (openTarget.projectId ?? openTarget.serviceDossierId) as string,
+        kind: openTarget.projectId ? "project" : "dienst",
+        label: doelLabelOf(openRow) ?? (openTarget.projectId ? "Project" : "Dienstdossier"),
+      }
+    : null;
   const mine = await prismadb.timePunch.findMany({
     where: { userId: viewer.id, serverTime: { gte: historyStart } },
     orderBy: { serverTime: "asc" },
-    select: { id: true, userId: true, kind: true, serverTime: true, source: true, address: true },
+    select: {
+      id: true,
+      userId: true,
+      kind: true,
+      serverTime: true,
+      source: true,
+      address: true,
+      ...DOEL_SELECT,
+    },
   });
 
   let people: UrenBoard["people"] = [];
@@ -165,15 +215,16 @@ export async function loadBoard(
         serverTime: true,
         source: true,
         address: true,
+        ...DOEL_SELECT,
         user: { select: { id: true, name: true, email: true } },
       },
     });
-    recent = rows.map(viewOf);
+    recent = rows.map((row) => viewOf({ ...row, doel: doelLabelOf(row) }));
   }
 
   const viewerName = personLabel(viewer.name, viewer.email);
   const roster = isAdmin ? people : [{ id: viewer.id, label: viewerName }];
-  const [regelingRow, periodPunches, vacationRows] = await Promise.all([
+  const [regelingRow, periodPunches, vacationRows, doelen] = await Promise.all([
     prismadb.urenRegeling.findFirst({
       select: { mon: true, tue: true, wed: true, thu: true, fri: true, sat: true, sun: true },
     }),
@@ -198,6 +249,7 @@ export async function loadBoard(
         user: { select: { name: true, email: true } },
       },
     }),
+    listClockDoelen(),
   ]);
   const regeling = regelingOf(regelingRow);
 
@@ -205,7 +257,7 @@ export async function loadBoard(
     viewerName,
     presence,
     allowed: allowedKinds(presence),
-    punches: mine.map((row) => viewOf(row)),
+    punches: mine.map((row) => viewOf({ ...row, doel: doelLabelOf(row) })),
     isAdmin,
     people,
     recent,
@@ -233,7 +285,101 @@ export async function loadBoard(
       day: row.day,
       dayLabel: formatDayLabel(row.day),
     })),
+    doelen,
+    openDoel,
   };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function listClockDoelen(): Promise<ClockDoel[]> {
+  const [projects, dossiers] = await Promise.all([
+    prismadb.crm_Opportunities.findMany({
+      where: { execution_project_number: { not: null }, deletedAt: null },
+      orderBy: { execution_project_number: "desc" },
+      select: { id: true, execution_project_number: true, name: true, project_city: true },
+    }),
+    prismadb.crm_ServiceDossiers.findMany({
+      orderBy: { number: "desc" },
+      select: { id: true, number: true, title: true },
+    }),
+  ]);
+  return [
+    ...projects.map((row) => ({
+      id: row.id,
+      kind: "project" as const,
+      label: projectDoelLabel(row.execution_project_number, row.name, row.project_city),
+    })),
+    ...dossiers.map((row) => ({
+      id: row.id,
+      kind: "dienst" as const,
+      label: dienstDoelLabel(row.number, row.title),
+    })),
+  ];
+}
+
+export async function resolveClockTarget(
+  input: { kind: "project" | "dienst"; id: string } | null,
+): Promise<{ ok: true; projectId: string | null; serviceDossierId: string | null } | { ok: false; message: string }> {
+  if (!input) return { ok: true, projectId: null, serviceDossierId: null };
+  if (!UUID.test(input.id)) return { ok: false, message: "Kies een project of dienstdossier." };
+  if (input.kind === "project") {
+    const row = await prismadb.crm_Opportunities.findFirst({
+      where: { id: input.id, execution_project_number: { not: null }, deletedAt: null },
+      select: { id: true },
+    });
+    if (!row) return { ok: false, message: "Dat project staat niet in TILO." };
+    return { ok: true, projectId: row.id, serviceDossierId: null };
+  }
+  const row = await prismadb.crm_ServiceDossiers.findUnique({
+    where: { id: input.id },
+    select: { id: true },
+  });
+  if (!row) return { ok: false, message: "Dat dienstdossier staat niet in TILO." };
+  return { ok: true, projectId: null, serviceDossierId: row.id };
+}
+
+async function inheritedTarget(userId: string, kind: PunchKind, at: Date): Promise<ClockTarget> {
+  const window = punchesWindow(at);
+  const rows = await prismadb.timePunch.findMany({
+    where: { userId, serverTime: { gte: window.start, lt: window.end } },
+    orderBy: { serverTime: "asc" },
+    select: { kind: true, projectId: true, serviceDossierId: true },
+  });
+  return targetForPunch(kind, null, rows);
+}
+
+export async function urenOpProject(projectId: string): Promise<DoelUren> {
+  return urenOpDoel({ projectId, serviceDossierId: null });
+}
+
+export async function urenOpDossier(dossierId: string): Promise<DoelUren> {
+  return urenOpDoel({ projectId: null, serviceDossierId: dossierId });
+}
+
+async function urenOpDoel(doel: { projectId: string | null; serviceDossierId: string | null }): Promise<DoelUren> {
+  if (!doel.projectId && !doel.serviceDossierId) return { ...EMPTY_DOEL_UREN };
+  const rows = await prismadb.timePunch.findMany({
+    where: doel.projectId ? { projectId: doel.projectId } : { serviceDossierId: doel.serviceDossierId },
+    orderBy: { serverTime: "asc" },
+    select: {
+      userId: true,
+      kind: true,
+      serverTime: true,
+      projectId: true,
+      serviceDossierId: true,
+      user: { select: { name: true, email: true } },
+    },
+  });
+  const punches: DoelPunch[] = rows.map((row) => ({
+    userId: row.userId,
+    label: personLabel(row.user.name, row.user.email),
+    kind: row.kind,
+    at: row.serverTime,
+    projectId: row.projectId,
+    serviceDossierId: row.serviceDossierId,
+  }));
+  return prestatiesOpDoel(punches, doel);
 }
 
 export async function saveRegeling(raw: Record<string, number | null>): Promise<{ ok: true } | { ok: false; message: string }> {
@@ -295,8 +441,15 @@ export async function punchForUser(input: {
   eventId: string;
   source: Extract<PunchSource, "phone" | "desktop">;
   location?: ClockPlace | null;
+  doel?: { kind: "project" | "dienst"; id: string } | null;
   now?: Date;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
+  const now = input.now ?? new Date();
+  const chosen = input.kind === "in" ? await resolveClockTarget(input.doel ?? null) : { ok: true as const, projectId: null, serviceDossierId: null };
+  if (!chosen.ok) return chosen;
+  const target = input.kind === "in"
+    ? { projectId: chosen.projectId, serviceDossierId: chosen.serviceDossierId }
+    : await inheritedTarget(input.user.id, input.kind, now);
   const result = await applyBooking(store, {
     userId: input.user.id,
     kind: input.kind,
@@ -304,7 +457,8 @@ export async function punchForUser(input: {
     eventId: input.eventId,
     source: input.source,
     location: input.location,
-    now: input.now ?? new Date(),
+    target,
+    now,
   });
   if (result.outcome === "stored" || result.outcome === "duplicate") return { ok: true };
   return { ok: false, message: result.detail };

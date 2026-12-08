@@ -7,6 +7,7 @@ import { listPlannedDossierAppointments } from "@/lib/sales/planning-data";
 import { getProjectScreen } from "@/lib/sales/projects";
 import { serviceBlockForProject } from "@/lib/service/data";
 import { getVordering } from "@/lib/projectleiding/vordering-data";
+import { urenOpProject } from "@/lib/uren/data";
 import { legeVordering } from "@/lib/projectleiding/vordering";
 import { ProjectScreen } from "./ProjectScreen";
 
@@ -15,12 +16,13 @@ export default async function ProjectPage(props: { params: Promise<{ projectId: 
   const user = await requireAuthenticated();
   const project = await getProjectScreen(user, projectId);
   if (!project) notFound();
-  const [tasks, assignees, raamfiches, service, appointments] = await Promise.all([
+  const [tasks, assignees, raamfiches, service, appointments, uren] = await Promise.all([
     listFollowUpTasks(user, project.id),
     listFollowUpAssignees(user),
     getRaamfiches(user, project.id),
     serviceBlockForProject(user, project.id),
     listPlannedDossierAppointments(user, project.id),
+    urenOpProject(project.id),
   ]);
   const vordering = await getVordering(user, project.id) ?? legeVordering({
     id: project.id,
@@ -39,6 +41,7 @@ export default async function ProjectPage(props: { params: Promise<{ projectId: 
         serviceDossiers={service}
         appointments={appointments}
         vordering={vordering}
+        uren={uren}
       />
     </Container>
   );

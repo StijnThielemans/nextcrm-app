@@ -86,7 +86,7 @@ function expand(node: unknown): unknown {
   const el = node as El;
   if (typeof el.type === "function") {
     const name = (el.type as { name?: string }).name;
-    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock" || name === "ProjectOverviewBar" || name === "ProjectFactuur" || name === "FieldCard" || name === "GridValue" || name === "DossierPlanningAppointments" || name === "ServiceDossierBlock" || name === "PlanningWorkDays" || name === "WorkDayField" || name === "Choice" || name === "TextField" || name === "Flag") {
+    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock" || name === "ProjectOverviewBar" || name === "ProjectFactuur" || name === "FieldCard" || name === "GridValue" || name === "DossierPlanningAppointments" || name === "ServiceDossierBlock" || name === "PlanningWorkDays" || name === "WorkDayField" || name === "Choice" || name === "TextField" || name === "Flag" || name === "DoelUrenBlok") {
       if (name === "ProjectDossierFields") resetHooks();
       return expand((el.type as (props: unknown) => unknown)(el.props));
     }
@@ -311,6 +311,37 @@ describe("project dossier blocks", () => {
     expect(textOf(remark)).toContain("—");
     expect(find(tree, (props) => props["data-testid"] === "facturatie-flow")).toBeUndefined();
     expect(sectionIds).not.toContain("project-section-notities");
+    expect(textOf(find(tree, (props) => props["data-testid"] === "project-uren"))).toContain("Nog geen uren.");
+  });
+
+  it("toont geklokte uren op het project", async () => {
+    const tree = expand(await ProjectScreen({
+      project: project(),
+      tasks: [],
+      assignees: [],
+      currentUserId: "user-1",
+      uren: {
+        spans: [{
+          userId: "u1",
+          label: "Ideler Yannick",
+          day: "2026-12-08",
+          dayLabel: "dinsdag 8 december",
+          from: "08:00",
+          to: "10:30",
+          minutes: 150,
+          minutesLabel: "2 u 30",
+        }],
+        open: [],
+        totalMinutes: 150,
+        totalLabel: "2 u 30",
+      },
+    }));
+    const block = find(tree, (props) => props["data-testid"] === "project-uren");
+    expect(block?.props["data-empty"]).toBe("false");
+    expect(textOf(block)).toContain("Ideler Yannick");
+    expect(textOf(block)).toContain("08:00–10:30");
+    expect(textOf(block)).toContain("2 u 30");
+    expect(textOf(block)).not.toContain("Nog geen uren.");
   });
 
   it("keeps Plaatsing, Planning and Dienst na verkoop in one subdivided bar", async () => {

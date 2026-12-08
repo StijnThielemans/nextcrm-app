@@ -55,6 +55,8 @@ const empty: Board = {
   ],
   regeling: { ...EMPTY_REGELING },
   vakanties: [],
+  doelen: [],
+  openDoel: null,
 };
 
 describe("urenscherm", () => {
@@ -125,6 +127,7 @@ describe("urenscherm", () => {
       day: "2026-12-08",
       timeLabel: "08:12",
       address: place?.address ?? null,
+      doel: null,
     };
     const html = renderToStaticMarkup(
       createElement(UrenBoard, {
@@ -157,10 +160,43 @@ describe("urenscherm", () => {
       day: "2026-12-08",
       timeLabel: "08:12",
       address: null,
+      doel: null,
     };
     const html = renderToStaticMarkup(createElement(UrenBoard, { initial: { ...empty, punches: [bare] } }));
     expect(html).not.toContain("uren-address");
     expect(html).not.toContain("Verzonnenstraat");
     expect(html).not.toContain("Grote Markt");
+  });
+
+  it("laat een project of dienstdossier kiezen bij inklokken", () => {
+    const html = renderToStaticMarkup(createElement(UrenBoard, {
+      initial: {
+        ...empty,
+        doelen: [
+          { id: "22222222-2222-4222-8222-222222222222", kind: "project", label: "1000000126 · Werkstraat" },
+          { id: "33333333-3333-4333-8333-333333333333", kind: "dienst", label: "DNV-4 · Service" },
+        ],
+      },
+    }));
+    expect(html).toContain("data-testid=\"uren-doel\"");
+    expect(html).toContain("1000000126 · Werkstraat");
+    expect(html).toContain("DNV-4 · Service");
+    expect(html).toContain("Projecten");
+    expect(html).toContain("Dienst na verkoop");
+    expect(html).not.toContain("uren-open-doel");
+  });
+
+  it("toont het open doel bij uitklokken", () => {
+    const html = renderToStaticMarkup(createElement(UrenBoard, {
+      initial: {
+        ...empty,
+        presence: "in",
+        allowed: ["out", "break_start"],
+        openDoel: { id: "22222222-2222-4222-8222-222222222222", kind: "project", label: "1000000126 · Werkstraat" },
+      },
+    }));
+    expect(html).toContain("Ingeklokt op 1000000126 · Werkstraat");
+    expect(html).toContain("Uitklokken");
+    expect(html).not.toContain("data-testid=\"uren-doel\"");
   });
 });

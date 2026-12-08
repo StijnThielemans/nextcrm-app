@@ -4,6 +4,7 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { addVakantie, clockPunch, removeVakantie, saveRegeling } from "@/actions/uren/actions";
 import { pickClockLocation, validLatLng } from "@/lib/uren/address";
+import { parseDoelKey } from "@/lib/uren/doel";
 import { formatClock, formatDayLabel } from "@/lib/uren/protocol";
 import { formatUrenInput } from "@/lib/uren/prestaties";
 import type { Periode, PunchKind, UrenBoard as Board, UrenPunchView } from "@/lib/uren/types";
@@ -57,6 +58,15 @@ function Address({ row }: { row: UrenPunchView }) {
   );
 }
 
+function Doel({ row }: { row: UrenPunchView }) {
+  if (!row.doel) return null;
+  return (
+    <span className="min-w-0 break-words" data-testid="uren-punch-doel">
+      {row.doel}
+    </span>
+  );
+}
+
 function byDay(punches: UrenPunchView[]): [string, UrenPunchView[]][] {
   const groups = new Map<string, UrenPunchView[]>();
   for (const punch of punches) {
@@ -75,6 +85,7 @@ export function UrenBoard({ initial }: { initial: Board }) {
   const [regelingDraft, setRegelingDraft] = React.useState<Record<string, string>>({});
   const [vacationDay, setVacationDay] = React.useState("");
   const [vacationUser, setVacationUser] = React.useState("");
+  const [doelKey, setDoelKey] = React.useState("");
   const [pending, startTransition] = React.useTransition();
 
   React.useEffect(() => {
@@ -89,7 +100,14 @@ export function UrenBoard({ initial }: { initial: Board }) {
     startTransition(async () => {
       const browser = kind === "in" ? await readBrowserPosition() : null;
       const location = pickClockLocation(null, browser);
-      const result = await clockPunch(kind, crypto.randomUUID(), board.periode, board.anchor, location);
+      const result = await clockPunch(
+        kind,
+        crypto.randomUUID(),
+        board.periode,
+        board.anchor,
+        location,
+        kind === "in" ? parseDoelKey(doelKey) : null,
+      );
       if (result.board) setBoard(result.board);
       if (!result.ok) setMessage(result.message);
     });
@@ -152,6 +170,39 @@ export function UrenBoard({ initial }: { initial: Board }) {
             </span>
           </p>
         </div>
+
+        {board.openDoel ? (
+          <p className="text-sm font-medium text-[hsl(var(--tilo-ink))]" data-testid="uren-open-doel">
+            Ingeklokt op {board.openDoel.label}
+          </p>
+        ) : null}
+        {board.presence === "away" ? (
+          <label className="flex flex-col gap-1 text-sm font-medium text-[hsl(var(--tilo-ink))]">
+            Project of dienstdossier
+            <select
+              value={doelKey}
+              onChange={(event) => setDoelKey(event.target.value)}
+              data-testid="uren-doel"
+              className="min-h-12 w-full rounded-xl border border-[hsl(12_14%_82%)] bg-white px-3 text-base font-normal"
+            >
+              <option value="">Geen</option>
+              {board.doelen.some((item) => item.kind === "project") ? (
+                <optgroup label="Projecten">
+                  {board.doelen.filter((item) => item.kind === "project").map((item) => (
+                    <option key={item.id} value={`project:${item.id}`}>{item.label}</option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {board.doelen.some((item) => item.kind === "dienst") ? (
+                <optgroup label="Dienst na verkoop">
+                  {board.doelen.filter((item) => item.kind === "dienst").map((item) => (
+                    <option key={item.id} value={`dienst:${item.id}`}>{item.label}</option>
+                  ))}
+                </optgroup>
+              ) : null}
+            </select>
+          </label>
+        ) : null}
 
         <div className="flex flex-col gap-3">
           {primary ? (
@@ -357,6 +408,7 @@ export function UrenBoard({ initial }: { initial: Board }) {
                     <li key={row.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-[hsl(12_14%_88%)] py-2 text-sm">
                       <span className="font-medium tabular-nums">{row.timeLabel}</span>
                       <span>{t(`kind.${row.kind}`)}</span>
+                      <Doel row={row} />
                       <Address row={row} />
                       <span className="shrink-0 text-[hsl(var(--tilo-ink))]">{t(`source.${row.source}`)}</span>
                     </li>
@@ -381,6 +433,7 @@ export function UrenBoard({ initial }: { initial: Board }) {
                     <span className="font-medium tabular-nums">{row.timeLabel}</span>
                     <span className="min-w-0 break-words font-medium">{row.label}</span>
                     <span>{t(`kind.${row.kind}`)}</span>
+                    <Doel row={row} />
                     <Address row={row} />
                     <span className="text-[hsl(var(--tilo-ink))]">{t(`source.${row.source}`)}</span>
                   </li>

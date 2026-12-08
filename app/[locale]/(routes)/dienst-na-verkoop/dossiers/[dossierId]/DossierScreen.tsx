@@ -12,8 +12,10 @@ import {
   updateServiceDossierAction,
 } from "@/actions/service/actions";
 import { ServiceFlows } from "@/components/service/ServiceFlows";
+import { DoelUrenBlok } from "@/components/uren/DoelUren";
 import { uploadServiceFile } from "@/components/service/upload-file";
 import type { ServiceDetail } from "@/lib/service/data";
+import type { DoelUren } from "@/lib/uren/types";
 import {
   SERVICE_COMPONENTS,
   SERVICE_ORIGINS,
@@ -28,9 +30,11 @@ const field = "h-9 w-full rounded border bg-background px-2 text-sm";
 export function DossierScreen({
   dossier,
   assignees,
+  uren = { spans: [], open: [], totalMinutes: null, totalLabel: null },
 }: {
   dossier: ServiceDetail;
   assignees: { id: string; name: string }[];
+  uren?: DoelUren;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -73,6 +77,7 @@ export function DossierScreen({
           )}
         </p>
       </header>
+      <DoelUrenBlok uren={uren} testId="service-uren" />
       <ServiceFlows
         dossierId={dossier.id}
         projectId={dossier.projectId}

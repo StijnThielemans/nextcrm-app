@@ -389,6 +389,7 @@ model crm_Opportunities {
   werffoto_numbering   crm_WerffotoNumbering?
   service_dossiers     crm_ServiceDossiers[]
   vordering            crm_Vorderingen?
+  time_punches         TimePunch[]
 
   deletedAt            DateTime?
   deletedBy            String?   @db.Uuid
@@ -3067,6 +3068,7 @@ model crm_ServiceDossiers {
   attachments   crm_ServiceAttachments[]
   interventions crm_ServiceInterventions[]
   history       crm_ServiceHistory[]
+  time_punches  TimePunch[]
 
   @@index([account_id])
   @@index([opportunity_id])
@@ -3251,11 +3253,20 @@ model TimePunch {
   longitude     Float?
   /// Leesbaar adres uit die coördinaten. Leeg als er geen locatie was.
   address       String?
+  /// Project van deze stempel. Leeg als de inklok niet op een project was.
+  /// Uitklok en pauze kopiëren het project van de open inklok.
+  projectId     String?         @map("project_id") @db.Uuid
+  project       crm_Opportunities? @relation(fields: [projectId], references: [id], onDelete: Restrict, map: "TimePunch_project_id_fkey")
+  /// Dienst-na-verkoopdossier. Nooit samen met een project.
+  serviceDossierId String?      @map("service_dossier_id") @db.Uuid
+  serviceDossier   crm_ServiceDossiers? @relation(fields: [serviceDossierId], references: [id], onDelete: Restrict, map: "TimePunch_service_dossier_id_fkey")
   createdAt     DateTime        @default(now()) @map("created_at")
 
   @@unique([userId, clientEventId], map: "TimePunch_user_event_key")
   @@index([userId, serverTime], map: "TimePunch_user_time_idx")
   @@index([serverTime], map: "TimePunch_server_time_idx")
+  @@index([projectId], map: "TimePunch_project_id_idx")
+  @@index([serviceDossierId], map: "TimePunch_service_dossier_id_idx")
 }
 
 /// Uren per weekdag. Leeg tot iemand het in instellingen invult. Eén regeling voor het bedrijf.
