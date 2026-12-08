@@ -21,6 +21,7 @@ import {
   joinPdfTextLines,
   tagsWithConfirmationFacts,
   tagsWithDeliveryDate,
+  tagsWithOrderPrice,
   type PdfTextPiece,
 } from "./order-follow";
 
@@ -195,6 +196,32 @@ export async function rememberConfirmationFacts(documentId: string) {
   } catch (error) {
     console.error("[order-follow] facts", error);
     return empty;
+  }
+}
+
+/**
+ * Reads totaal excl. btw from a bestelling and stores it only when the file states one.
+ * A missing label leaves the document, including its cost category, as it was.
+ */
+export async function rememberBestellingPrice(documentId: string) {
+  try {
+    const document = await prismadb.documents.findFirst({
+      where: { id: documentId, deletedAt: null, filing_category: "BESTELLINGEN" },
+      select: { id: true, document_name: true, document_file_mimeType: true, tags: true },
+    });
+    if (!document) return null;
+    const text = await confirmationText(document);
+    if (!text) return null;
+    const price = confirmationFactsFromText(text).price;
+    if (!price) return null;
+    await prismadb.documents.update({
+      where: { id: document.id },
+      data: { tags: tagsWithOrderPrice(document.tags, price) },
+    });
+    return price;
+  } catch (error) {
+    console.error("[order-follow] bestelling price", error);
+    return null;
   }
 }
 

@@ -329,6 +329,7 @@ export type ProjectDocumentLine = {
   followStatus?: string | null;
   deliveryDate?: string | null;
   supplier?: string | null;
+  costCategory?: string | null;
   orderLink?: string | null;
   pdfDate?: string | null;
   pdfPrice?: string | null;
@@ -703,6 +704,7 @@ export async function getProjectScreen(user: AuthzUser, projectId: string): Prom
       followStatus: link.document.status,
       deliveryDate: meta.deliveryDate,
       supplier: meta.supplier,
+      costCategory: meta.costCategory,
       orderLink: meta.orderLink,
       pdfDate: meta.pdfDate,
       pdfPrice: meta.pdfPrice,

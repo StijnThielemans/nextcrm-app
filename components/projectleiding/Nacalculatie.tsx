@@ -5,7 +5,7 @@ import { useRouter } from "@/i18n/navigation";
 import { uploadCalculatieOverzichtAction } from "@/actions/crm/projectleiding/calculatie";
 import { uploadDocumentFile } from "@/app/[locale]/(routes)/crm/sales/upload-pdf";
 import { centenTekst, urenTekstUitHonderdsten, type CalculatieUur } from "@/lib/projectleiding/calculatie-overzicht";
-import type { NacalculatieView } from "@/lib/projectleiding/nacalculatie";
+import type { NacalculatieCategorieRij, NacalculatieView, NacalculatieZonderCategorie } from "@/lib/projectleiding/nacalculatie";
 
 const UUR_LABEL: Record<CalculatieUur["label"], string> = {
   productie: "Productie",
@@ -86,6 +86,7 @@ export function NacalculatieBlok({
           <p className="text-muted-foreground">Of het project rendabel is, staat op het projectdossier.</p>
         </>
       )}
+      <CategorieVergelijk categorieen={view.categorieen} zonderCategorie={view.zonderCategorie} />
     </section>
   );
 }
@@ -171,6 +172,53 @@ function Uitvoering({ view }: { view: NacalculatieView }) {
         )}
         {urenVerschil ? <p data-testid="nacalculatie-uren-verschil">{urenVerschil}</p> : null}
       </div>
+    </div>
+  );
+}
+
+function bedragOf(centen: number | null, leeg: string) {
+  return centen == null ? leeg : euroTekst(centen);
+}
+
+function CategorieVergelijk({
+  categorieen,
+  zonderCategorie,
+}: {
+  categorieen: NacalculatieCategorieRij[];
+  zonderCategorie: NacalculatieZonderCategorie[];
+}) {
+  return (
+    <div className="space-y-2" data-testid="nacalculatie-vergelijk">
+      <h3 className="text-xs font-semibold">Kosten per categorie</h3>
+      {categorieen.map((rij) => (
+        <div key={rij.categorie} className="space-y-1" data-testid="nacalculatie-categorie" data-categorie={rij.categorie}>
+          <p className="font-medium">{rij.categorie}</p>
+          <div className="grid grid-cols-2 gap-3" data-layout="naast-elkaar" data-testid="nacalculatie-categorie-kolommen">
+            <p className="tabular-nums" data-testid="nacalculatie-categorie-offerte">
+              Offerte {bedragOf(rij.offerteCenten, "geen bedrag")}
+            </p>
+            <p className="tabular-nums" data-testid="nacalculatie-categorie-uitvoering">
+              Uitvoering {bedragOf(rij.uitvoeringCenten, rij.zonderPrijs > 0 ? "geen prijs excl. btw" : "geen bestelling")}
+              {rij.uitvoeringCenten != null && rij.zonderPrijs > 0
+                ? `. ${rij.zonderPrijs} bestelling zonder prijs excl. btw telt niet mee.`
+                : ""}
+            </p>
+          </div>
+        </div>
+      ))}
+      {zonderCategorie.length > 0 ? (
+        <div data-testid="nacalculatie-zonder-categorie">
+          <p className="font-medium">Zonder categorie</p>
+          <ul className="space-y-0.5">
+            {zonderCategorie.map((rij) => (
+              <li key={rij.id} className="tabular-nums">
+                {rij.naam}
+                {rij.centen != null ? `: ${euroTekst(rij.centen)}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }

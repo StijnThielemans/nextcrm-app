@@ -68,12 +68,26 @@ describe("leverancier en orderbevestiging", () => {
       category: "BESTELLINGEN",
       supplier: "Reynaers",
       bestellingIds: [],
-    })).toEqual({ upload: true, supplier: "Reynaers", orderLink: null });
+    })).toEqual({ upload: false, reason: "category" });
+    expect(orderUploadMessage("category")).toBe("Kies een kostcategorie.");
+    expect(orderUploadDecision({
+      category: "BESTELLINGEN",
+      supplier: "Reynaers",
+      costCategory: "Profielen",
+      bestellingIds: [],
+    }).upload).toBe(false);
+    expect(orderUploadDecision({
+      category: "BESTELLINGEN",
+      supplier: "Reynaers",
+      costCategory: "profielen",
+      bestellingIds: [],
+    })).toEqual({ upload: true, supplier: "Reynaers", orderLink: null, costCategory: "profielen" });
     expect(orderUploadDecision({
       category: "BESTELLINGEN",
       supplier: "Gebroeders hermans",
+      costCategory: "zonder winst",
       bestellingIds: [],
-    }).upload).toBe(true);
+    })).toEqual({ upload: true, supplier: "Gebroeders hermans", orderLink: null, costCategory: "zonder winst" });
   });
 
   it("does not upload an order confirmation until it is linked or marked LOS besteld", () => {
@@ -92,12 +106,12 @@ describe("leverancier en orderbevestiging", () => {
       category: "ORDERBEVESTIGING",
       orderLink: bestellingId,
       bestellingIds: [bestellingId],
-    })).toEqual({ upload: true, supplier: null, orderLink: bestellingId });
+    })).toEqual({ upload: true, supplier: null, orderLink: bestellingId, costCategory: null });
     expect(orderUploadDecision({
       category: "ORDERBEVESTIGING",
       orderLink: LOS_BESTELD,
       bestellingIds: [],
-    })).toEqual({ upload: true, supplier: null, orderLink: LOS_BESTELD });
+    })).toEqual({ upload: true, supplier: null, orderLink: LOS_BESTELD, costCategory: null });
   });
 
   it("does not upload a leverbon until it points at an order confirmation", () => {
@@ -126,7 +140,7 @@ describe("leverancier en orderbevestiging", () => {
       orderLink: confirmationId,
       bestellingIds: [bestellingId],
       confirmationIds: [confirmationId],
-    })).toEqual({ upload: true, supplier: null, orderLink: confirmationId });
+    })).toEqual({ upload: true, supplier: null, orderLink: confirmationId, costCategory: null });
   });
 
   it("still uploads pdf, excel and mail without a supplier", () => {
@@ -135,6 +149,7 @@ describe("leverancier en orderbevestiging", () => {
         upload: true,
         supplier: null,
         orderLink: null,
+        costCategory: null,
       });
     }
   });

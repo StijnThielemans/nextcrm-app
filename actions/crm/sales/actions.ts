@@ -269,7 +269,7 @@ export async function registerQuoteAction(
 
 export async function attachDossierDocumentAction(
   dossierId: string,
-  file: QuoteFile & { category: DossierDocumentCategory; supplier?: string | null; orderLink?: string | null },
+  file: QuoteFile & { category: DossierDocumentCategory; supplier?: string | null; orderLink?: string | null; costCategory?: string | null },
 ) {
   const auth = await userOrError();
   if ("error" in auth) return { error: auth.error };
@@ -310,7 +310,7 @@ export async function changeDossierDocumentCategoryAction(
   dossierId: string,
   documentId: string,
   category: DossierDocumentCategory,
-  filing?: { supplier?: string | null; orderLink?: string | null },
+  filing?: { supplier?: string | null; orderLink?: string | null; costCategory?: string | null },
 ) {
   const auth = await userOrError();
   if ("error" in auth) return { error: auth.error };
