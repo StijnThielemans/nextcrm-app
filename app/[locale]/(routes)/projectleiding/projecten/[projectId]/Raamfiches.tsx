@@ -15,11 +15,11 @@ import type { StaatLijn, VorderingView } from "@/lib/projectleiding/vordering";
 const column = "flex min-w-0 flex-col gap-1";
 const heading = "text-[11px] font-medium text-muted-foreground";
 const emptyBox = "flex min-h-24 items-center justify-center rounded-md border border-dashed border-[hsl(215_16%_76%)] px-2 py-3 text-center text-[11px] text-muted-foreground";
-const columnCompact = "flex w-16 min-w-12 shrink flex-col gap-0.5";
+const columnCompact = "flex w-56 min-w-56 shrink-0 flex-col gap-0.5";
 const noteCompact = "flex w-36 min-w-28 shrink flex-col gap-0.5";
 const headingCompact = "line-clamp-2 text-[10px] font-medium leading-tight text-muted-foreground";
-const emptyCompact = "flex h-14 items-center justify-center overflow-hidden rounded border border-dashed border-[hsl(215_16%_76%)] px-0.5 text-center text-[10px] leading-tight text-muted-foreground";
-const thumb = "block h-14 w-auto max-h-14 max-w-full rounded border bg-white object-contain";
+const emptyCompact = "flex min-h-16 w-full items-center justify-center rounded border border-dashed border-[hsl(215_16%_76%)] px-1.5 py-1 text-center text-[11px] leading-snug text-muted-foreground";
+const thumb = "block h-auto max-h-48 w-auto max-w-full rounded border bg-white object-contain";
 
 function planSrc(picture: FichePicture): string {
   const params = new URLSearchParams({
@@ -184,7 +184,7 @@ function PhotoColumn({
         <PhotoWithNumbers
           src={photo.url}
           alt={photo.name}
-          maxHeightClass={compact ? "max-h-14" : "max-h-72"}
+          maxHeightClass={compact ? "max-h-48" : "max-h-72"}
           badgeTestId="raamfiche-photo-number"
           onError={() => setFailed(true)}
           marks={photo.marks.flatMap((mark) => {
@@ -636,7 +636,7 @@ export function Raamfiches({
             const checkLabel = "Checklist na plaatsing";
             const vordLabel = "Vordering";
             return (
-              <div className="space-y-0" data-testid="ramen-samen">
+              <div className="space-y-0 overflow-x-auto" data-testid="ramen-samen">
                 {numbers.length === 0 ? (
                   <p className="text-[13px] text-muted-foreground" data-testid="raamfiches-empty">{message ?? "Nog geen raamnummers op dit project."}</p>
                 ) : numbers.map((number) => {
@@ -676,7 +676,7 @@ export function Raamfiches({
                           onChange={(event) => zetChecklistRij(number, { notes: event.target.value })}
                         />
                       </div>
-                      <div className="min-w-[10rem] max-w-full shrink xl:w-56" data-part="vordering">
+                      <div className="w-max max-w-full shrink-0" data-part="vordering">
                         <span className="sr-only">{vordLabel}</span>
                         {lines.length > 0 ? <div className="space-y-1">{lines.map(lijn)}</div> : <p className="text-[13px] text-muted-foreground">—</p>}
                       </div>

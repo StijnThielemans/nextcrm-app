@@ -144,20 +144,20 @@ export function VorderingWerkblad({
       <img
         src={`/api/crm/dossiers/${view.projectId}/quotes/${line.pdfId}/positions/${line.positionId}/image`}
         alt={t("figure")}
-        data-figuur={kleinFiguur ? "klein" : undefined}
+        data-figuur={kleinFiguur ? "leesbaar" : undefined}
         className={kleinFiguur
-          ? "block h-12 w-auto max-h-12 max-w-16 shrink-0 rounded border bg-white object-contain"
+          ? "block h-auto max-h-48 w-auto min-w-40 max-w-56 shrink-0 rounded border bg-white object-contain"
           : "h-auto w-auto max-w-full rounded border bg-white"}
         onError={() => setKapot((current) => ({ ...current, [line.key]: true }))}
       />
     ) : null;
     return (
       <div key={line.key} className={kleinFiguur ? "rounded-md border border-[hsl(215_14%_84%)] px-1.5 py-1" : "rounded-md border border-[hsl(215_14%_84%)] p-2"} data-testid="vordering-lijn" data-line={line.key}>
-        <div className={kleinFiguur ? "flex flex-wrap items-center gap-1.5 xl:flex-nowrap" : "flex flex-col gap-2 md:flex-row md:items-center"}>
+        <div className={kleinFiguur ? "flex w-max max-w-full flex-wrap items-center gap-1.5" : "flex flex-col gap-2 md:flex-row md:items-center"}>
           <button
             type="button"
             className={kleinFiguur
-              ? "flex min-h-8 min-w-0 flex-1 items-center gap-1.5 text-left text-xs"
+              ? "flex min-h-8 w-44 shrink-0 items-center gap-1.5 text-left text-xs"
               : "flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-base md:text-sm"}
             aria-expanded={open}
             onClick={() => setOpenKey(open ? null : line.key)}

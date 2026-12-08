@@ -204,7 +204,11 @@ describe("samengevoegde raamlijn", () => {
     expect(fichePart).toContain('data-testid="raamfiche-save"');
     expect(fichePart).toContain("dorpel");
     expect(fichePart).toContain('data-testid="raam-knipsel"');
-    expect(fichePart).toContain("max-h-14");
+    expect(fichePart).toContain("max-h-48");
+    expect(fichePart).toContain("w-56");
+    expect(fichePart).toContain("shrink-0");
+    expect(fichePart).not.toContain("max-h-14");
+    expect(fichePart).not.toContain("max-h-12");
     expect(fichePart).not.toContain("max-h-72");
     const checkPart = part(markup, "11", "checklist");
     expect(checkPart).toContain('data-testid="checklist-ok"');
@@ -214,8 +218,12 @@ describe("samengevoegde raamlijn", () => {
     const vordPart = part(markup, "11", "vordering");
     expect(vordPart).toContain('data-testid="vordering-procent-quote-1:0"');
     expect(vordPart).toContain("1.160,09");
-    expect(vordPart).toContain('data-figuur="klein"');
-    expect(vordPart).toContain("max-h-12");
+    expect(vordPart).toContain('data-figuur="leesbaar"');
+    expect(vordPart).not.toContain('data-figuur="klein"');
+    expect(vordPart).toContain("max-h-48");
+    expect(vordPart).toContain("min-w-40");
+    expect(vordPart).not.toContain("max-h-12");
+    expect(vordPart).not.toContain("max-w-16");
     expect(vordPart).not.toContain("max-h-72");
     expect(markup).toContain('data-testid="checklist-save"');
 
@@ -224,6 +232,11 @@ describe("samengevoegde raamlijn", () => {
     expect(ficheRenovatie).toContain('data-compact="true"');
     for (const label of RENOVATIE_VELDEN) expect(ficheRenovatie).toContain(label);
     for (const label of NIEUWBOUW_VELDEN) expect(ficheRenovatie).not.toContain(label);
-    expect(part(renovatie, "11", "vordering")).toContain("max-h-12");
+    expect(ficheRenovatie).toContain("max-h-48");
+    const vordRenovatie = part(renovatie, "11", "vordering");
+    expect(vordRenovatie).toContain('data-figuur="leesbaar"');
+    expect(vordRenovatie).toContain("max-h-48");
+    expect(vordRenovatie).not.toContain("max-h-12");
+    expect(vordRenovatie).not.toContain('data-figuur="klein"');
   });
 });
