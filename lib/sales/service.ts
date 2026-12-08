@@ -1536,6 +1536,15 @@ async function readStoredConfirmation(documentId: string) {
   }
 }
 
+async function readStoredDeliveryNote(documentId: string) {
+  try {
+    const { rememberDeliveryNoteDate } = await import("@/lib/projectleiding/order-follow-data");
+    await rememberDeliveryNoteDate(documentId);
+  } catch (error) {
+    console.error("[sales] leverbon read failed", error);
+  }
+}
+
 /** Moves a file to another Documentbeheer category. The file name stays. */
 export async function changeDossierDocumentCategory(
   user: AuthzUser,
@@ -1581,6 +1590,7 @@ export async function changeDossierDocumentCategory(
     },
   });
   if (category === "ORDERBEVESTIGING") await readStoredConfirmation(document.id);
+  if (category === "LEVERBONNEN") await readStoredDeliveryNote(document.id);
   await writeAuditLog({
     entityType: "opportunity",
     entityId: dossierId,
@@ -1629,6 +1639,7 @@ export async function attachDossierDocument(
     select: { id: true },
   });
   if (file.category === "ORDERBEVESTIGING") await readStoredConfirmation(doc.id);
+  if (file.category === "LEVERBONNEN") await readStoredDeliveryNote(doc.id);
   try {
     await inngest.send({ name: "document/uploaded", data: { documentId: doc.id } });
   } catch (error) {

@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { OpenStoredFile } from "@/components/files/OpenStoredFile";
 import {
-  analyzeOrderConfirmationAction,
   markOrderDeliveredAction,
   saveOrderDeliveryDateAction,
 } from "@/actions/crm/projectleiding/order-follow";
@@ -35,8 +34,6 @@ export function OrderFollow({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [dates, setDates] = useState<Record<string, string>>({});
-  const [notes, setNotes] = useState<Record<string, { date: string | null; lines: string[] }>>({});
-  const [facts, setFacts] = useState<Record<string, { pdfDate: string | null; pdfPrice: string | null }>>({});
   const groups = orderFollowGroups(documents);
 
   function dateOf(id: string, stored: string | null) {
@@ -90,32 +87,10 @@ export function OrderFollow({
                   <div data-order-column="orderbevestiging">
                     {line.row ? (
                       <Confirmation
-                        projectId={projectId}
                         row={line.row}
                         linkedTo={group.loose ? "LOS" : (group.order?.id ?? "")}
-                        locked={locked}
-                        pending={pending}
-                        note={notes[line.row.id]}
-                        pdfDate={facts[line.row.id] ? facts[line.row.id]?.pdfDate ?? null : line.row.pdfDate}
-                        pdfPrice={facts[line.row.id] ? facts[line.row.id]?.pdfPrice ?? null : line.row.pdfPrice}
-                        onAnalyze={() => {
-                          const row = line.row;
-                          if (!row) return;
-                          setError(null);
-                          start(async () => {
-                            const result = await analyzeOrderConfirmationAction(projectId, row.id);
-                            if ("error" in result) {
-                              if (result.error) setError(result.error);
-                              return;
-                            }
-                            setNotes((current) => ({ ...current, [row.id]: { date: result.date, lines: result.lines } }));
-                            setFacts((current) => ({
-                              ...current,
-                              [row.id]: { pdfDate: result.pdfDate, pdfPrice: result.price },
-                            }));
-                            router.refresh();
-                          });
-                        }}
+                        pdfDate={line.row.pdfDate}
+                        pdfPrice={line.row.pdfPrice}
                       />
                     ) : line.notes.length === 0 ? (
                       <p className="text-base text-muted-foreground md:text-[13px]">Laad een orderbevestiging in Bestanden.</p>
@@ -180,21 +155,13 @@ function BestellingCell({ order, loose }: { order: OrderFollowRow | null; loose:
 function Confirmation({
   row,
   linkedTo,
-  locked,
-  pending,
-  note,
   pdfDate,
   pdfPrice,
-  onAnalyze,
 }: {
   row: OrderFollowRow;
   linkedTo: string;
-  locked: boolean;
-  pending: boolean;
-  note: { date: string | null; lines: string[] } | undefined;
   pdfDate: string | null;
   pdfPrice: string | null;
-  onAnalyze: () => void;
 }) {
   const price = shownOrderPrice(pdfPrice);
   return (
@@ -204,28 +171,6 @@ function Confirmation({
       </OpenStoredFile>
       {pdfDate ? <p className="mt-2 text-base md:text-[13px]" data-order-date={pdfDate}>Voorziene leverdatum {shownDate(pdfDate)}</p> : null}
       {price ? <p className="text-base md:text-[13px]" data-order-price={pdfPrice ?? ""}>Totaal excl. btw {price}</p> : null}
-      {!locked ? (
-        <button
-          type="button"
-          disabled={pending}
-          className="mt-3 min-h-11 w-full rounded-md border border-[hsl(var(--tilo))] px-3 text-base font-medium text-[hsl(var(--tilo-ink))] md:min-h-9 md:w-auto md:text-[13px]"
-          onClick={onAnalyze}
-        >
-          Analyseren
-        </button>
-      ) : null}
-      {note ? (
-        <div className="mt-3 space-y-1 text-base md:text-[13px]">
-          {note.lines.length > 0 ? (
-            <ul className="space-y-1">
-              {note.lines.map((line) => (
-                <li key={line} className="break-words">{line}</li>
-              ))}
-            </ul>
-          ) : null}
-          {note.date ? null : <p>Geen leveringsdatum in het bestand.</p>}
-        </div>
-      ) : null}
     </div>
   );
 }

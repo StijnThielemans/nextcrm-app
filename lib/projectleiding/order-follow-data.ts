@@ -1,3 +1,7 @@
+import { createRequire } from "node:module";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
 import { writeAuditLog } from "@/lib/audit-log";
 import type { AuthzUser } from "@/lib/authz";
 import { AuthorizationError } from "@/lib/authz/errors";
@@ -11,9 +15,12 @@ import {
   ORDER_DELIVERED_STATUS,
   confirmationFactsFromText,
   deliveryHintsFromText,
+  deliveryNoteDateFromText,
   isDeliveryDate,
+  joinPdfTextLines,
   tagsWithConfirmationFacts,
   tagsWithDeliveryDate,
+  type PdfTextPiece,
 } from "./order-follow";
 
 function denyPartner(user: AuthzUser) {
@@ -74,15 +81,64 @@ async function confirmationOnProject(projectId: string, documentId: string, cate
   return document;
 }
 
+type PdfTextItem = {
+  str?: string;
+  transform?: number[];
+};
+
+type PdfPage = {
+  getTextContent: () => Promise<{ items: PdfTextItem[] }>;
+};
+
+type PdfDocument = {
+  numPages: number;
+  getPage: (pageNumber: number) => Promise<PdfPage>;
+  destroy: () => Promise<void>;
+};
+
+async function loadPdfjs() {
+  const fromApp = createRequire(path.join(process.cwd(), "package.json"));
+  const fromPdfParse = createRequire(fromApp.resolve("pdf-parse"));
+  const load = new Function("specifier", "return import(specifier)") as (
+    specifier: string,
+  ) => Promise<{
+    getDocument: (params: Record<string, unknown>) => { promise: Promise<PdfDocument> };
+  }>;
+  return load(pathToFileURL(fromPdfParse.resolve("pdfjs-dist/legacy/build/pdf.mjs")).href);
+}
+
+/** Reads each page by position, so a label and the value beside it stay on one line. */
 async function pdfText(buffer: Buffer): Promise<string> {
-  const { PDFParse } = await import("pdf-parse");
-  const parser = new PDFParse({ data: buffer });
+  const pdfjs = await loadPdfjs();
+  const fontRoot = path.dirname(fromPdfParseRoot());
+  const doc = await pdfjs.getDocument({
+    data: new Uint8Array(buffer),
+    disableWorker: true,
+    isEvalSupported: false,
+    standardFontDataUrl: pathToFileURL(path.join(fontRoot, "standard_fonts") + path.sep).href,
+  }).promise;
   try {
-    const result = await parser.getText();
-    return result.text ?? "";
+    const pages: string[] = [];
+    for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
+      const page = await doc.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const items: PdfTextPiece[] = [];
+      for (const item of content.items) {
+        const transform = item.transform;
+        if (!item.str || !transform || transform.length < 6) continue;
+        items.push({ text: item.str, x: transform[4] ?? 0, y: transform[5] ?? 0 });
+      }
+      pages.push(joinPdfTextLines(items));
+    }
+    return pages.join("\n");
   } finally {
-    await parser.destroy();
+    await doc.destroy().catch(() => undefined);
   }
+}
+
+function fromPdfParseRoot(): string {
+  const fromApp = createRequire(path.join(process.cwd(), "package.json"));
+  return createRequire(fromApp.resolve("pdf-parse")).resolve("pdfjs-dist/package.json");
 }
 
 function isPdf(document: { document_file_mimeType: string; document_name: string }) {
@@ -138,6 +194,32 @@ export async function rememberConfirmationFacts(documentId: string) {
   } catch (error) {
     console.error("[order-follow] facts", error);
     return empty;
+  }
+}
+
+/**
+ * Reads the leverdatum from a leverbon and stores it when the file states one.
+ * A missing label leaves the document unchanged.
+ */
+export async function rememberDeliveryNoteDate(documentId: string) {
+  try {
+    const document = await prismadb.documents.findFirst({
+      where: { id: documentId, deletedAt: null, filing_category: "LEVERBONNEN" },
+      select: { id: true, document_name: true, document_file_mimeType: true, tags: true },
+    });
+    if (!document) return null;
+    const text = await confirmationText(document);
+    if (!text) return null;
+    const date = deliveryNoteDateFromText(text);
+    if (!date) return null;
+    await prismadb.documents.update({
+      where: { id: document.id },
+      data: { tags: tagsWithDeliveryDate(document.tags, date) },
+    });
+    return date;
+  } catch (error) {
+    console.error("[order-follow] leverbon", error);
+    return null;
   }
 }
 
