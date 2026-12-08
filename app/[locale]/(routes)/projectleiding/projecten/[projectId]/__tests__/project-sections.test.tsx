@@ -86,7 +86,7 @@ function expand(node: unknown): unknown {
   const el = node as El;
   if (typeof el.type === "function") {
     const name = (el.type as { name?: string }).name;
-    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock" || name === "ProjectInhoud" || name === "ProjectFactuur" || name === "ProjectIdentity" || name === "ReadRow" || name === "GridValue" || name === "DossierPlanningAppointments" || name === "ServiceDossierBlock" || name === "PlanningWorkDays" || name === "WorkDayField" || name === "Choice" || name === "TextField" || name === "Flag") {
+    if (name === "ProjectSections" || name === "ProjectDossierFields" || name === "Block" || name === "CollapsibleBlock" || name === "ProjectOverviewBar" || name === "ProjectFactuur" || name === "FieldCard" || name === "GridValue" || name === "DossierPlanningAppointments" || name === "ServiceDossierBlock" || name === "PlanningWorkDays" || name === "WorkDayField" || name === "Choice" || name === "TextField" || name === "Flag") {
       if (name === "ProjectDossierFields") resetHooks();
       return expand((el.type as (props: unknown) => unknown)(el.props));
     }
@@ -282,8 +282,10 @@ describe("project dossier blocks", () => {
     expect(String(full?.props.className)).toContain("md:col-span-2");
     expect(sectionIdsUnder(full)).toEqual(["project-section-raamfiches"]);
     const parties = find(tree, (props) => props["data-testid"] === "project-parties");
-    expect(find(parties, (props) => props["data-testid"] === "project-inhoud")).toBeDefined();
-    expect(find(parties, (props) => props["data-testid"] === "project-identity")).toBeDefined();
+    const overview = find(parties, (props) => props["data-testid"] === "project-overview-bar");
+    expect(overview).toBeDefined();
+    expect(find(overview, (props) => props["data-testid"] === "project-inhoud")).toBeDefined();
+    expect(find(overview, (props) => props["data-testid"] === "project-identity")).toBeDefined();
     expect(find(parties, (props) => props.testId === "customer-address")).toBeDefined();
     expect(find(parties, (props) => props.testId === "site-address")).toBeDefined();
     expect(find(parties, (props) => props.testId === "billing-address")).toBeDefined();
@@ -293,9 +295,14 @@ describe("project dossier blocks", () => {
       if (typeof el.props.className === "string") partyClasses.push(el.props.className);
     });
     const partyClass = partyClasses.join(" ");
-    expect(partyClass).toContain("items-start");
-    expect(partyClass).toContain("self-start");
+    expect(partyClass).not.toContain("self-start");
+    expect(partyClass).not.toContain("bg-[hsl(215_14%_84%)]");
     expect(partyClass).not.toContain("min-h-");
+    expect(String(overview?.props.className)).toContain("bg-white");
+    const addressRow = find(parties, (props) => props["data-testid"] === "project-address-row");
+    expect(String(addressRow?.props.className)).toContain("tilo-cells");
+    expect(String(addressRow?.props.className)).toContain("xl:grid-cols-4");
+    expect(String(addressRow?.props.className)).not.toContain("self-start");
     expect(String(find(tree, (props) => props["data-testid"] === "project-section-raamfiches")?.props.className ?? "")).not.toContain("items-start");
     expect(find(tree, (props) => props["data-testid"] === "project-factuur")?.props["data-empty"]).toBe("true");
     const remark = find(tree, (props) => props["data-testid"] === "project-remark");
@@ -429,7 +436,7 @@ describe("project dossier blocks", () => {
     expect(materiaal?.props.rows).toEqual([]);
   });
 
-  it("shows project notes on the left when they exist", async () => {
+  it("shows project notes full width under Algemeen", async () => {
     const withNotes = project();
     withNotes.projectNotes = "Scharnieren links";
     const tree = expand(await ProjectScreen({
@@ -440,9 +447,18 @@ describe("project dossier blocks", () => {
     }));
     expect(sectionIdsUnder(find(tree, (props) => props["data-testid"] === "project-column-left"))).toEqual([
       "project-section-bestanden",
-      "project-section-notities",
       "project-section-positieoverzicht",
     ]);
+    const band = find(tree, (props) => props["data-testid"] === "project-notes-band");
+    expect(String(band?.props.className)).toContain("bg-white");
+    expect(String(band?.props.className)).not.toContain("self-start");
+    let notes: El | undefined;
+    walk(band, (el) => {
+      if (!notes && typeof el.type === "function" && (el.type as { name?: string }).name === "ProjectNotesField") notes = el;
+    });
+    expect(notes?.props.value).toBe("Scharnieren links");
+    const columns = find(tree, (props) => props["data-testid"] === "project-algemeen-columns");
+    expect(find(columns, (props) => props["data-testid"] === "project-notes-band")).toBeUndefined();
   });
 
   it("gives each planning child a stable key", async () => {
@@ -528,6 +544,117 @@ describe("project dossier blocks", () => {
     }
     collectParts(rendered);
     expect(partKeys).toEqual(["placement", "planning-part", "service"]);
+  });
+
+  it("keeps the project fields in one bar and Algemeen in four columns", async () => {
+    const sample = project();
+    sample.name = "Ramen";
+    sample.customerName = "Klant";
+    sample.contactName = "Contact";
+    sample.projectLeader = "Leider";
+    sample.seller = "Verkoper";
+    sample.projectGroup = "NIEUWBOUW";
+    sample.priceRequestDate = "2026-12-01";
+    sample.projectRemark = "Opmerking dossier";
+    sample.checkIn = "Poort links";
+    sample.hasScreens = true;
+    sample.hasShutters = true;
+    sample.quotes = [{ id: "q1", pdfId: "pdf-1", name: "Offerte.pdf", date: "2026-12-02", gross: 1500, won: false }];
+    const tree = expand(await ProjectScreen({
+      project: sample,
+      tasks: [],
+      assignees: [],
+      currentUserId: "user-1",
+    }));
+
+    const bar = find(tree, (props) => props["data-testid"] === "project-overview-bar");
+    const fields: string[] = [];
+    walk(bar, (el) => {
+      const field = el.props["data-field"];
+      if (typeof field === "string") fields.push(field);
+      if (typeof el.type === "function" && (el.type as { name?: string }).name === "CheckInField") fields.push("check-in");
+    });
+    expect(fields).toEqual(expect.arrayContaining([
+      "name",
+      "customer",
+      "contact",
+      "project-leader",
+      "seller",
+      "type",
+      "price-request-date",
+      "remark",
+      "check-in",
+      "quote",
+      "quote-date-q1",
+      "gross-total",
+    ]));
+    expect(textOf(bar)).toContain("Offerte.pdf");
+    expect(textOf(bar)).toContain("2026-12-02");
+    expect(textOf(bar)).toContain("Opmerking dossier");
+    const barClasses: string[] = [];
+    walk(bar, (el) => {
+      if (typeof el.props.className === "string") barClasses.push(el.props.className);
+    });
+    const barClass = barClasses.join(" ");
+    expect(barClass).not.toContain("self-start");
+    expect(barClass).not.toContain("bg-[hsl(215_14%_84%)]");
+    expect(find(bar, (props) => props["data-testid"] === "project-section-raamfiches")).toBeUndefined();
+    expect(find(bar, (props) => props["data-testid"] === "project-execution-bar")).toBeUndefined();
+
+    const columns = find(tree, (props) => props["data-testid"] === "project-algemeen-columns");
+    expect(String(columns?.props.className)).toContain("lg:grid-cols-4");
+    expect(String(columns?.props.className)).toContain("tilo-cells");
+    expect(String(columns?.props.className)).not.toContain("bg-[hsl(215_14%_84%)]");
+    expect(String(columns?.props.className)).not.toContain("self-start");
+    const columnChildren = (Array.isArray(columns?.props.children) ? columns?.props.children : [columns?.props.children]).filter((child) => child && typeof child === "object" && "props" in child) as El[];
+    expect(columnChildren.map((child) => child.props["data-testid"])).toEqual([
+      "project-column-ramen",
+      "project-hardware",
+      "project-shading",
+      "project-technical",
+    ]);
+    let ramen: El | undefined;
+    walk(find(columns, (props) => props["data-testid"] === "project-column-ramen"), (el) => {
+      if (!ramen && typeof el.type === "function" && (el.type as { name?: string }).name === "ProjectSpecFields") ramen = el;
+    });
+    expect(ramen?.props).toEqual(expect.objectContaining({
+      measurementDate: null,
+      series: [],
+      frameColor: null,
+      glass: null,
+      glassDelivery: null,
+    }));
+    const hardwareFields: string[] = [];
+    walk(find(columns, (props) => props["data-testid"] === "project-hardware"), (el) => {
+      const field = el.props["data-field"];
+      if (typeof field === "string") hardwareFields.push(field);
+    });
+    expect(hardwareFields).toEqual(expect.arrayContaining(["handle", "pull", "cylinder", "sliding-handle", "sliding-button"]));
+    const shadingFields: string[] = [];
+    walk(find(columns, (props) => props["data-testid"] === "project-shading"), (el) => {
+      const field = el.props["data-field"];
+      if (typeof field === "string") shadingFields.push(field);
+    });
+    expect(shadingFields).toEqual(expect.arrayContaining([
+      "has-screens",
+      "screen-fabric",
+      "screen-motor",
+      "screen-brand",
+      "has-shutters",
+      "shutter-slat",
+      "shutter-motor",
+      "shutter-brand",
+    ]));
+    expect(find(find(columns, (props) => props["data-testid"] === "project-shading"), (props) => props["data-testid"] === "project-screens")).toBeDefined();
+    expect(find(find(columns, (props) => props["data-testid"] === "project-shading"), (props) => props["data-testid"] === "project-shutters")).toBeDefined();
+    const technicalFields: string[] = [];
+    walk(find(columns, (props) => props["data-testid"] === "project-technical"), (el) => {
+      const field = el.props["data-field"];
+      if (typeof field === "string") technicalFields.push(field);
+    });
+    expect(technicalFields).toEqual(expect.arrayContaining(["tech-epb", "tech-acoustics", "tech-spec"]));
+    expect(find(tree, (props) => props["data-testid"] === "project-execution-bar")).toBeDefined();
+    expect(find(tree, (props) => props["data-testid"] === "project-section-raamfiches")).toBeDefined();
   });
 
   it("shows the remark copied onto the project in the dossier card", async () => {

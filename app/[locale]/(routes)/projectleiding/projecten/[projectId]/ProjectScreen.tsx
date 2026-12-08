@@ -37,38 +37,103 @@ function planDate(value: string | null) {
   return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
 }
 
-function ProjectInhoud({ project, title, t }: { project: ProjectScreenData; title: string; t: SalesText }) {
+const barLabel = "text-sm text-muted-foreground md:text-[11px]";
+const barValue = "min-w-0 text-base leading-snug break-words md:text-[13px]";
+
+function ProjectOverviewBar({
+  project,
+  group,
+  customerName,
+  t,
+  p,
+}: {
+  project: ProjectScreenData;
+  group: string;
+  customerName: ReactNode;
+  t: SalesText;
+  p: SalesText;
+}) {
+  const quotes = project.quotes.length > 0 ? project.quotes : [null];
+  const fields: { field: string; label: string; value?: string | null; node?: ReactNode; testId?: string; wide?: boolean }[] = [
+    { field: "name", label: t("name"), value: project.name },
+    { field: "customer", label: t("customer"), value: project.customerName, node: customerName },
+    { field: "contact", label: p("contact"), value: project.contactName },
+    { field: "project-leader", label: p("projectLeader"), value: project.projectLeader, testId: "project-leader" },
+    { field: "seller", label: t("seller"), value: project.seller, testId: "project-seller" },
+    { field: "type", label: p("type"), value: group },
+    { field: "price-request-date", label: t("priceRequestDate"), value: project.priceRequestDate },
+    {
+      field: "remark",
+      label: t("remark"),
+      value: project.projectRemark,
+      testId: "project-remark",
+      wide: true,
+      node: text(project.projectRemark) ? <span className="whitespace-pre-wrap break-words">{project.projectRemark}</span> : undefined,
+    },
+  ];
+
   return (
-    <CollapsibleBlock title={title} testId="project-inhoud" titleClassName="text-sm font-medium md:text-[13px]" className="space-y-1">
-      <div data-testid="project-quotes">
-        {project.quotes.length === 0 ? (
-          <p className="text-base text-muted-foreground md:text-[13px]">{t("noQuotes")}</p>
-        ) : (
-          <div className="space-y-3">
-            {project.quotes.map((quote) => (
-              <div key={quote.id} className="space-y-1" data-quote-name={quote.name}>
-                <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2">
-                  <div className="text-sm text-muted-foreground md:text-[11px]">{t("quote")}</div>
-                  <div className="min-w-0 text-base leading-snug md:text-[13px]">
-                    <OpenStoredFile kind="document" id={quote.pdfId} name={quote.name} mimeType="application/pdf" className="underline break-all">
-                      {quote.name}
-                    </OpenStoredFile>
-                    {quote.won && <span className="ml-2 text-sm font-medium md:text-[11px]">{t("won")}</span>}
-                  </div>
-                </div>
-                <GridValue label={t("date")} field={`quote-date-${quote.id}`} value={quote.date} />
-                <div className="grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2">
-                  <div className="text-sm text-muted-foreground md:text-[11px]">{t("grossTotal")}</div>
-                  <div className="min-w-0 text-base leading-snug tabular-nums md:text-[13px]" data-quote-gross={quote.id} data-total-bruto={quote.gross ?? ""}>
-                    {quote.gross == null ? t("noPrice") : euro(quote.gross)}
-                  </div>
+    <div className="bg-white px-3 py-2.5 dark:bg-card" data-testid="project-overview-bar">
+      <h2 className="mb-2 flex flex-wrap items-center gap-x-2 text-sm font-medium md:text-[13px]">
+        <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
+        <span>{p("groupProject")}</span>
+        <span className="font-normal text-muted-foreground">· {p("tabs.content")}</span>
+      </h2>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 md:grid-cols-3 xl:grid-cols-4" data-testid="project-identity">
+        {fields.map((item) => {
+          const shown = text(item.value);
+          const empty = !item.node && !shown;
+          return (
+            <div
+              key={item.field}
+              className={item.wide ? "col-span-2 min-w-0 md:col-span-3 xl:col-span-4" : "min-w-0"}
+              data-field={item.field}
+              data-empty={empty ? "true" : "false"}
+              data-testid={item.testId}
+            >
+              <div className={barLabel}>{item.label}</div>
+              <div className={barValue}>{empty ? <span className="text-muted-foreground">—</span> : item.node ?? shown}</div>
+            </div>
+          );
+        })}
+        <div className="col-span-2 min-w-0 md:col-span-3 xl:col-span-4">
+          <CheckInField projectId={project.id} value={project.checkIn} />
+        </div>
+      </div>
+      <div className="mt-2 border-t border-[hsl(215_14%_90%)] pt-2" data-testid="project-inhoud">
+        <div className="space-y-2" data-testid="project-quotes">
+          {quotes.map((quote) => (
+            <div key={quote?.id ?? "none"} className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3" data-quote-name={quote?.name}>
+              <div data-field="quote" data-empty={quote ? "false" : "true"}>
+                <div className={barLabel}>{t("quote")}</div>
+                <div className={barValue}>
+                  {quote ? (
+                    <>
+                      <OpenStoredFile kind="document" id={quote.pdfId} name={quote.name} mimeType="application/pdf" className="underline break-all">
+                        {quote.name}
+                      </OpenStoredFile>
+                      {quote.won && <span className="ml-2 text-sm font-medium md:text-[11px]">{t("won")}</span>}
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </div>
               </div>
-            ))}
-          </div>
-        )}
+              <div data-field={quote ? `quote-date-${quote.id}` : "quote-date"} data-empty={text(quote?.date) ? "false" : "true"}>
+                <div className={barLabel}>{t("date")}</div>
+                <div className={barValue}>{text(quote?.date) || "—"}</div>
+              </div>
+              <div data-field="gross-total" data-empty={quote?.gross == null ? "true" : "false"}>
+                <div className={barLabel}>{t("grossTotal")}</div>
+                <div className={`${barValue} tabular-nums`} data-quote-gross={quote?.id} data-total-bruto={quote?.gross ?? ""}>
+                  {quote == null || quote.gross == null ? (quote ? t("noPrice") : "—") : euro(quote.gross)}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
-    </CollapsibleBlock>
+    </div>
   );
 }
 
@@ -125,7 +190,7 @@ function AddressLines({
   lines: { label: string; field: string; value?: string | null; node?: ReactNode }[];
 }) {
   return (
-    <CollapsibleBlock title={title} testId={testId} titleClassName="text-xs font-medium" className="space-y-2">
+    <CollapsibleBlock title={title} testId={testId} titleClassName="text-xs font-medium" className="space-y-2 p-3">
       <dl className="space-y-1">
         {lines.map((line) => {
           const shown = text(line.value);
@@ -203,42 +268,6 @@ function GridValue({ label, field, value, testId }: { label: string; field: stri
   );
 }
 
-function ReadRow({ label, field, value, children, testId }: { label: string; field: string; value?: string | null; children?: ReactNode; testId?: string }) {
-  const shown = text(value);
-  const empty = !children && !shown;
-  return (
-    <div className="grid grid-cols-1 gap-0.5 border-t border-[hsl(215_14%_90%)] py-2 md:grid-cols-[11rem_minmax(0,1fr)] md:items-baseline md:gap-4" data-field={field} data-empty={empty ? "true" : "false"} data-testid={testId}>
-      <div className="text-sm text-muted-foreground md:text-[11px]">{label}</div>
-      <div className="min-w-0 text-base leading-snug md:text-[13px]">{empty ? <span className="text-muted-foreground">—</span> : children ?? shown}</div>
-    </div>
-  );
-}
-
-function ProjectIdentity({ project, group, customerName, t, p }: { project: ProjectScreenData; group: string; customerName: ReactNode; t: SalesText; p: SalesText }) {
-  return (
-    <CollapsibleBlock
-      title={p("groupProject")}
-      testId="project-identity"
-      heading="h3"
-      titleClassName="text-sm font-medium md:text-[13px]"
-      className="space-y-1"
-    >
-      <ReadRow label={t("name")} field="name" value={project.name} />
-      <ReadRow label={t("customer")} field="customer" value={project.customerName}>{customerName}</ReadRow>
-      <ReadRow label={p("contact")} field="contact" value={project.contactName} />
-      <ReadRow label={p("projectLeader")} field="project-leader" value={project.projectLeader} testId="project-leader" />
-      <ReadRow label={t("seller")} field="seller" value={project.seller} testId="project-seller" />
-      <ReadRow label={p("type")} field="type" value={group} />
-      <ReadRow label={t("priceRequestDate")} field="price-request-date" value={project.priceRequestDate} />
-      <ReadRow label={t("remark")} field="remark" value={project.projectRemark} testId="project-remark">
-        {text(project.projectRemark) ? (
-          <span className="whitespace-pre-wrap break-words">{project.projectRemark}</span>
-        ) : undefined}
-      </ReadRow>
-      <CheckInField projectId={project.id} value={project.checkIn} />
-    </CollapsibleBlock>
-  );
-}
 
 function ProjectSections({
   before,
@@ -294,9 +323,6 @@ function ProjectSections({
 
 const emptyRaamfiches: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [], checklist: [], materials: [] };
 
-/** Same white cell as the quote dossier. self-start keeps a short card from stretching. */
-const dossierCard = "min-w-0 self-start bg-white p-3 dark:bg-card";
-
 export async function ProjectScreen({
   project,
   tasks,
@@ -338,7 +364,6 @@ export async function ProjectScreen({
     country: project.siteCountry,
   };
   const dossierNumber = text(project.dossierNumber);
-  const notes = text(project.projectNotes);
   const dossierHref = linkedDossierHref(project.id, dossierNumber);
   const sheet = vordering ?? legeVordering({
     id: project.id,
@@ -384,68 +409,51 @@ export async function ProjectScreen({
       </header>
 
       <section className="tilo-frame overflow-hidden" data-testid="project-parties">
-        <div className="grid gap-px bg-[hsl(215_14%_84%)] dark:bg-[hsl(210_8%_26%)]">
-          <div className="grid grid-cols-1 items-start gap-px md:grid-cols-3">
-            <div className={dossierCard}>
-              <ProjectIdentity project={project} group={group} customerName={customerName} t={t} p={p} />
-            </div>
-            <div className={`${dossierCard} md:col-span-2`}>
-              <ProjectInhoud project={project} title={p("tabs.content")} t={t} />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 items-start gap-px md:grid-cols-2 xl:grid-cols-4">
-            <div className={dossierCard}>
-              <AddressLines
-                title={p("customerAddress")}
-                testId="customer-address"
-                lines={[
-                  { label: t("address"), field: "customer-street", node: streetLink(customer) ?? undefined, value: customer.street },
-                  { label: t("postalCode"), field: "customer-postal", value: customer.postalCode },
-                  { label: t("city"), field: "customer-city", value: customer.city },
-                  { label: t("country"), field: "customer-country", value: customer.country },
-                  { label: t("phone"), field: "customer-phone", value: customer.phone },
-                  { label: t("gsm"), field: "customer-mobile", value: customer.mobile },
-                ]}
-              />
-            </div>
-            <div className={dossierCard}>
-              <AddressLines
-                title={t("siteAddress")}
-                testId="site-address"
-                lines={[
-                  { label: t("address"), field: "site-street", value: project.siteStreet, node: streetLink(site) ?? undefined },
-                  { label: t("postalCode"), field: "site-postal", value: project.sitePostalCode },
-                  { label: t("city"), field: "site-city", value: project.siteCity },
-                  { label: t("country"), field: "site-country", value: project.siteCountry },
-                ]}
-              />
-            </div>
-            <div className={dossierCard}>
-              <AddressLines
-                title={p("tabs.facturatie")}
-                testId="billing-address"
-                lines={[
-                  { label: t("name"), field: "billing-name", value: billingAddress.name },
-                  { label: t("address"), field: "billing-street", node: streetLink(billingAddress) ?? undefined, value: billingAddress.street },
-                  { label: t("postalCode"), field: "billing-postal", value: billingAddress.postalCode },
-                  { label: t("city"), field: "billing-city", value: billingAddress.city },
-                  { label: t("country"), field: "billing-country", value: billingAddress.country },
-                ]}
-              />
-            </div>
-            <div className={dossierCard}>
-              <AddressLines
-                title={p("tabs.contact")}
-                testId="project-contact"
-                lines={[
-                  { label: t("email"), field: "customer-email", value: customer.email },
-                  { label: t("vatNumber"), field: "customer-vat", value: customer.vat },
-                  { label: t("vat"), field: "customer-vat-choice", value: vatChoice },
-                  { label: t("contactType"), field: "customer-role", value: role },
-                ]}
-              />
-            </div>
-          </div>
+        <ProjectOverviewBar project={project} group={group} customerName={customerName} t={t} p={p} />
+        <div data-testid="project-address-row" className="tilo-cells grid-cols-1 border-t border-[hsl(215_14%_84%)] md:grid-cols-2 xl:grid-cols-4 dark:border-[hsl(210_8%_26%)]">
+          <AddressLines
+            title={p("customerAddress")}
+            testId="customer-address"
+            lines={[
+              { label: t("address"), field: "customer-street", node: streetLink(customer) ?? undefined, value: customer.street },
+              { label: t("postalCode"), field: "customer-postal", value: customer.postalCode },
+              { label: t("city"), field: "customer-city", value: customer.city },
+              { label: t("country"), field: "customer-country", value: customer.country },
+              { label: t("phone"), field: "customer-phone", value: customer.phone },
+              { label: t("gsm"), field: "customer-mobile", value: customer.mobile },
+            ]}
+          />
+          <AddressLines
+            title={t("siteAddress")}
+            testId="site-address"
+            lines={[
+              { label: t("address"), field: "site-street", value: project.siteStreet, node: streetLink(site) ?? undefined },
+              { label: t("postalCode"), field: "site-postal", value: project.sitePostalCode },
+              { label: t("city"), field: "site-city", value: project.siteCity },
+              { label: t("country"), field: "site-country", value: project.siteCountry },
+            ]}
+          />
+          <AddressLines
+            title={p("tabs.facturatie")}
+            testId="billing-address"
+            lines={[
+              { label: t("name"), field: "billing-name", value: billingAddress.name },
+              { label: t("address"), field: "billing-street", node: streetLink(billingAddress) ?? undefined, value: billingAddress.street },
+              { label: t("postalCode"), field: "billing-postal", value: billingAddress.postalCode },
+              { label: t("city"), field: "billing-city", value: billingAddress.city },
+              { label: t("country"), field: "billing-country", value: billingAddress.country },
+            ]}
+          />
+          <AddressLines
+            title={p("tabs.contact")}
+            testId="project-contact"
+            lines={[
+              { label: t("email"), field: "customer-email", value: customer.email },
+              { label: t("vatNumber"), field: "customer-vat", value: customer.vat },
+              { label: t("vat"), field: "customer-vat-choice", value: vatChoice },
+              { label: t("contactType"), field: "customer-role", value: role },
+            ]}
+          />
         </div>
       </section>
 
@@ -453,7 +461,7 @@ export async function ProjectScreen({
         before={(
           <ProjectDossierFields
             project={project}
-            extra={notes ? undefined : <ProjectNotesField projectId={project.id} value={project.projectNotes} />}
+            extra={<ProjectNotesField projectId={project.id} value={project.projectNotes} />}
             product={(
               <ProjectSpecFields
                 projectId={project.id}
@@ -510,15 +518,6 @@ export async function ProjectScreen({
               </section>
             ),
           },
-          ...(notes
-            ? [{
-              id: "notities",
-              column: "left" as const,
-              label: p("remarkProject"),
-              plain: true,
-              content: <ProjectNotesField projectId={project.id} value={project.projectNotes} />,
-            }]
-            : []),
           {
             id: "positieoverzicht",
             column: "left",

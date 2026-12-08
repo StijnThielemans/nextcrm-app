@@ -31,7 +31,6 @@ const labelClass = "text-sm text-muted-foreground md:text-[11px]";
 const control =
   "h-11 w-full rounded-md border border-[hsl(215_16%_76%)] bg-transparent px-2 text-base outline-none focus:border-[hsl(var(--tilo))] disabled:opacity-60 md:h-7 md:text-[13px]";
 const line = "grid grid-cols-1 gap-0.5 md:grid-cols-[6.75rem_minmax(0,1fr)] md:items-baseline md:gap-2";
-const sheet = "grid grid-cols-1 gap-px bg-[hsl(215_14%_84%)] md:grid-cols-2 xl:grid-cols-3 dark:bg-[hsl(210_8%_26%)]";
 const cell = "min-w-0 bg-white p-3 dark:bg-card";
 
 type Draft = {
@@ -145,7 +144,7 @@ function FieldCard({
   children?: ReactNode;
 }) {
   return (
-    <section className={cell} data-testid={testId}>
+    <section className="min-w-0 p-3" data-testid={testId}>
       <CollapsibleBlock title={title} heading="h3" leading={leading} titleClassName="text-xs font-medium" className="space-y-2">
         {children}
       </CollapsibleBlock>
@@ -273,62 +272,8 @@ export function ProjectDossierFields({
     <>
       <Block key="algemeen" id="algemeen" label={p("tabs.algemeen")} wide>
         <section className="tilo-frame overflow-hidden" data-testid="project-dossier-fields">
-          <div className={sheet}>
-            <div className={cell}>{product}</div>
-            <FieldCard
-              testId="project-screens"
-              title={p("screens")}
-              leading={(
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0 md:size-3.5"
-                  checked={draft.hasScreens}
-                  disabled={pending}
-                  data-field="has-screens"
-                  aria-label={p("screens")}
-                  onChange={(event) => edit({ hasScreens: event.target.checked }, true, "algemeen")}
-                />
-              )}
-            >
-              {draft.hasScreens && (
-                <div className="space-y-1">
-                  <TextField label={p("screenFabric")} field="screen-fabric" value={draft.screenFabric} disabled={pending} onChange={(screenFabric) => edit({ screenFabric }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
-                  <Choice label={p("motor")} field="screen-motor" value={draft.screenMotor} disabled={pending} onChange={(screenMotor) => edit({ screenMotor: screenMotor as MotorDriveId | "" }, true, "algemeen")}>
-                    {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
-                  </Choice>
-                  <Choice label={p("brand")} field="screen-brand" value={draft.screenBrand} disabled={pending} onChange={(screenBrand) => edit({ screenBrand: screenBrand as ShadingBrandId | "" }, true, "algemeen")}>
-                    {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
-                  </Choice>
-                </div>
-              )}
-            </FieldCard>
-            <FieldCard
-              testId="project-shutters"
-              title={p("shutters")}
-              leading={(
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0 md:size-3.5"
-                  checked={draft.hasShutters}
-                  disabled={pending}
-                  data-field="has-shutters"
-                  aria-label={p("shutters")}
-                  onChange={(event) => edit({ hasShutters: event.target.checked }, true, "algemeen")}
-                />
-              )}
-            >
-              {draft.hasShutters && (
-                <div className="space-y-1">
-                  <TextField label={p("shutterSlat")} field="shutter-slat" value={draft.shutterSlat} disabled={pending} onChange={(shutterSlat) => edit({ shutterSlat }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
-                  <Choice label={p("motor")} field="shutter-motor" value={draft.shutterMotor} disabled={pending} onChange={(shutterMotor) => edit({ shutterMotor: shutterMotor as MotorDriveId | "" }, true, "algemeen")}>
-                    {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
-                  </Choice>
-                  <Choice label={p("brand")} field="shutter-brand" value={draft.shutterBrand} disabled={pending} onChange={(shutterBrand) => edit({ shutterBrand: shutterBrand as ShadingBrandId | "" }, true, "algemeen")}>
-                    {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
-                  </Choice>
-                </div>
-              )}
-            </FieldCard>
+          <div data-testid="project-algemeen-columns" className="tilo-cells grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
+            <div className="min-w-0 p-3" data-testid="project-column-ramen">{product}</div>
             <FieldCard testId="project-hardware" title={p("groupHardware")}>
               <div className="space-y-1">
                 <Choice label={p("handles")} field="handle" value={draft.handle} disabled={pending} onChange={(handle) => edit({ handle: handle as HandleId | "", handleNote: handle === "OTHER" ? latest.current.handleNote : "" }, true, "algemeen")}>
@@ -361,6 +306,60 @@ export function ProjectDossierFields({
                 <Flag label={p("slidingButton")} field="sliding-button" checked={draft.slidingHandleButton} disabled={pending} onChange={(slidingHandleButton) => edit({ slidingHandleButton }, true, "algemeen")} />
               </div>
             </FieldCard>
+            <FieldCard testId="project-shading" title={p("groupShading")}>
+              <div className="space-y-3">
+                <div className="space-y-1" data-testid="project-screens">
+                  <label className="flex items-center gap-2 text-base md:text-[13px]">
+                    <input
+                      type="checkbox"
+                      className="size-5 shrink-0 md:size-3.5"
+                      checked={draft.hasScreens}
+                      disabled={pending}
+                      data-field="has-screens"
+                      aria-label={p("screens")}
+                      onChange={(event) => edit({ hasScreens: event.target.checked }, true, "algemeen")}
+                    />
+                    {p("screens")}
+                  </label>
+                  {draft.hasScreens && (
+                    <>
+                      <TextField label={p("screenFabric")} field="screen-fabric" value={draft.screenFabric} disabled={pending} onChange={(screenFabric) => edit({ screenFabric }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
+                      <Choice label={p("motor")} field="screen-motor" value={draft.screenMotor} disabled={pending} onChange={(screenMotor) => edit({ screenMotor: screenMotor as MotorDriveId | "" }, true, "algemeen")}>
+                        {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
+                      </Choice>
+                      <Choice label={p("brand")} field="screen-brand" value={draft.screenBrand} disabled={pending} onChange={(screenBrand) => edit({ screenBrand: screenBrand as ShadingBrandId | "" }, true, "algemeen")}>
+                        {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
+                      </Choice>
+                    </>
+                  )}
+                </div>
+                <div className="space-y-1" data-testid="project-shutters">
+                  <label className="flex items-center gap-2 text-base md:text-[13px]">
+                    <input
+                      type="checkbox"
+                      className="size-5 shrink-0 md:size-3.5"
+                      checked={draft.hasShutters}
+                      disabled={pending}
+                      data-field="has-shutters"
+                      aria-label={p("shutters")}
+                      onChange={(event) => edit({ hasShutters: event.target.checked }, true, "algemeen")}
+                    />
+                    {p("shutters")}
+                  </label>
+                  {draft.hasShutters && (
+                    <>
+                      <TextField label={p("shutterSlat")} field="shutter-slat" value={draft.shutterSlat} disabled={pending} onChange={(shutterSlat) => edit({ shutterSlat }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
+                      <Choice label={p("motor")} field="shutter-motor" value={draft.shutterMotor} disabled={pending} onChange={(shutterMotor) => edit({ shutterMotor: shutterMotor as MotorDriveId | "" }, true, "algemeen")}>
+                        {MOTOR_DRIVES.map((id) => <option key={id} value={id}>{p(`motors.${id}`)}</option>)}
+                      </Choice>
+                      <Choice label={p("brand")} field="shutter-brand" value={draft.shutterBrand} disabled={pending} onChange={(shutterBrand) => edit({ shutterBrand: shutterBrand as ShadingBrandId | "" }, true, "algemeen")}>
+                        {SHADING_BRANDS.map((id) => <option key={id} value={id}>{p(`brands.${id}`)}</option>)}
+                      </Choice>
+                    </>
+                  )}
+                </div>
+              </div>
+            </FieldCard>
             <FieldCard testId="project-technical" title={p("technical")}>
               <div className="space-y-1">
                 <TextField label={p("techEpb")} field="tech-epb" value={draft.techEpb} maxLength={TECH_MAX} disabled={pending} onChange={(techEpb) => edit({ techEpb }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
@@ -368,8 +367,12 @@ export function ProjectDossierFields({
                 <TextField label={p("techSpec")} field="tech-spec" value={draft.techSpec} maxLength={TECH_MAX} disabled={pending} onChange={(techSpec) => edit({ techSpec }, false, "algemeen")} onCommit={() => schedule("algemeen")} />
               </div>
             </FieldCard>
-            {extra ? <div className={cell}>{extra}</div> : null}
           </div>
+          {extra ? (
+            <div className="border-t border-[hsl(215_14%_84%)] bg-white p-3 dark:border-[hsl(210_8%_26%)] dark:bg-card" data-testid="project-notes-band">
+              {extra}
+            </div>
+          ) : null}
           {errorAt === "algemeen" && error ? <div className="px-3 py-2">{blockError("algemeen")}</div> : null}
         </section>
       </Block>

@@ -360,8 +360,8 @@ export function CheckInField({ projectId, value }: { projectId: string; value: s
   }
 
   return (
-    <div className="grid grid-cols-1 gap-0.5 border-t border-[hsl(215_14%_90%)] py-2 md:grid-cols-[11rem_minmax(0,1fr)] md:items-baseline md:gap-4" data-field="check-in" data-empty={text.trim() ? "false" : "true"}>
-      <label className={fieldLabel} htmlFor="project-check-in">
+    <div data-field="check-in" data-empty={text.trim() ? "false" : "true"}>
+      <label className={`block ${fieldLabel}`} htmlFor="project-check-in">
         {p("checkIn")}
       </label>
       <div className="min-w-0">
@@ -385,7 +385,7 @@ export function CheckInField({ projectId, value }: { projectId: string; value: s
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
         }}
-        className={control}
+        className={`${control} mt-0.5 max-w-xl`}
       />
       {error && (
         <p className="mt-1 text-[12px] text-destructive" role="alert">
