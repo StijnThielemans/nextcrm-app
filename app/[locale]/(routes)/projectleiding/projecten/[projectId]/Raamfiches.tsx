@@ -11,7 +11,7 @@ import { PlanNumberMark, dossierPaintRadius } from "@/lib/projectleiding/dossier
 import type { PostInstallRow } from "@/lib/projectleiding/post-install-checklist";
 import { ramenNummers, type FichePhoto, type FichePicture, type Raamfiche, type RaamficheBoard } from "@/lib/projectleiding/raamfiches";
 import { VorderingWerkblad } from "./Vordering";
-import type { StaatLijn, VorderingView } from "@/lib/projectleiding/vordering";
+import type { VorderingView } from "@/lib/projectleiding/vordering";
 
 const column = "flex min-w-0 flex-col gap-1";
 const heading = "text-[11px] font-medium text-muted-foreground";
@@ -201,28 +201,6 @@ function PhotoColumn({
               rect: mark.rect,
             }];
           })}
-        />
-      )}
-    </div>
-  );
-}
-
-function PositieKnipsel({ projectId, line, compact = false }: { projectId: string; line: StaatLijn; compact?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  if (!line.pdfId || !line.positionId) return null;
-  return (
-    <div className={compact ? columnCompact : column} data-testid="raam-knipsel" data-number={line.nummer}>
-      <h3 className={compact ? headingCompact : heading} title="Foto of knipsel">Foto of knipsel</h3>
-      {failed ? (
-        <p className={compact ? "line-clamp-3 text-[10px] leading-tight text-muted-foreground" : "whitespace-pre-wrap text-[13px] text-muted-foreground"}>{line.tekst || "De tekening kon niet worden getoond."}</p>
-      ) : (
-        // The crop is the window drawing already on the won quote.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={`/api/crm/dossiers/${projectId}/quotes/${line.pdfId}/positions/${line.positionId}/image`}
-          alt={line.titel || line.nummer}
-          className={compact ? thumb : "block h-auto max-h-72 w-auto max-w-full rounded border bg-white"}
-          onError={() => setFailed(true)}
         />
       )}
     </div>
@@ -650,15 +628,12 @@ export function Raamfiches({
                   const row = checklist.find((itemRow) => itemRow.number.trim() === number) ?? null;
                   const shown = row ?? { number, ok: false, notes: "" };
                   const lines = contract.filter((line) => line.nummer.trim() === number);
-                  const knipsels = lines.filter((line) => line.pdfId && line.positionId);
                   return (
                     <article key={number} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-[hsl(215_14%_88%)] py-1 xl:flex-nowrap" data-testid="raam-lijn" data-number={number}>
                       <h3 className="w-12 shrink-0 text-sm font-medium">{number}</h3>
                       <div className="contents" data-part="fiche">
                         <span className="sr-only">{ficheLabel}</span>
-                        {item ? <FicheVelden fiche={item} renovation={renovation} projectId={projectId} locked={locked} compact /> : null}
-                        {knipsels.map((line) => <PositieKnipsel key={line.key} projectId={projectId} line={line} compact />)}
-                        {!item && knipsels.length === 0 ? <p className="text-[13px] text-muted-foreground">—</p> : null}
+                        {item ? <FicheVelden fiche={item} renovation={renovation} projectId={projectId} locked={locked} compact /> : <p className="text-[13px] text-muted-foreground">—</p>}
                       </div>
                       <div className="flex min-w-[9rem] max-w-full shrink flex-wrap items-center gap-1.5 xl:w-48 xl:flex-nowrap" data-part="checklist" data-testid="checklist-row" data-number={number}>
                         <span className="sr-only">{checkLabel}</span>
