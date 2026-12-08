@@ -370,6 +370,22 @@ export function canMarkOrderDelivered(date: string | null | undefined, delivered
   return !delivered && isDeliveryDate(date);
 }
 
+/**
+ * Drops only Geleverd. The patch never carries tags, so the effective date and
+ * every other stored order date stay on the file.
+ */
+export function deliveryUndoData(status: string | null | undefined): { status: null } | null {
+  if (status !== ORDER_DELIVERED_STATUS) return null;
+  return { status: null };
+}
+
+/** Same document after the confirmation is undone. Dates on `tags` are not rewritten. */
+export function documentAfterDeliveryUndo<T extends { status: string | null }>(document: T): T {
+  const data = deliveryUndoData(document.status);
+  if (!data) return document;
+  return { ...document, ...data };
+}
+
 function knownPrice(value: string | null | undefined): string | null {
   return value && /^\d+\.\d{2}$/.test(value) ? value : null;
 }

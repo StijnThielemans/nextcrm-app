@@ -14,6 +14,7 @@ jest.mock("@/actions/crm/projectleiding/order-follow", () => ({
   analyzeOrderConfirmationAction: jest.fn(),
   markOrderDeliveredAction: jest.fn(),
   saveOrderDeliveryDateAction: jest.fn(),
+  unmarkOrderDeliveredAction: jest.fn(),
 }));
 
 import { OrderFollow } from "../OrderFollow";
@@ -95,5 +96,79 @@ describe("compact Bestellingen filenames", () => {
     const date = openingTag(html, 'type="date"');
     expect(date).toMatch(/\bh-7\b/);
     expect(date).toContain('value="2026-05-06"');
+  });
+});
+
+const secondNote = "44444444-4444-4444-8444-444444444444";
+const secondNoteName = "Leverbon-tweede.pdf";
+
+function renderFollow(noteStatus: "DELIVERED" | null) {
+  const files: OrderFollowFile[] = [
+    ...documents.slice(0, 2),
+    {
+      id: note,
+      name: noteName,
+      category: "LEVERBONNEN",
+      orderLink: confirmation,
+      deliveryDate: "2026-05-06",
+      followStatus: noteStatus,
+    },
+    {
+      id: secondNote,
+      name: secondNoteName,
+      category: "LEVERBONNEN",
+      orderLink: confirmation,
+      deliveryDate: "2026-06-18",
+    },
+  ];
+  return renderToStaticMarkup(<OrderFollow projectId="proj-1" documents={files} locked={false} />);
+}
+
+function noteBlock(html: string, name: string): string {
+  const marker = `data-order-file="${name}"`;
+  const start = html.indexOf(marker);
+  if (start < 0) throw new Error(`missing ${name}`);
+  const next = html.indexOf("data-order-file=", start + marker.length);
+  return html.slice(start, next === -1 ? undefined : next);
+}
+
+describe("undo a confirmed delivery", () => {
+  it("confirms, undoes, and makes the effective date editable again", () => {
+    const open = renderFollow(null);
+    const openNote = noteBlock(open, noteName);
+    expect(openNote).toMatch(/<button\b[^>]*>Levering bevestigen<\/button>/);
+    expect(openNote).not.toContain("Bevestiging ongedaan maken");
+    const openDate = openingTag(openNote, 'type="date"');
+    expect(openDate).toContain('value="2026-05-06"');
+    expect(openDate).not.toMatch(/\sdisabled(?:=|"|\s|>)/);
+
+    const confirmed = renderFollow("DELIVERED");
+    const confirmedNote = noteBlock(confirmed, noteName);
+    expect(confirmedNote).toContain(">Bevestigd<");
+    expect(confirmedNote).toContain('data-order-undo="true"');
+    expect(confirmedNote).toContain(">Bevestiging ongedaan maken<");
+    expect(confirmedNote).not.toContain('type="date"');
+    expect(confirmedNote).toContain('data-order-effective="2026-05-06"');
+    expect(confirmedNote).toContain("06-05-2026");
+    expect(confirmed).toContain('data-order-date="2026-05-04"');
+    expect(confirmed).toContain("Voorziene leverdatum 04-05-2026");
+    expect(confirmed).toContain('data-order-sent="2026-12-08"');
+    expect(confirmed).toContain('data-order-price="1250.00"');
+    const otherWhileConfirmed = noteBlock(confirmed, secondNoteName);
+    expect(otherWhileConfirmed).toContain('value="2026-06-18"');
+    expect(otherWhileConfirmed).toContain(">Levering bevestigen<");
+
+    const undone = renderFollow(null);
+    const undoneNote = noteBlock(undone, noteName);
+    const undoneDate = openingTag(undoneNote, 'type="date"');
+    expect(undoneDate).toContain('value="2026-05-06"');
+    expect(undoneDate).not.toMatch(/\sdisabled(?:=|"|\s|>)/);
+    expect(undoneNote).toContain(">Levering bevestigen<");
+    expect(undoneNote).not.toContain("Bevestiging ongedaan maken");
+    expect(undone).toContain('data-order-date="2026-05-04"');
+    expect(undone).toContain("Voorziene leverdatum 04-05-2026");
+    expect(undone).toContain('data-order-sent="2026-12-08"');
+    expect(undone).toContain('data-order-price="1250.00"');
+    expect(noteBlock(undone, secondNoteName)).toContain('value="2026-06-18"');
   });
 });

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { AuthenticationError, requireAuthenticated } from "@/lib/authz";
-import { analyzeOrderConfirmation, markOrderDelivered, saveOrderDeliveryDate } from "@/lib/projectleiding/order-follow-data";
+import { analyzeOrderConfirmation, markOrderDelivered, saveOrderDeliveryDate, unmarkOrderDelivered } from "@/lib/projectleiding/order-follow-data";
 import { SalesError } from "@/lib/sales/errors";
 
 function fail(error: unknown): { error: string } {
@@ -49,6 +49,17 @@ export async function markOrderDeliveredAction(projectId: string, documentId: st
   try {
     const user = await requireAuthenticated();
     await markOrderDelivered(user, projectId, documentId, date);
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function unmarkOrderDeliveredAction(projectId: string, documentId: string) {
+  try {
+    const user = await requireAuthenticated();
+    await unmarkOrderDelivered(user, projectId, documentId);
     refresh();
     return { ok: true as const };
   } catch (error) {

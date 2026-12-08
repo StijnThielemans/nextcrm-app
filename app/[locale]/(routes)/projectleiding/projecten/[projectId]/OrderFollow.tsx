@@ -6,6 +6,7 @@ import { OpenStoredFile } from "@/components/files/OpenStoredFile";
 import {
   markOrderDeliveredAction,
   saveOrderDeliveryDateAction,
+  unmarkOrderDeliveredAction,
 } from "@/actions/crm/projectleiding/order-follow";
 import {
   canMarkOrderDelivered,
@@ -139,6 +140,10 @@ export function OrderFollow({
                           if (!canMarkOrderDelivered(date, note.status === "DELIVERED")) return;
                           run(() => markOrderDeliveredAction(projectId, note.id, date));
                         }}
+                        onUndo={() => {
+                          if (locked || note.status !== "DELIVERED") return;
+                          run(() => unmarkOrderDeliveredAction(projectId, note.id));
+                        }}
                       />
                     )) : line.row ? (
                       <p className="text-[13px] text-muted-foreground">Laad een leverbon in Bestanden.</p>
@@ -207,6 +212,7 @@ function DeliveryNote({
   onDate,
   onSaveDate,
   onDeliver,
+  onUndo,
 }: {
   row: OrderFollowRow;
   linkedTo: string;
@@ -216,6 +222,7 @@ function DeliveryNote({
   onDate: (value: string) => void;
   onSaveDate: () => void;
   onDeliver: () => void;
+  onUndo: () => void;
 }) {
   const delivered = row.status === "DELIVERED";
   return (
@@ -246,6 +253,17 @@ function DeliveryNote({
       >
         {delivered ? "Bevestigd" : "Levering bevestigen"}
       </button>
+      {delivered ? (
+        <button
+          type="button"
+          disabled={locked || pending}
+          data-order-undo="true"
+          className={`${orderActionClass} ml-1.5 border border-[hsl(var(--tilo))] bg-white text-[hsl(var(--tilo-ink))] disabled:opacity-40`}
+          onClick={onUndo}
+        >
+          Bevestiging ongedaan maken
+        </button>
+      ) : null}
     </div>
   );
 }

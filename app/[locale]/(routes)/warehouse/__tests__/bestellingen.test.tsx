@@ -17,6 +17,7 @@ jest.mock("@/actions/crm/projectleiding/order-follow", () => ({
   analyzeOrderConfirmationAction: jest.fn(),
   markOrderDeliveredAction: jest.fn(),
   saveOrderDeliveryDateAction: jest.fn(),
+  unmarkOrderDeliveredAction: jest.fn(),
 }));
 
 import { WarehouseOrders, WarehouseOrdersList, warehouseProjectsMatchingWerf } from "../WarehouseOrders";
