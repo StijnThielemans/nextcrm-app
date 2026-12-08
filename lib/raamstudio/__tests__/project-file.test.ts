@@ -12,6 +12,8 @@ import {
   EMPTY_DRAFT,
   openingStep,
   openingsFromSitePhotos,
+  plansForProgram,
+  sheetsForStep,
   raamstudioDocumentName,
   raamstudioDossierHref,
   savedRaamstudioPlan,
@@ -78,11 +80,11 @@ describe("RaamStudio workspace file", () => {
     expect(two.openings.map((item) => item.number)).toEqual(["0.1", "1.2"]);
   });
 
-  it("opens on Tekeningen, where gevels are marked, and skips the PDF step", () => {
-    expect(openingStep([{ name: "PB681_Grondplannen.pdf", kind: "plan" }])).toBe("tekeningen");
+  it("opens on Plannen, so the seller picks the PDFs before Tekeningen", () => {
+    expect(openingStep([{ name: "PB681_Grondplannen.pdf", kind: "plan" }])).toBe("plannen");
     expect(openingStep([], "RENOVATIE")).toBe("grondplan");
-    expect(openingStep([], "NIEUWBOUW")).toBe("tekeningen");
-    expect(WORKSPACE_STEPS.map((step) => step.id)).toEqual(["tekeningen", "grondplan", "gevels", "maten", "raaminfo"]);
+    expect(openingStep([], "NIEUWBOUW")).toBe("plannen");
+    expect(WORKSPACE_STEPS.map((step) => step.id)).toEqual(["plannen", "tekeningen", "grondplan", "gevels", "maten", "raaminfo"]);
     expect(measureLabel(undefined)).toBe("???");
     expect(measureLabel("")).toBe("???");
     expect(measureLabel("  ")).toBe("???");
@@ -100,8 +102,46 @@ describe("RaamStudio workspace file", () => {
     expect(stepFromActiveStep(5)).toBe("gevels");
     expect(stepFromActiveStep(4)).toBe("grondplan");
     expect(stepFromActiveStep(3)).toBe("tekeningen");
+    expect(stepFromActiveStep(2)).toBe("plannen");
     expect(stepFromActiveStep(1)).toBeNull();
     expect(stepFromActiveStep(undefined)).toBeNull();
+    expect(buildRaamstudioPayload(prefill, draft, plans, "plannen").active_step).toBe(2);
+  });
+
+  it("keeps one chosen PDF on the next step and leaves the other on the dossier", () => {
+    const dossierPlans = [
+      { id: "oud", name: "Plannen_v1.pdf", kind: "plan" as const },
+      { id: "nieuw", name: "Plannen_v2.pdf", kind: "plan" as const },
+    ];
+    const names = dossierPlans.map((plan) => plan.name);
+    const chosen = plansForProgram(dossierPlans, ["Plannen_v2.pdf"]);
+    expect(chosen.map((plan) => plan.id)).toEqual(["nieuw"]);
+    expect(dossierPlans.map((plan) => plan.name)).toEqual(names);
+
+    const withMarks: WorkspaceDraft = {
+      ...EMPTY_DRAFT,
+      chosenPlans: ["Plannen_v2.pdf", "verzonnen.pdf"],
+      drawings: [
+        { planName: "Plannen_v1.pdf", kind: "Gevel", name: "Oude gevel", rect: { x: 0.1, y: 0.1, w: 0.4, h: 0.3 } },
+        { planName: "Plannen_v2.pdf", kind: "Gevel", name: "Nieuwe gevel", rect: { x: 0.2, y: 0.2, w: 0.4, h: 0.3 } },
+      ],
+    };
+    const payload = buildRaamstudioPayload(prefill, withMarks, names, "tekeningen");
+    expect(payload.chosen_plans).toEqual(["Plannen_v2.pdf"]);
+    expect(payload.selections).toEqual([
+      expect.objectContaining({ source: "Plannen_v1.pdf", name: "Oude gevel" }),
+      expect.objectContaining({ source: "Plannen_v2.pdf", name: "Nieuwe gevel" }),
+    ]);
+
+    const restored = workspaceFromPayload(payload, names);
+    expect(restored.chosenPlans).toEqual(["Plannen_v2.pdf"]);
+    expect(restored.drawings.map((drawing) => drawing.name)).toEqual(["Oude gevel", "Nieuwe gevel"]);
+    const next = plansForProgram(dossierPlans, restored.chosenPlans);
+    expect(sheetsForStep(restored.drawings, next, "facade").sheets.map((sheet) => sheet.name)).toEqual(["Nieuwe gevel"]);
+    expect(sheetsForStep(restored.drawings, next, "facade").sheets.map((sheet) => sheet.planName)).toEqual(["Plannen_v2.pdf"]);
+    expect(sheetsForStep([], next, "floor").sheets.map((sheet) => sheet.planName)).toEqual(["Plannen_v2.pdf"]);
+    expect(plansForProgram(dossierPlans, undefined)).toEqual([]);
+    expect(plansForProgram(dossierPlans, [])).toEqual([]);
   });
 
   it("names the dossier file as a RaamStudio project", () => {

@@ -31,6 +31,7 @@ import {
   pageRotationOf,
   stepFromActiveStep,
   planForStep,
+  plansForProgram,
   rotateNormalizedRect,
   drawingClipName,
   isFacadeDrawing,
@@ -83,6 +84,53 @@ function fileLabel(name: string): string {
   return parts[parts.length - 1] || name;
 }
 
+function PlanChoice({
+  plans,
+  chosen,
+  disabled,
+  onToggle,
+}: {
+  plans: { id: string; name: string; folder: string }[];
+  chosen: readonly string[];
+  disabled: boolean;
+  onToggle: (name: string) => void;
+}) {
+  const selected = new Set(chosen);
+  return (
+    <div className="p-4" data-testid="raamstudio-plan-choice">
+      <p className="text-sm font-medium">Plannen aanduiden</p>
+      <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+        Plannen krijgen soms een update. Vink de PDF&apos;s aan die in deze sessie meetellen. Alleen die komen in Tekeningen, Grondplan, Gevels, Maten en Raaminfo. De andere blijven op het dossier.
+      </p>
+      {plans.length ? (
+        <ul className="mt-3 max-w-xl space-y-1" data-testid="raamstudio-plan-choices">
+          {plans.map((plan) => (
+            <li key={plan.id}>
+              <label className="flex items-start gap-2 rounded px-1 py-1 text-sm hover:bg-accent">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={selected.has(plan.name)}
+                  disabled={disabled}
+                  data-testid="raamstudio-plan-choice-item"
+                  data-plan-name={plan.name}
+                  onChange={() => onToggle(plan.name)}
+                />
+                <span>
+                  {fileLabel(plan.name)}
+                  {plan.folder ? <span className="text-muted-foreground"> · {plan.folder}</span> : null}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">Geen plannen op dit dossier.</p>
+      )}
+    </div>
+  );
+}
+
 function OpeningNumberField({ number, onCommit }: { number: string; onCommit: (value: string) => boolean }) {
   const [value, setValue] = useState(number);
   const skip = useRef(false);
@@ -121,7 +169,7 @@ export function RaamstudioWorkspace({
 }: {
   dossier: RaamstudioDossierOpen;
   onDirtyChange?: (dirty: boolean) => void;
-  /** Tekeningen, Grondplan, Gevels, Maten, Raaminfo, loaded from this dossier's .tc-raam. */
+  /** Plannen, Tekeningen, Grondplan, Gevels, Maten, Raaminfo, loaded from this dossier's .tc-raam. */
   calculatie?: boolean;
 }) {
   const router = useRouter();
@@ -163,7 +211,8 @@ export function RaamstudioWorkspace({
   const draftRef = useRef(draft);
   const saveQueue = useRef(Promise.resolve());
   const planKey = pdfs.map((plan) => plan.name).join("\n");
-  const active = pdfs.find((plan) => plan.id === activeId) ?? pdfs[0] ?? null;
+  const programPdfs = plansForProgram(pdfs, draft.chosenPlans);
+  const active = programPdfs.find((plan) => plan.id === activeId) ?? programPdfs[0] ?? null;
   const savedId = savedFile?.id ?? null;
   const savedName = savedFile?.name ?? null;
   const stepIndex = visibleSteps.findIndex((item) => item.id === step);
@@ -263,8 +312,8 @@ export function RaamstudioWorkspace({
       ? current.drawings.find((item) => isFacadeClip(item))
       : current.drawings.find((item) => isFloorClip(item));
     const plan = preferred
-      ? pdfs.find((item) => item.name === preferred.planName) ?? planForStep(dossier.plans, next)
-      : planForStep(dossier.plans, next);
+      ? programPdfs.find((item) => item.name === preferred.planName) ?? planForStep(programPdfs, next)
+      : planForStep(programPdfs, next);
     if (plan && plan.id !== active?.id) suggestFor(plan.name);
     if (plan) setActiveId(plan.id);
     setPage(preferred?.page ?? 0);
@@ -366,7 +415,7 @@ export function RaamstudioWorkspace({
   function openDrawing(index: number) {
     const drawing = draft.drawings[index];
     if (!drawing) return;
-    const plan = pdfs.find((item) => item.name === drawing.planName);
+    const plan = programPdfs.find((item) => item.name === drawing.planName);
     if (plan) setActiveId(plan.id);
     setPage(drawing.page ?? 0);
     setSelectedId(`drawing:${index}`);
@@ -375,7 +424,7 @@ export function RaamstudioWorkspace({
   function placeOnFileSheet(index: number, localX: number, localY: number) {
     const role = step === "grondplan" ? "floor" : step === "gevels" ? "facade" : null;
     if (!role) return;
-    const sheet = sheetsForStep(draft.drawings, pdfs, role).sheets.find((item) => item.fromFile && item.index === index);
+    const sheet = sheetsForStep(draft.drawings, programPdfs, role).sheets.find((item) => item.fromFile && item.index === index);
     if (!sheet) return;
     const point = pagePointInClip(sheet.rect, localX, localY);
     const page = sheet.page;
@@ -751,6 +800,16 @@ export function RaamstudioWorkspace({
     await persist(true);
   }
 
+  function toggleChosenPlan(name: string) {
+    if (dossier.locked || !pdfs.some((plan) => plan.name === name)) return;
+    const current = draftRef.current.chosenPlans ?? [];
+    const chosenPlans = current.includes(name)
+      ? current.filter((item) => item !== name)
+      : [...current, name];
+    touch({ ...draftRef.current, chosenPlans }, "Plannen opslaan…");
+    void persist(false);
+  }
+
   function rotateOpenPage(delta: 90 | -90) {
     if (!active || !canPersist.current) return;
     const next = rotatePlanPage(draftRef.current, active.name, page, delta);
@@ -798,8 +857,8 @@ export function RaamstudioWorkspace({
   });
   const mode = step === "tekeningen" ? "draw" : step === "grondplan" ? "opening" : step === "gevels" ? "facade" : "inspect";
   const marks = active ? marksOnPage(draft, active.name, page) : [];
-  const floorShown = sheetsForStep(draft.drawings, pdfs, "floor");
-  const facadeShown = sheetsForStep(draft.drawings, pdfs, "facade");
+  const floorShown = sheetsForStep(draft.drawings, programPdfs, "floor");
+  const facadeShown = sheetsForStep(draft.drawings, programPdfs, "facade");
   const fileNotice = "Geen opgeslagen selectie. Het planbestand van het dossier staat hier.";
 
   return (
@@ -853,7 +912,8 @@ export function RaamstudioWorkspace({
 
       <div className={cn(
         "grid min-h-[640px]",
-        renovation && (step === "grondplan" || step === "maten" || step === "raaminfo") ? "lg:grid-cols-[200px_minmax(0,1fr)]"
+        step === "plannen" ? "grid-cols-1"
+          : renovation && (step === "grondplan" || step === "maten" || step === "raaminfo") ? "lg:grid-cols-[200px_minmax(0,1fr)]"
           : step === "tekeningen" ? "lg:grid-cols-[220px_minmax(0,1fr)_300px]"
           : step === "gevels" || step === "maten" || step === "raaminfo" ? "lg:grid-cols-[200px_minmax(0,1fr)_340px]"
             : step === "grondplan" ? "lg:grid-cols-[200px_minmax(0,1fr)]"
@@ -862,9 +922,9 @@ export function RaamstudioWorkspace({
         {step === "tekeningen" ? (
         <div className="min-w-0 border-black/10 lg:self-start lg:border-r" data-testid="raamstudio-plan-list">
           <p className="px-2 pt-2 text-xs font-medium">Geïmporteerde PDF&apos;s</p>
-          {pdfs.length ? (
+          {programPdfs.length ? (
             <ul className="space-y-0.5 p-1" data-testid="raamstudio-plans">
-              {pdfs.map((plan) => {
+              {programPdfs.map((plan) => {
                 const label = fileLabel(plan.name);
                 return (
                   <li key={plan.id}>
@@ -890,7 +950,7 @@ export function RaamstudioWorkspace({
               })}
             </ul>
           ) : (
-            <p className="px-2 py-2 text-xs text-muted-foreground">Geen plannen op dit dossier.</p>
+            <p className="px-2 py-2 text-xs text-muted-foreground">{pdfs.length ? "Geen plannen gekozen." : "Geen plannen op dit dossier."}</p>
           )}
         </div>
         ) : null}
@@ -1080,7 +1140,14 @@ export function RaamstudioWorkspace({
               <Button type="button" size="sm" variant="outline" disabled={page + 1 >= pageCount} onClick={() => setPage((value) => value + 1)} data-testid="raamstudio-page-next">Volgende pagina</Button>
             </div>
           ) : null}
-          {step === "grondplan" && renovation ? (
+          {step === "plannen" ? (
+            <PlanChoice
+              plans={pdfs}
+              chosen={draft.chosenPlans ?? []}
+              disabled={!ready || dossier.locked}
+              onToggle={toggleChosenPlan}
+            />
+          ) : step === "grondplan" && renovation ? (
             <div className="flex min-h-0 flex-1 flex-col p-3" data-testid="raamstudio-photo-numbers">
               <p className="text-sm font-medium">{"Werffoto's"}</p>
               <p className="text-xs text-muted-foreground">Het raamnummer staat op de foto. Afmetingen en aansluitingen komen later bij hetzelfde nummer.</p>
@@ -1108,7 +1175,7 @@ export function RaamstudioWorkspace({
               paneFit
               notice={floorShown.fromFile ? fileNotice : undefined}
               fromFile={floorShown.fromFile}
-              emptyText="Duid eerst in stap 1 een grondplan aan. Gevels en snedes staan hier niet."
+              emptyText="Duid eerst bij Tekeningen een grondplan aan. Gevels en snedes staan hier niet."
             />
           ) : step === "gevels" ? (
             <ClipBoard
@@ -1120,7 +1187,7 @@ export function RaamstudioWorkspace({
               onRemove={removeClipNumber}
               notice={facadeShown.fromFile ? fileNotice : undefined}
               fromFile={facadeShown.fromFile}
-              emptyText="Duid eerst in stap 1 een gevel of snede aan. De grondplannen staan rechts als overzicht."
+              emptyText="Duid eerst bij Tekeningen een gevel of snede aan. De grondplannen staan rechts als overzicht."
             />
           ) : step === "maten" && renovation ? (
             <NumberSlotList numbers={numbers} slot="afmetingen" title="Afmetingen" empty="Nummer eerst de ramen op de werffoto's." />
@@ -1134,7 +1201,7 @@ export function RaamstudioWorkspace({
               onMoveMeasure={setMeasurePlace}
               notice={facadeShown.fromFile ? fileNotice : undefined}
               fromFile={facadeShown.fromFile}
-              emptyText="Duid eerst in stap 1 een gevel of snede aan. De grondplannen staan rechts als overzicht."
+              emptyText="Duid eerst bij Tekeningen een gevel of snede aan. De grondplannen staan rechts als overzicht."
             />
           ) : step === "raaminfo" && renovation ? (
             <NumberSlotList numbers={numbers} slot="aansluitingen" title="Aansluitingen" empty="Nummer eerst de ramen op de werffoto's." />
@@ -1151,7 +1218,7 @@ export function RaamstudioWorkspace({
               onMoveSill={moveSill}
               notice={facadeShown.fromFile ? fileNotice : undefined}
               fromFile={facadeShown.fromFile}
-              emptyText="Duid eerst in stap 1 een gevel of snede aan. De grondplannen staan rechts als overzicht."
+              emptyText="Duid eerst bij Tekeningen een gevel of snede aan. De grondplannen staan rechts als overzicht."
             />
           ) : step !== "tekeningen" ? (
             <p className="p-6 text-sm text-muted-foreground" data-testid="raamstudio-clips-hint">
@@ -1185,7 +1252,9 @@ export function RaamstudioWorkspace({
               onRotate={ready ? rotateOpenPage : undefined}
             />
           ) : (
-            <p className="p-6 text-sm text-muted-foreground">Er is nog geen plan om te openen.</p>
+            <p className="p-6 text-sm text-muted-foreground" data-testid="raamstudio-no-plan">
+              {pdfs.length ? "Duid eerst bij Plannen de PDF's aan." : "Er is nog geen plan om te openen."}
+            </p>
           )}
         </div>
 
@@ -1203,16 +1272,16 @@ export function RaamstudioWorkspace({
               fitFrames
               notice={floorShown.fromFile ? fileNotice : undefined}
               fromFile={floorShown.fromFile}
-              emptyText="Duid eerst in stap 1 een grondplan aan."
+              emptyText="Duid eerst bij Tekeningen een grondplan aan."
             />
           </aside>
         ) : null}
 
-        {step === "gevels" || step === "grondplan" || step === "maten" || step === "raaminfo" ? null : (
+        {step === "plannen" || step === "gevels" || step === "grondplan" || step === "maten" || step === "raaminfo" ? null : (
         <div className={cn("flex min-h-0 flex-col border-black/10 lg:border-l", step !== "tekeningen" && "max-h-[760px] overflow-hidden")} data-testid="raamstudio-side">
           {step !== "tekeningen" ? (
             <ClipBoard
-              clips={visibleClips(draft.drawings, pdfs, null)}
+              clips={visibleClips(draft.drawings, programPdfs, null)}
               planNames={draft.drawings.map((drawing) => drawing.planName)}
               numbers={clipNumbers(draft)}
               onPlace={step === "maten" || step === "raaminfo" ? undefined : placeOnClip}
@@ -1245,7 +1314,11 @@ export function RaamstudioWorkspace({
               </div>
               <ClipStack
                 testId="raamstudio-drawings"
-                items={draft.drawings.map((drawing, index) => ({ index, name: drawing.name, kind: drawing.kind }))}
+                items={draft.drawings.flatMap((drawing, index) => (
+                  programPdfs.some((plan) => plan.name === drawing.planName)
+                    ? [{ index, name: drawing.name, kind: drawing.kind }]
+                    : []
+                ))}
                 selectedId={selectedId}
                 onOpen={(index) => openDrawing(index)}
                 onRemove={(index) => touch({ ...draft, drawings: draft.drawings.filter((_, i) => i !== index) })}
