@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { CollapsibleBlock } from "@/components/sales/CollapsibleBlock";
@@ -96,6 +96,11 @@ function draftFrom(project: ProjectScreenData): Draft {
 
 function sameDraft(left: Draft, right: Draft) {
   return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function keyedSlot(key: string, node: ReactNode) {
+  if (node == null || typeof node === "boolean") return null;
+  return <Fragment key={key}>{node}</Fragment>;
 }
 
 function planDate(value: string | null) {
@@ -266,7 +271,7 @@ export function ProjectDossierFields({
 
   return (
     <>
-      <Block id="algemeen" label={p("tabs.algemeen")} wide>
+      <Block key="algemeen" id="algemeen" label={p("tabs.algemeen")} wide>
         <section className="tilo-frame overflow-hidden" data-testid="project-dossier-fields">
           <div className={sheet}>
             <div className={cell}>{product}</div>
@@ -369,9 +374,9 @@ export function ProjectDossierFields({
         </section>
       </Block>
 
-      <Block id="plaatsing" label={`${p("groupPlacement")} · ${p("tabs.planning")} · Dienst na verkoop`} wide>
+      <Block key="plaatsing" id="plaatsing" label={`${p("groupPlacement")} · ${p("tabs.planning")} · Dienst na verkoop`} wide>
         <div className="space-y-3">
-        <div data-testid="project-part-plaatsing">
+        <div key="placement" data-testid="project-part-plaatsing">
         <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
           <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
           {p("groupPlacement")}
@@ -435,14 +440,14 @@ export function ProjectDossierFields({
           {blockError("plaatsing")}
         </section>
         </div>
-        <div data-testid="project-part-planning">
-          <h3 className="mb-2 flex items-center gap-2 text-xs font-medium">
+        <div key="planning-part" data-testid="project-part-planning">
+          <h3 key="planning-heading" className="mb-2 flex items-center gap-2 text-xs font-medium">
             <span aria-hidden className="size-1.5 rounded-full bg-[hsl(var(--tilo))]" />
             {p("tabs.planning")}
           </h3>
-          {planning}
+          {keyedSlot("planning", planning)}
         </div>
-        <div data-testid="project-part-service">
+        <div key="service" data-testid="project-part-service">
           {service}
         </div>
         </div>
