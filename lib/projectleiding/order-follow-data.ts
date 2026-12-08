@@ -9,8 +9,10 @@ import { SalesError } from "@/lib/sales/errors";
 import { projectLeaderNameForUser } from "@/lib/sales/projectbox";
 import {
   ORDER_DELIVERED_STATUS,
+  confirmationFactsFromText,
   deliveryHintsFromText,
   isDeliveryDate,
+  tagsWithConfirmationFacts,
   tagsWithDeliveryDate,
 } from "./order-follow";
 
@@ -83,12 +85,12 @@ async function pdfText(buffer: Buffer): Promise<string> {
   }
 }
 
-/** Reads a delivery date from the order confirmation itself. */
-export async function analyzeOrderConfirmation(user: AuthzUser, projectId: string, documentId: string) {
-  await openProject(user, projectId);
-  const document = await confirmationOnProject(projectId, documentId);
-  const pdf = document.document_file_mimeType === "application/pdf" || document.document_name.toLowerCase().endsWith(".pdf");
-  if (!pdf) return { date: null, lines: [] as string[] };
+function isPdf(document: { document_file_mimeType: string; document_name: string }) {
+  return document.document_file_mimeType === "application/pdf" || document.document_name.toLowerCase().endsWith(".pdf");
+}
+
+async function confirmationText(document: { id: string; document_name: string; document_file_mimeType: string }) {
+  if (!isPdf(document)) return null;
   let bytes: Buffer | null;
   try {
     bytes = await readDocumentBytesById(document.id);
@@ -97,14 +99,63 @@ export async function analyzeOrderConfirmation(user: AuthzUser, projectId: strin
     throw new SalesError("file");
   }
   if (!bytes) throw new SalesError("notFound");
-  let text = "";
   try {
-    text = await pdfText(bytes);
+    return await pdfText(bytes);
   } catch (error) {
     console.error("[order-follow] pdf", error);
-    return { date: null, lines: [] as string[] };
+    return "";
   }
-  return deliveryHintsFromText(text);
+}
+
+async function persistConfirmationFacts(
+  document: { id: string; tags: unknown },
+  text: string,
+) {
+  const facts = confirmationFactsFromText(text);
+  const tags = tagsWithConfirmationFacts(document.tags, facts);
+  await prismadb.documents.update({
+    where: { id: document.id },
+    data: { tags },
+  });
+  return facts;
+}
+
+/**
+ * Reads date and price from the order confirmation PDF and stores only what the
+ * file states. A failed read leaves the document, and any other tag, as it was.
+ */
+export async function rememberConfirmationFacts(documentId: string) {
+  const empty = { date: null as string | null, price: null as string | null };
+  try {
+    const document = await prismadb.documents.findFirst({
+      where: { id: documentId, deletedAt: null, filing_category: "ORDERBEVESTIGING" },
+      select: { id: true, document_name: true, document_file_mimeType: true, tags: true },
+    });
+    if (!document) return empty;
+    const text = await confirmationText(document);
+    if (text == null) return empty;
+    return persistConfirmationFacts(document, text);
+  } catch (error) {
+    console.error("[order-follow] facts", error);
+    return empty;
+  }
+}
+
+/** Reads a delivery date from the order confirmation itself. */
+export async function analyzeOrderConfirmation(user: AuthzUser, projectId: string, documentId: string) {
+  await openProject(user, projectId);
+  const document = await confirmationOnProject(projectId, documentId);
+  let text: string | null;
+  try {
+    text = await confirmationText(document);
+  } catch (error) {
+    if (error instanceof SalesError) throw error;
+    throw new SalesError("file");
+  }
+  if (text == null) return { date: null, lines: [] as string[], price: null, pdfDate: null };
+  const hints = deliveryHintsFromText(text);
+  const facts = await persistConfirmationFacts(document, text);
+  return { date: hints.date, lines: hints.lines, price: facts.price, pdfDate: facts.date };
 }
 
 export async function saveOrderDeliveryDate(user: AuthzUser, projectId: string, documentId: string, date: string) {

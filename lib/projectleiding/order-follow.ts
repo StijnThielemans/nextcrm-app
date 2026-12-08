@@ -1,3 +1,6 @@
+import { euro } from "@/lib/sales/labels";
+import { isOrderSupplier, LOS_BESTELD, type OrderSupplier } from "./order-suppliers";
+
 /** A bestelling file is Verstuurd. Geleverd is the last step, after the order confirmation. */
 export const BESTELLING_FILE_STATUS = "SENT";
 export const ORDER_DELIVERED_STATUS = "DELIVERED";
@@ -25,6 +28,10 @@ export type OrderFollowFile = {
   category: string | null;
   followStatus?: string | null;
   deliveryDate?: string | null;
+  supplier?: string | null;
+  orderLink?: string | null;
+  pdfDate?: string | null;
+  pdfPrice?: string | null;
 };
 
 export type OrderFollowRow = {
@@ -33,6 +40,18 @@ export type OrderFollowRow = {
   kind: "Bestelling" | "Orderbevestiging";
   status: "SENT" | "DELIVERED" | null;
   deliveryDate: string | null;
+  supplier: OrderSupplier | null;
+  orderLink: string | null;
+  pdfDate: string | null;
+  pdfPrice: string | null;
+};
+
+export type OrderFollowGroup = {
+  key: string;
+  supplier: OrderSupplier | null;
+  loose: boolean;
+  order: OrderFollowRow | null;
+  confirmations: OrderFollowRow[];
 };
 
 export function isDeliveryDate(value: string | null | undefined): value is string {
@@ -54,13 +73,62 @@ export function deliveryDateFromTags(tags: unknown): string | null {
   return isDeliveryDate(raw) ? raw : null;
 }
 
+function tagString(tags: unknown, key: string): string | null {
+  if (!tags || typeof tags !== "object" || Array.isArray(tags)) return null;
+  const value = (tags as Record<string, unknown>)[key];
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** Supplier, link, PDF date and PDF price stored on the document. Nothing is filled in when a key is absent. */
+export function orderMetaFromTags(tags: unknown): {
+  supplier: OrderSupplier | null;
+  orderLink: string | null;
+  pdfDate: string | null;
+  pdfPrice: string | null;
+  deliveryDate: string | null;
+} {
+  const supplier = tagString(tags, "orderSupplier");
+  const link = tagString(tags, "orderLink");
+  const price = tagString(tags, "orderPdfPrice");
+  const pdfDate = tagString(tags, "orderPdfDate");
+  return {
+    supplier: isOrderSupplier(supplier) ? supplier : null,
+    orderLink: link === LOS_BESTELD || (link != null && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(link)) ? link : null,
+    pdfDate: isDeliveryDate(pdfDate) ? pdfDate : null,
+    pdfPrice: price && /^\d+\.\d{2}$/.test(price) ? price : null,
+    deliveryDate: deliveryDateFromTags(tags),
+  };
+}
+
+function copyTags(tags: unknown): Record<string, unknown> {
+  if (tags && typeof tags === "object" && !Array.isArray(tags)) return { ...(tags as Record<string, unknown>) };
+  if (Array.isArray(tags)) return { items: tags };
+  return {};
+}
+
 export function tagsWithDeliveryDate(tags: unknown, date: string): Record<string, unknown> {
-  const base = tags && typeof tags === "object" && !Array.isArray(tags)
-    ? { ...(tags as Record<string, unknown>) }
-    : Array.isArray(tags)
-      ? { items: tags }
-      : {};
-  return { ...base, orderDeliveryDate: date };
+  return { ...copyTags(tags), orderDeliveryDate: date };
+}
+
+export function tagsWithSupplier(tags: unknown, supplier: OrderSupplier): Record<string, unknown> {
+  return { ...copyTags(tags), orderSupplier: supplier };
+}
+
+export function tagsWithOrderLink(tags: unknown, orderLink: string): Record<string, unknown> {
+  return { ...copyTags(tags), orderLink };
+}
+
+/** Writes a date or price only when the PDF stated one. Other tag keys stay. */
+export function tagsWithConfirmationFacts(
+  tags: unknown,
+  facts: { date: string | null; price: string | null },
+): Record<string, unknown> {
+  const base = copyTags(tags);
+  if (facts.date && isDeliveryDate(facts.date)) base.orderPdfDate = facts.date;
+  else delete base.orderPdfDate;
+  if (facts.price && /^\d+\.\d{2}$/.test(facts.price)) base.orderPdfPrice = facts.price;
+  else delete base.orderPdfPrice;
+  return base;
 }
 
 function calendarDate(year: number, month: number, day: number): string | null {
@@ -111,10 +179,112 @@ export function deliveryHintsFromText(text: string): { date: string | null; line
   return { date, lines };
 }
 
+const ORDER_DATE = /\b(?:order\s*datum|orderdatum|documentdatum|bevestigingsdatum|factuurdatum|datum)\b/i;
+const MONEY = /(?:€|eur)?\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2})\s*(?:€|eur)?/gi;
+
+function belgianAmount(raw: string): string | null {
+  const normalized = raw.replace(/\./g, "").replace(",", ".");
+  return /^\d+\.\d{2}$/.test(normalized) ? normalized : null;
+}
+
+function amountOn(line: string): string | null {
+  const found: string[] = [];
+  for (const match of line.matchAll(MONEY)) {
+    const parsed = belgianAmount(match[1] ?? "");
+    if (parsed) found.push(parsed);
+  }
+  return found.at(-1) ?? null;
+}
+
+function isAmountLine(line: string): boolean {
+  if (!amountOn(line)) return false;
+  const rest = line
+    .replace(/€/g, "")
+    .replace(/eur/gi, "")
+    .replace(/\d{1,3}(?:\.\d{3})+,\d{2}/g, "")
+    .replace(/\d+,\d{2}/g, "")
+    .replace(/[\s.:;\-–]/g, "");
+  return rest.length === 0;
+}
+
+function priceRank(line: string): number {
+  if (/regeltotaal|lijntotaal|lijn\s*totaal/i.test(line)) return 0;
+  if (/te\s+betalen|totaal\s*incl|eindtotaal|grand\s+total|amount\s+due/i.test(line)) return 4;
+  if (/totaalbedrag|orderbedrag|factuurbedrag/i.test(line)) return 3;
+  if (/\btotaal\b/i.test(line) && !/subtotaal/i.test(line)) return 2;
+  if (/subtotaal|\bnetto\b/i.test(line)) return 1;
+  return 0;
+}
+
+function confirmationPrice(lines: readonly string[]): string | null {
+  let bestRank = 0;
+  let best: string | null = null;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const rank = priceRank(line);
+    if (rank === 0) continue;
+    const next = lines[index + 1] ?? "";
+    const amount = amountOn(line) ?? (isAmountLine(next) ? amountOn(next) : null);
+    if (!amount) continue;
+    if (rank >= bestRank) {
+      bestRank = rank;
+      best = amount;
+    }
+  }
+  return best;
+}
+
+/**
+ * Date and price the order confirmation itself states.
+ * A missing price stays null. Line quantities are not added up into a price.
+ */
+export function confirmationFactsFromText(text: string): { date: string | null; price: string | null } {
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  let date: string | null = null;
+  let delivery: string | null = null;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const next = lines[index + 1] ?? "";
+    if (LEVERING.test(line)) {
+      if (!delivery) delivery = dateIn(line) ?? dateIn(next);
+      continue;
+    }
+    if (!date && ORDER_DATE.test(line)) date = dateIn(line) ?? dateIn(next);
+  }
+  return { date: date ?? delivery, price: confirmationPrice(lines) };
+}
+
+export function shownOrderPrice(value: string | null | undefined): string | null {
+  if (!value || !/^\d+\.\d{2}$/.test(value)) return null;
+  return euro(Number(value));
+}
+
+/** Geleverd needs a real delivery date, and only once. */
+export function canMarkOrderDelivered(date: string | null | undefined, delivered: boolean): boolean {
+  return !delivered && isDeliveryDate(date);
+}
+
+function knownPrice(value: string | null | undefined): string | null {
+  return value && /^\d+\.\d{2}$/.test(value) ? value : null;
+}
+
+function knownLink(value: string | null | undefined): string | null {
+  if (!value) return null;
+  if (value === LOS_BESTELD) return LOS_BESTELD;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null;
+}
+
 /** Bestellingen are Verstuurd. Orderbevestigingen stay open until Geleverd. */
 export function orderFollowRows(documents: readonly OrderFollowFile[]): OrderFollowRow[] {
   const rows: OrderFollowRow[] = [];
   for (const document of documents) {
+    const supplier = isOrderSupplier(document.supplier) ? document.supplier : null;
+    const shared = {
+      supplier,
+      orderLink: knownLink(document.orderLink),
+      pdfDate: isDeliveryDate(document.pdfDate) ? document.pdfDate : null,
+      pdfPrice: knownPrice(document.pdfPrice),
+    };
     if (document.category === "BESTELLINGEN") {
       rows.push({
         id: document.id,
@@ -122,6 +292,7 @@ export function orderFollowRows(documents: readonly OrderFollowFile[]): OrderFol
         kind: "Bestelling",
         status: document.followStatus === ORDER_DELIVERED_STATUS ? ORDER_DELIVERED_STATUS : BESTELLING_FILE_STATUS,
         deliveryDate: null,
+        ...shared,
       });
       continue;
     }
@@ -132,7 +303,31 @@ export function orderFollowRows(documents: readonly OrderFollowFile[]): OrderFol
       kind: "Orderbevestiging",
       status: document.followStatus === ORDER_DELIVERED_STATUS ? ORDER_DELIVERED_STATUS : null,
       deliveryDate: isDeliveryDate(document.deliveryDate) ? document.deliveryDate : null,
+      ...shared,
     });
   }
   return rows;
+}
+
+/** Bestelling with the order confirmations that point at it. LOS besteld stands apart. */
+export function orderFollowGroups(documents: readonly OrderFollowFile[]): OrderFollowGroup[] {
+  const rows = orderFollowRows(documents);
+  const orders = rows.filter((row) => row.kind === "Bestelling");
+  const confirmations = rows.filter((row) => row.kind === "Orderbevestiging");
+  const used = new Set<string>();
+  const groups: OrderFollowGroup[] = orders.map((order) => {
+    const linked = confirmations.filter((row) => row.orderLink === order.id);
+    for (const row of linked) used.add(row.id);
+    return { key: order.id, supplier: order.supplier, loose: false, order, confirmations: linked };
+  });
+  const loose = confirmations.filter((row) => row.orderLink === LOS_BESTELD);
+  for (const row of loose) used.add(row.id);
+  if (loose.length > 0) {
+    groups.push({ key: LOS_BESTELD, supplier: null, loose: true, order: null, confirmations: loose });
+  }
+  for (const row of confirmations) {
+    if (used.has(row.id)) continue;
+    groups.push({ key: row.id, supplier: null, loose: false, order: null, confirmations: [row] });
+  }
+  return groups;
 }
