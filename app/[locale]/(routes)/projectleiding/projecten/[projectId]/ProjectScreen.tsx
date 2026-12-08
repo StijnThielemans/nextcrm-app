@@ -294,6 +294,9 @@ function ProjectSections({
 
 const emptyRaamfiches: RaamficheBoard = { status: "missing-file", documentId: null, layout: "nieuwbouw", fiches: [], checklist: [], materials: [] };
 
+/** Same white cell as the quote dossier. self-start keeps a short card from stretching. */
+const dossierCard = "min-w-0 self-start bg-white p-3 dark:bg-card";
+
 export async function ProjectScreen({
   project,
   tasks,
@@ -380,66 +383,68 @@ export async function ProjectScreen({
         </div>
       </header>
 
-      <section className="tilo-frame" data-testid="project-parties">
-        <div className="grid grid-cols-1 border-b border-[hsl(215_14%_84%)] md:grid-cols-3">
-          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:border-b-0 md:border-r">
-            <ProjectIdentity project={project} group={group} customerName={customerName} t={t} p={p} />
+      <section className="tilo-frame overflow-hidden" data-testid="project-parties">
+        <div className="grid gap-px bg-[hsl(215_14%_84%)] dark:bg-[hsl(210_8%_26%)]">
+          <div className="grid grid-cols-1 items-start gap-px md:grid-cols-3">
+            <div className={dossierCard}>
+              <ProjectIdentity project={project} group={group} customerName={customerName} t={t} p={p} />
+            </div>
+            <div className={`${dossierCard} md:col-span-2`}>
+              <ProjectInhoud project={project} title={p("tabs.content")} t={t} />
+            </div>
           </div>
-          <div className="p-3 md:col-span-2">
-            <ProjectInhoud project={project} title={p("tabs.content")} t={t} />
-          </div>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4">
-          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:border-r">
-            <AddressLines
-              title={p("customerAddress")}
-              testId="customer-address"
-              lines={[
-                { label: t("address"), field: "customer-street", node: streetLink(customer) ?? undefined, value: customer.street },
-                { label: t("postalCode"), field: "customer-postal", value: customer.postalCode },
-                { label: t("city"), field: "customer-city", value: customer.city },
-                { label: t("country"), field: "customer-country", value: customer.country },
-                { label: t("phone"), field: "customer-phone", value: customer.phone },
-                { label: t("gsm"), field: "customer-mobile", value: customer.mobile },
-              ]}
-            />
-          </div>
-          <div className="border-b border-[hsl(215_14%_84%)] p-3">
-            <AddressLines
-              title={t("siteAddress")}
-              testId="site-address"
-              lines={[
-                { label: t("address"), field: "site-street", value: project.siteStreet, node: streetLink(site) ?? undefined },
-                { label: t("postalCode"), field: "site-postal", value: project.sitePostalCode },
-                { label: t("city"), field: "site-city", value: project.siteCity },
-                { label: t("country"), field: "site-country", value: project.siteCountry },
-              ]}
-            />
-          </div>
-          <div className="border-b border-[hsl(215_14%_84%)] p-3 md:border-b-0 md:border-r">
-            <AddressLines
-              title={p("tabs.facturatie")}
-              testId="billing-address"
-              lines={[
-                { label: t("name"), field: "billing-name", value: billingAddress.name },
-                { label: t("address"), field: "billing-street", node: streetLink(billingAddress) ?? undefined, value: billingAddress.street },
-                { label: t("postalCode"), field: "billing-postal", value: billingAddress.postalCode },
-                { label: t("city"), field: "billing-city", value: billingAddress.city },
-                { label: t("country"), field: "billing-country", value: billingAddress.country },
-              ]}
-            />
-          </div>
-          <div className="p-3">
-            <AddressLines
-              title={p("tabs.contact")}
-              testId="project-contact"
-              lines={[
-                { label: t("email"), field: "customer-email", value: customer.email },
-                { label: t("vatNumber"), field: "customer-vat", value: customer.vat },
-                { label: t("vat"), field: "customer-vat-choice", value: vatChoice },
-                { label: t("contactType"), field: "customer-role", value: role },
-              ]}
-            />
+          <div className="grid grid-cols-1 items-start gap-px md:grid-cols-2 xl:grid-cols-4">
+            <div className={dossierCard}>
+              <AddressLines
+                title={p("customerAddress")}
+                testId="customer-address"
+                lines={[
+                  { label: t("address"), field: "customer-street", node: streetLink(customer) ?? undefined, value: customer.street },
+                  { label: t("postalCode"), field: "customer-postal", value: customer.postalCode },
+                  { label: t("city"), field: "customer-city", value: customer.city },
+                  { label: t("country"), field: "customer-country", value: customer.country },
+                  { label: t("phone"), field: "customer-phone", value: customer.phone },
+                  { label: t("gsm"), field: "customer-mobile", value: customer.mobile },
+                ]}
+              />
+            </div>
+            <div className={dossierCard}>
+              <AddressLines
+                title={t("siteAddress")}
+                testId="site-address"
+                lines={[
+                  { label: t("address"), field: "site-street", value: project.siteStreet, node: streetLink(site) ?? undefined },
+                  { label: t("postalCode"), field: "site-postal", value: project.sitePostalCode },
+                  { label: t("city"), field: "site-city", value: project.siteCity },
+                  { label: t("country"), field: "site-country", value: project.siteCountry },
+                ]}
+              />
+            </div>
+            <div className={dossierCard}>
+              <AddressLines
+                title={p("tabs.facturatie")}
+                testId="billing-address"
+                lines={[
+                  { label: t("name"), field: "billing-name", value: billingAddress.name },
+                  { label: t("address"), field: "billing-street", node: streetLink(billingAddress) ?? undefined, value: billingAddress.street },
+                  { label: t("postalCode"), field: "billing-postal", value: billingAddress.postalCode },
+                  { label: t("city"), field: "billing-city", value: billingAddress.city },
+                  { label: t("country"), field: "billing-country", value: billingAddress.country },
+                ]}
+              />
+            </div>
+            <div className={dossierCard}>
+              <AddressLines
+                title={p("tabs.contact")}
+                testId="project-contact"
+                lines={[
+                  { label: t("email"), field: "customer-email", value: customer.email },
+                  { label: t("vatNumber"), field: "customer-vat", value: customer.vat },
+                  { label: t("vat"), field: "customer-vat-choice", value: vatChoice },
+                  { label: t("contactType"), field: "customer-role", value: role },
+                ]}
+              />
+            </div>
           </div>
         </div>
       </section>
