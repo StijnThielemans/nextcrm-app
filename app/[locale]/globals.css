@@ -93,6 +93,7 @@
     --sidebar-ring: 4 84% 50%;
     --season: 152 32% 32%;
     --season-ink: 152 28% 24%;
+    --season-band: 150 18% 92%;
   }
 
   .dark {
@@ -135,6 +136,7 @@
     --sidebar-ring: 4 84% 58%;
     --season: 150 28% 68%;
     --season-ink: 150 24% 80%;
+    --season-band: 210 10% 14%;
   }
 }
 
@@ -160,38 +162,43 @@
 
 /* Seasonal tint. Static: no animation, no blink. The date sets data-season. */
 html[data-season="christmas"] {
-  --canvas: 206 32% 96%;
-  --sidebar-background: 206 28% 98%;
+  --canvas: 206 42% 92%;
+  --sidebar-background: 206 32% 96%;
   --season: 150 34% 28%;
   --season-ink: 150 32% 22%;
+  --season-band: 200 34% 86%;
 }
 
 html[data-season="winter"] {
-  --canvas: 210 22% 96%;
-  --sidebar-background: 210 18% 98%;
+  --canvas: 214 28% 92%;
+  --sidebar-background: 214 20% 96%;
   --season: 208 36% 40%;
   --season-ink: 208 34% 28%;
+  --season-band: 214 26% 86%;
 }
 
 html[data-season="spring"] {
-  --canvas: 118 28% 96%;
-  --sidebar-background: 116 22% 98%;
+  --canvas: 124 32% 92%;
+  --sidebar-background: 120 24% 96%;
   --season: 128 34% 34%;
   --season-ink: 128 32% 24%;
+  --season-band: 124 28% 85%;
 }
 
 html[data-season="summer"] {
-  --canvas: 40 42% 96%;
-  --sidebar-background: 40 32% 98%;
+  --canvas: 42 55% 92%;
+  --sidebar-background: 40 36% 96%;
   --season: 32 72% 42%;
   --season-ink: 28 62% 30%;
+  --season-band: 40 48% 84%;
 }
 
 html[data-season="autumn"] {
-  --canvas: 26 38% 95%;
-  --sidebar-background: 24 30% 98%;
+  --canvas: 28 45% 91%;
+  --sidebar-background: 26 32% 96%;
   --season: 20 58% 38%;
   --season-ink: 18 52% 26%;
+  --season-band: 26 40% 84%;
 }
 
 html.dark[data-season="christmas"] {
@@ -199,6 +206,7 @@ html.dark[data-season="christmas"] {
   --sidebar-background: 212 16% 9%;
   --season: 150 30% 68%;
   --season-ink: 150 28% 82%;
+  --season-band: 210 16% 13%;
 }
 
 html.dark[data-season="winter"] {
@@ -206,6 +214,7 @@ html.dark[data-season="winter"] {
   --sidebar-background: 214 14% 9%;
   --season: 208 40% 72%;
   --season-ink: 208 36% 84%;
+  --season-band: 214 14% 13%;
 }
 
 html.dark[data-season="spring"] {
@@ -213,6 +222,7 @@ html.dark[data-season="spring"] {
   --sidebar-background: 140 10% 9%;
   --season: 128 32% 66%;
   --season-ink: 128 28% 82%;
+  --season-band: 140 12% 13%;
 }
 
 html.dark[data-season="summer"] {
@@ -220,6 +230,7 @@ html.dark[data-season="summer"] {
   --sidebar-background: 32 12% 9%;
   --season: 36 78% 64%;
   --season-ink: 38 70% 82%;
+  --season-band: 32 14% 13%;
 }
 
 html.dark[data-season="autumn"] {
@@ -227,6 +238,7 @@ html.dark[data-season="autumn"] {
   --sidebar-background: 22 12% 9%;
   --season: 22 62% 64%;
   --season-ink: 24 55% 82%;
+  --season-band: 22 14% 13%;
 }
 
 html[data-season] [data-sidebar="sidebar"] {
@@ -235,6 +247,14 @@ html[data-season] [data-sidebar="sidebar"] {
 
 html[data-season] [data-season-chrome] {
   box-shadow: inset 0 2px 0 hsl(var(--season));
+}
+
+html[data-season] body {
+  background: hsl(var(--canvas));
+}
+
+html[data-season] [data-season-band] {
+  animation: none;
 }
 
 /* Light block edges. White fill, a red top rule, no heavy card shadow. */

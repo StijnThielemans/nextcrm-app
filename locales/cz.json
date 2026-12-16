@@ -9,7 +9,11 @@
     "winterLabel": "Zima",
     "springLabel": "Jaro",
     "summerLabel": "Léto",
-    "autumnLabel": "Podzim"
+    "autumnLabel": "Podzim",
+    "winterLine": "Klidná zima",
+    "springLine": "Jaro je tu",
+    "summerLine": "Teplé léto",
+    "autumnLine": "Podzim je tu"
   },
   "ModuleMenu": {
     "plugins": "Pluginy",

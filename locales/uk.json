@@ -9,7 +9,11 @@
     "winterLabel": "Зима",
     "springLabel": "Весна",
     "summerLabel": "Літо",
-    "autumnLabel": "Осінь"
+    "autumnLabel": "Осінь",
+    "winterLine": "Спокійна зима",
+    "springLine": "Весна вже тут",
+    "summerLine": "Тепле літо",
+    "autumnLine": "Осінь вже тут"
   },
   "ModuleMenu": {
     "plugins": "Плагіни",

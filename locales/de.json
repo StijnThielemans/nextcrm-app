@@ -9,7 +9,11 @@
     "winterLabel": "Winter",
     "springLabel": "Frühling",
     "summerLabel": "Sommer",
-    "autumnLabel": "Herbst"
+    "autumnLabel": "Herbst",
+    "winterLine": "Ein ruhiger Winter",
+    "springLine": "Der Frühling ist da",
+    "summerLine": "Ein warmer Sommer",
+    "autumnLine": "Der Herbst ist da"
   },
   "ModuleMenu": {
     "plugins": "Plugins",

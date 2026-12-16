@@ -14,6 +14,24 @@ type SeasonMarkProps = {
  * Small static season mark. It sits beside the TILO wordmark and never replaces it.
  * Nothing here animates.
  */
+/** Calm strip pinned under every logged-in screen. Static, no motion. */
+export function SeasonBand({ season }: { season: Season }) {
+  const t = useTranslations("Season");
+  const line = season === "christmas" ? t("christmasGreeting") : t(`${season}Line`);
+
+  return (
+    <div
+      className="flex shrink-0 items-center justify-center gap-3 border-t border-[hsl(var(--season)/0.22)] bg-[hsl(var(--season-band))] px-4 py-2 text-[0.75rem] font-medium text-[hsl(var(--season-ink))]"
+      data-season-band={season}
+      data-testid="season-band"
+    >
+      <SeasonIcon season={season} />
+      <span className="whitespace-nowrap">{line}</span>
+      <SeasonIcon season={season} />
+    </div>
+  );
+}
+
 export function SeasonMark({ season, showGreeting = false }: SeasonMarkProps) {
   const t = useTranslations("Season");
   const greeting = season === "christmas" && showGreeting ? t("christmasGreeting") : null;
