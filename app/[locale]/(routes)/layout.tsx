@@ -13,6 +13,7 @@ import { AvatarProvider } from "@/context/avatar-context";
 import { CurrencyProvider } from "@/context/currency-context";
 import { getEnabledCurrencies, getDefaultCurrency } from "@/lib/currency";
 import type { Locale } from "@nextcrm/plugin-sdk";
+import { SeasonBand } from "@/components/season/SeasonMark";
 import { currentSeason } from "@/lib/season/current-season";
 
 export const metadata: Metadata = {
@@ -145,6 +146,7 @@ export default async function AppLayout({
   const { mapLegacyRole } = await import("@/lib/authz/roles");
   const { getLocale } = await import("next-intl/server");
   const pluginNav = await getPluginNavItems(mapLegacyRole(user?.role), (await getLocale()) as Locale);
+  const season = await currentSeason();
 
   //console.log(typeof build, "build");
   return (
@@ -156,19 +158,23 @@ export default async function AppLayout({
         session={session}
         pluginNav={pluginNav}
         appName="TILO"
-        season={await currentSeason()}
+        season={season}
       />
-      <SidebarInset className="min-w-0 overflow-x-hidden bg-[hsl(var(--canvas))]">
+      <SidebarInset
+        data-season-ground=""
+        className="min-h-0 min-w-0 overflow-hidden bg-[hsl(var(--canvas))]"
+      >
         <Header
           id={session.user.id as string}
           lang={session.user.userLanguage as string}
         />
-        <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden" data-mobile-app="">
+        <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden" data-mobile-app="">
           <div className="w-full min-w-0 flex-1 px-3 py-3 md:px-5 md:py-5 lg:px-8 lg:py-6">
             {children}
           </div>
           <Footer />
         </div>
+        <SeasonBand season={season} />
       </SidebarInset>
     </SidebarProvider>
     </CurrencyProvider>
