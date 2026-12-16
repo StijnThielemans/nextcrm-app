@@ -3,6 +3,14 @@
     "title": "TILO",
     "description": "TILO is an open source CRM build on top of NextJS."
   },
+  "Season": {
+    "christmasGreeting": "Happy holidays",
+    "christmasLabel": "Christmas",
+    "winterLabel": "Winter",
+    "springLabel": "Spring",
+    "summerLabel": "Summer",
+    "autumnLabel": "Autumn"
+  },
   "ModuleMenu": {
     "plugins": "Plugins",
     "navigation": "Navigation",

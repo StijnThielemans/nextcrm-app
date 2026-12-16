@@ -3,6 +3,14 @@
     "title": "NextCRM",
     "description": "NextCRM est un CRM open source construit avec Next.js."
   },
+  "Season": {
+    "christmasGreeting": "Joyeuses fêtes",
+    "christmasLabel": "Noël",
+    "winterLabel": "Hiver",
+    "springLabel": "Printemps",
+    "summerLabel": "Été",
+    "autumnLabel": "Automne"
+  },
   "ModuleMenu": {
     "plugins": "Extensions",
     "navigation": "Navigation",

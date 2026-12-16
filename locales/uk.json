@@ -3,6 +3,14 @@
     "title": "TILO",
     "description": "TILO — це CRM з відкритим вихідним кодом, створена на основі NextJS."
   },
+  "Season": {
+    "christmasGreeting": "Щасливих свят",
+    "christmasLabel": "Різдво",
+    "winterLabel": "Зима",
+    "springLabel": "Весна",
+    "summerLabel": "Літо",
+    "autumnLabel": "Осінь"
+  },
   "ModuleMenu": {
     "plugins": "Плагіни",
     "navigation": "Навігація",

@@ -13,6 +13,7 @@ import { AvatarProvider } from "@/context/avatar-context";
 import { CurrencyProvider } from "@/context/currency-context";
 import { getEnabledCurrencies, getDefaultCurrency } from "@/lib/currency";
 import type { Locale } from "@nextcrm/plugin-sdk";
+import { currentSeason } from "@/lib/season/current-season";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -155,6 +156,7 @@ export default async function AppLayout({
         session={session}
         pluginNav={pluginNav}
         appName="TILO"
+        season={await currentSeason()}
       />
       <SidebarInset className="min-w-0 overflow-x-hidden bg-[hsl(var(--canvas))]">
         <Header
