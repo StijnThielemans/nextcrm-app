@@ -8,6 +8,7 @@ import { getTranslations, getMessages } from "next-intl/server";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/app/providers/ThemeProvider";
+import { currentSeason } from "@/lib/season/current-season";
 
 type Props = {
   children: ReactNode;
@@ -54,8 +55,10 @@ export default async function RootLayout(props: Props) {
 
   const messages = await getMessages();
 
+  const season = await currentSeason();
+
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} data-season={season} suppressHydrationWarning>
       <body className="min-h-screen">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <ThemeProvider attribute="class" defaultTheme="light" enableSystem>

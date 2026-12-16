@@ -3,6 +3,14 @@
     "title": "TILO",
     "description": "TILO je open source CRM vytvořené na frameworku NextJS."
   },
+  "Season": {
+    "christmasGreeting": "Krásné svátky",
+    "christmasLabel": "Vánoce",
+    "winterLabel": "Zima",
+    "springLabel": "Jaro",
+    "summerLabel": "Léto",
+    "autumnLabel": "Podzim"
+  },
   "ModuleMenu": {
     "plugins": "Pluginy",
     "navigation": "Navigace",

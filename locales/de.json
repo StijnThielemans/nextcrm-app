@@ -3,6 +3,14 @@
     "title": "TILO",
     "description": "Willkommen bei TILO CRM mit Prisma und Next.js 13"
   },
+  "Season": {
+    "christmasGreeting": "Frohe Festtage",
+    "christmasLabel": "Weihnachten",
+    "winterLabel": "Winter",
+    "springLabel": "Frühling",
+    "summerLabel": "Sommer",
+    "autumnLabel": "Herbst"
+  },
   "ModuleMenu": {
     "plugins": "Plugins",
     "navigation": "Navigation",

@@ -16,6 +16,8 @@ import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
 import { buildSidebarNavItems } from "./sidebar-nav";
 import { partnerNavItems } from "@/lib/partner-routes";
+import { SeasonMark } from "@/components/season/SeasonMark";
+import type { Season } from "@/lib/season/season";
 
 /**
  * AppSidebar Component - Task Groups 1.2, 2.2-2.7, 3.1, 5.3, 5.4
@@ -74,6 +76,7 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   session: Session;
   pluginNav?: { title: string; url: string }[];
   appName?: string;
+  season: Season;
 }
 
 export function AppSidebar({
@@ -81,6 +84,7 @@ export function AppSidebar({
   session,
   pluginNav,
   appName = "TILO",
+  season,
   ...props
 }: AppSidebarProps) {
   const { state, isMobile, setOpenMobile } = useSidebar();
@@ -112,21 +116,29 @@ export function AppSidebar({
         >
           <div
             className={cn(
-              "flex items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-black/[0.06]",
-              isExpanded ? "h-12 min-w-0 flex-1 px-2" : "size-9",
+              "flex min-w-0 items-center",
+              isExpanded ? "flex-1 gap-2" : "flex-col gap-1",
             )}
           >
-            <Image
-              src="/images/tilo-logo.png"
-              alt={appName}
-              width={1024}
-              height={341}
-              priority
+            <div
               className={cn(
-                "max-w-none object-left",
-                isExpanded ? "h-7 w-auto" : "h-8 w-8 object-cover",
+                "flex items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-black/[0.06]",
+                isExpanded ? "h-12 min-w-0 flex-1 px-2" : "size-9",
               )}
-            />
+            >
+              <Image
+                src="/images/tilo-logo.png"
+                alt={appName}
+                width={1024}
+                height={341}
+                priority
+                className={cn(
+                  "max-w-none object-left",
+                  isExpanded ? "h-7 w-auto" : "h-8 w-8 object-cover",
+                )}
+              />
+            </div>
+            <SeasonMark season={season} showGreeting={isExpanded} />
           </div>
           {isMobile ? (
             <button

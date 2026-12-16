@@ -31,7 +31,10 @@ type Props = {
  */
 const Header = ({ id, lang }: Props) => {
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[hsl(215_16%_84%)] bg-card px-2 py-2 md:h-14 md:flex-nowrap md:gap-3 md:px-4 md:py-0 lg:px-8">
+    <div
+      data-season-chrome="app"
+      className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[hsl(215_16%_84%)] bg-card px-2 py-2 md:h-14 md:flex-nowrap md:gap-3 md:px-4 md:py-0 lg:px-8"
+    >
       <SidebarTrigger
         className="h-11 w-auto shrink-0 gap-1.5 px-2.5 text-foreground md:size-7 md:px-0 md:text-muted-foreground"
         aria-label="Menu"
